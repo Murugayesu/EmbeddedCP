@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A user-level ~/.npmrc pinning `os=` would make npm fetch the wrong platform
+  # binaries. Runners are clean, but this keeps the intent explicit.
+  npm_config_fund: 'false'
+
+jobs:
+  lint-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
+  unit:
+    name: unit (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # The native serial binding is optional. Prove it actually loaded on this
+      # platform rather than silently falling back everywhere.
+      - name: Verify the native serial binding loads
+        run: node -e "import('serialport').then(m=>m.SerialPort.list()).then(p=>console.error('ports:',p.length)).catch(e=>{console.error('serialport failed:',e.message);process.exit(1)})"
+      - run: npm run test
+
+  mcp-smoke:
+    name: mcp-smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The doctor must run and exit cleanly even with no toolchain installed.
+      - name: Doctor runs without a toolchain present
+        run: node dist/index.js --doctor --json
+      - name: MCP protocol smoke test
+        run: npx vitest run --project mcp
+
+  integration-arduino:
+    name: integration-arduino (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: '1.x'
+      - name: Cache Arduino cores
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/arduino15
+          key: ${{ runner.os }}-arduino15-avr-v1
+      - name: Install the AVR core
+        env:
+          ARDUINO_DIRECTORIES_DATA: ${{ runner.temp }}/arduino15
+          ARDUINO_DIRECTORIES_USER: ${{ runner.temp }}/arduino-user
+          ARDUINO_DIRECTORIES_DOWNLOADS: ${{ runner.temp }}/arduino-staging
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+      - name: Doctor finds arduino-cli
+        env:
+          ARDUINO_DIRECTORIES_DATA: ${{ runner.temp }}/arduino15
+        run: node dist/index.js --doctor --json

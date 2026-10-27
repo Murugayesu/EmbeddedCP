@@ -1,0 +1,21 @@
+{
+  "SPUSBDataType" : [
+    {
+      "_items" : [
+        {
+          "_name" : "STM32 STLink",
+          "bcd_device" : "1.00",
+          "bus_power" : "500",
+          "device_speed" : "full_speed",
+          "location_id" : "0x01300000 / 3",
+          "manufacturer" : "STMicroelectronics",
+          "product_id" : "0x374b",
+          "serial_num" : "066BFF485550898667063230",
+          "vendor_id" : "0x0483  (STMicroelectronics)"
+        }
+      ],
+      "_name" : "USB31Bus",
+      "host_controller" : "AppleT6041USBXHCI"
+    }
+  ]
+}

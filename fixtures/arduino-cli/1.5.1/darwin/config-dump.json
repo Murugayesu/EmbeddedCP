@@ -1,0 +1,12 @@
+{
+  "config": {
+    "board_manager": {
+      "additional_urls": []
+    },
+    "directories": {
+      "data": "<HOME>/Library/Arduino15",
+      "downloads": "<HOME>/Library/Arduino15/staging",
+      "user": "<HOME>/Documents/Arduino"
+    }
+  }
+}

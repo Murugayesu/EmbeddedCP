@@ -1,0 +1,8 @@
+{
+  "compiler_out": "",
+  "compiler_err": "",
+  "builder_result": null,
+  "upload_result": {},
+  "success": false,
+  "error": "Error during build: Platform 'esp8266:esp8266' not found: platform not installed\nPlatform esp8266:esp8266 is not found in any known index\nMaybe you need to add a 3rd party URL?"
+}

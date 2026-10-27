@@ -1,0 +1,37 @@
+{
+  "SPUSBDataType" : [
+    {
+      "_items" : [
+        {
+          "_name" : "CP2102 USB to UART Bridge Controller",
+          "bcd_device" : "1.00",
+          "bus_power" : "500",
+          "bus_power_used" : "100",
+          "device_speed" : "full_speed",
+          "extra_current_used" : "0",
+          "location_id" : "0x01100000 / 1",
+          "manufacturer" : "Silicon Labs",
+          "product_id" : "0xea60",
+          "serial_num" : "0001",
+          "vendor_id" : "0x10c4  (Silicon Laboratories, Inc.)"
+        },
+        {
+          "_name" : "USB2.0-Serial",
+          "bcd_device" : "2.64",
+          "bus_power" : "500",
+          "bus_power_used" : "98",
+          "device_speed" : "full_speed",
+          "extra_current_used" : "0",
+          "location_id" : "0x01200000 / 2",
+          "product_id" : "0x7523",
+          "vendor_id" : "0x1a86"
+        }
+      ],
+      "_name" : "USB31Bus",
+      "host_controller" : "AppleT6041USBXHCI",
+      "pci_device" : "0x0000",
+      "pci_revision" : "0x0000",
+      "pci_vendor" : "0x0000"
+    }
+  ]
+}

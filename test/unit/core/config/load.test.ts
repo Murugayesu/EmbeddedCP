@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../../../../src/core/config/load.js';
+import { buildOsInfo } from '../../../../src/core/os/platform.js';
+
+const osFor = (env: NodeJS.ProcessEnv) =>
+  buildOsInfo('darwin', {
+    homeDir: '/Users/dev',
+    env: { ...env, EMBEDDED_MCP_CONFIG: '/nonexistent.json' },
+  });
+
+describe('configuration precedence', () => {
+  it('falls back to sane defaults with no settings at all', async () => {
+    const { config } = await loadConfig(osFor({}));
+    expect(config.logLevel).toBe('info');
+    expect(config.defaults.baud).toBe(115_200);
+    expect(config.safety.confirm).toBe('destructive');
+    expect(config.safety.allowMassErase).toBe(false);
+    expect(config.projectRoots).toEqual([]);
+  });
+
+  it('reads project roots from the environment, split on the path separator', async () => {
+    const { config } = await loadConfig(osFor({ EMBEDDED_MCP_PROJECT_ROOTS: '/a:/b' }));
+    expect(config.projectRoots).toEqual(['/a', '/b']);
+  });
+
+  it('lets command-line flags beat the environment', async () => {
+    const { config } = await loadConfig(osFor({ EMBEDDED_MCP_PROJECT_ROOTS: '/from-env' }), {
+      projectRoots: ['/from-cli'],
+    });
+    expect(config.projectRoots).toEqual(['/from-cli']);
+  });
+
+  it('treats an unanswered MCPB placeholder as unset rather than a real path', async () => {
+    // Bundle hosts substitute an unset optional value as the literal
+    // placeholder or an empty string. Taking either at face value produces a
+    // baffling "no such file" error later.
+    const { config } = await loadConfig(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: this literal is exactly what an MCP bundle host substitutes for an unanswered setting.
+      osFor({ ARDUINO_CLI_PATH: '${user_config.arduino_cli_path}', OPENOCD_PATH: '   ' }),
+    );
+    expect(config.toolPaths['arduino-cli']).toBeUndefined();
+    expect(config.toolPaths.openocd).toBeUndefined();
+  });
+
+  it('accepts an explicit tool path from the environment', async () => {
+    const { config } = await loadConfig(osFor({ ARDUINO_CLI_PATH: '/opt/custom/arduino-cli' }));
+    expect(config.toolPaths['arduino-cli']).toBe('/opt/custom/arduino-cli');
+  });
+
+  it('ignores an unrecognised value rather than failing to start', async () => {
+    const { config } = await loadConfig(osFor({ EMBEDDED_MCP_SERIAL_BACKEND: 'telepathy' }));
+    expect(config.serial.backend).toBe('auto');
+  });
+
+  it('parses booleans in the spellings people actually use', async () => {
+    for (const raw of ['1', 'true', 'yes', 'on']) {
+      const { config } = await loadConfig(osFor({ EMBEDDED_MCP_ALLOW_MASS_ERASE: raw }));
+      expect(config.safety.allowMassErase, raw).toBe(true);
+    }
+    for (const raw of ['0', 'false', 'no']) {
+      const { config } = await loadConfig(osFor({ EMBEDDED_MCP_ALLOW_MASS_ERASE: raw }));
+      expect(config.safety.allowMassErase, raw).toBe(false);
+    }
+  });
+
+  it('records which environment variables were used, for the doctor', async () => {
+    const { sources } = await loadConfig(
+      osFor({ EMBEDDED_MCP_PROJECT_ROOTS: '/a', ARDUINO_CLI_PATH: '/x/arduino-cli' }),
+    );
+    expect(sources.envKeys).toContain('EMBEDDED_MCP_PROJECT_ROOTS');
+    expect(sources.envKeys).toContain('ARDUINO_CLI_PATH');
+  });
+
+  it('always resolves a cache and lock directory', async () => {
+    const { config } = await loadConfig(osFor({}));
+    expect(config.cacheDir).toContain('embedded-mcp');
+    expect(config.lockDir).toContain('embedded-mcp');
+  });
+});

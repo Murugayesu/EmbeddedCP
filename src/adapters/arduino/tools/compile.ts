@@ -1,0 +1,213 @@
+/**
+ * Building a sketch.
+ *
+ * A failed build is a result, not an error: the caller asked whether the code
+ * compiles and the answer is "no, here is where". So this returns structured
+ * diagnostics with `success: false` rather than throwing, and reserves errors
+ * for the cases where the question could not be asked at all — no toolchain, a
+ * path outside the allowed roots, a timeout.
+ *
+ * Marked `none` on the destructive scale: it writes only into a build directory
+ * and touches no hardware.
+ */
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { z } from 'zod';
+import type { ToolRegistrar } from '../../../mcp/registrar.js';
+import type { Diagnostic } from '../../types.js';
+import type { CompileRequest } from '../argv.js';
+import type { SectionSize } from '../parse.js';
+import { parseCompileEnvelope } from '../parse.js';
+import { resolveInsideRoots } from '../paths.js';
+import type { ArduinoToolDeps } from './deps.js';
+
+/**
+ * A first ESP32 build compiles the whole Arduino core and regularly runs past
+ * three minutes on a laptop; AVR finishes in seconds. The default is generous
+ * for AVR and tight for a cold ESP32 tree, which is why `timeoutMs` is exposed.
+ */
+const DEFAULT_COMPILE_TIMEOUT_MS = 300_000;
+
+/** Extensions arduino-cli leaves in a build directory that can be flashed. */
+const FIRMWARE_EXTENSIONS = ['.hex', '.bin', '.elf', '.uf2', '.eep'];
+
+interface CompileData {
+  success: boolean;
+  sketch: string;
+  fqbn: string;
+  diagnostics: Diagnostic[];
+  errors: number;
+  warnings: number;
+  sections: SectionSize[];
+  artifacts: string[];
+  buildPath?: string;
+  remediation: string[];
+  durationMs: number;
+  /** The exact command that ran, for reproducing the build in a terminal. */
+  command: string;
+}
+
+export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): void {
+  reg.tool({
+    name: 'arduino_compile',
+    title: 'Compile an Arduino sketch',
+    description:
+      'Builds a sketch for one board and returns the compiler diagnostics with file, line and ' +
+      'column, the size of each memory section, and the paths of the binaries produced. ' +
+      'A build that fails returns success: false with diagnostics; it is not an error.',
+    // Compiling needs no confirmation, but it is not read-only either: it writes
+    // a build directory. Claiming otherwise would misrepresent the tool to a
+    // client that shows the user what it is about to run.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    input: z.object({
+      sketch: z
+        .string()
+        .min(1)
+        .describe('Path to the sketch folder. It must contain a .ino file with the same name.'),
+      fqbn: z.string().min(1).describe('Fully qualified board name, e.g. arduino:avr:uno.'),
+      buildPath: z
+        .string()
+        .optional()
+        .describe('Where to put intermediate build output. Defaults to a temporary directory.'),
+      warnings: z
+        .enum(['none', 'default', 'more', 'all'])
+        .optional()
+        .describe('Compiler warning level. arduino-cli defaults to none.'),
+      exportBinaries: z
+        .boolean()
+        .optional()
+        .describe('Also copy the binaries into <sketch>/build/<fqbn>/ so they persist.'),
+      libraries: z
+        .array(z.string())
+        .optional()
+        .describe('Extra directories holding library collections to build against.'),
+      clean: z.boolean().optional().describe('Discard cached build output and rebuild everything.'),
+      timeoutMs: z
+        .number()
+        .int()
+        .min(10_000)
+        .max(1_800_000)
+        .optional()
+        .describe('Raise this for a first ESP32 build, which compiles the whole core.'),
+    }),
+    summarize: (data: CompileData) => summarizeCompile(data),
+    handler: async (args, tool): Promise<CompileData> => {
+      const roots = deps.ctx.config.projectRoots;
+      const sketch = await resolveInsideRoots(args.sketch, roots, { label: 'sketch' });
+
+      const request: CompileRequest = { sketch, fqbn: args.fqbn };
+      if (args.buildPath) {
+        request.buildPath = await resolveInsideRoots(args.buildPath, roots, {
+          label: 'buildPath',
+          mustExist: false,
+        });
+      }
+      if (args.libraries && args.libraries.length > 0) {
+        request.libraries = await Promise.all(
+          args.libraries.map((dir) => resolveInsideRoots(dir, roots, { label: 'libraries entry' })),
+        );
+      }
+      if (args.warnings) request.warnings = args.warnings;
+      if (args.exportBinaries) request.exportBinaries = true;
+      if (args.clean) request.clean = true;
+
+      const { cli } = await deps.runtime.require();
+      const started = Date.now();
+      const envelope = await cli.compile(request, {
+        timeoutMs: args.timeoutMs ?? DEFAULT_COMPILE_TIMEOUT_MS,
+        signal: tool.signal,
+      });
+      const outcome = parseCompileEnvelope(envelope);
+
+      const artifacts = outcome.success ? await collectArtifacts(outcome.buildPath, request) : [];
+
+      return {
+        success: outcome.success,
+        sketch,
+        fqbn: args.fqbn,
+        diagnostics: outcome.diagnostics,
+        errors: outcome.diagnostics.filter((d) => d.severity === 'error').length,
+        warnings: outcome.diagnostics.filter((d) => d.severity === 'warning').length,
+        sections: outcome.sections,
+        artifacts,
+        ...(outcome.buildPath ? { buildPath: outcome.buildPath } : {}),
+        remediation: outcome.remediation,
+        durationMs: Date.now() - started,
+        command: envelope.run.display,
+      };
+    },
+  });
+}
+
+/**
+ * The compile JSON reports the build directory but never lists what it produced,
+ * so the directory is read. With --export-binaries the same files are copied to
+ * `<sketch>/build/<fqbn with dots>`, which is the copy that survives a reboot.
+ */
+async function collectArtifacts(
+  buildPath: string | undefined,
+  request: CompileRequest,
+): Promise<string[]> {
+  const directories: string[] = [];
+  if (buildPath) directories.push(buildPath);
+  if (request.exportBinaries) {
+    directories.push(path.join(request.sketch, 'build', request.fqbn.replaceAll(':', '.')));
+  }
+
+  const found: string[] = [];
+  for (const directory of directories) {
+    let entries: string[];
+    try {
+      entries = await fs.readdir(directory);
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (FIRMWARE_EXTENSIONS.includes(path.extname(entry).toLowerCase())) {
+        found.push(path.join(directory, entry));
+      }
+    }
+  }
+  return found.sort();
+}
+
+const MAX_DIAGNOSTICS_IN_SUMMARY = 8;
+
+function summarizeCompile(data: CompileData): string {
+  const lines: string[] = [];
+
+  if (data.success) {
+    lines.push(
+      `Compiled ${path.basename(data.sketch)} for ${data.fqbn} in ${Math.round(data.durationMs / 1000)}s.`,
+    );
+    for (const section of data.sections) {
+      lines.push(
+        section.maxSize === undefined
+          ? `  ${section.name}: ${section.size} bytes`
+          : `  ${section.name}: ${section.size} of ${section.maxSize} bytes (${section.percentUsed}%)`,
+      );
+    }
+    if (data.artifacts.length > 0) {
+      lines.push(`Binaries: ${data.artifacts.map((a) => path.basename(a)).join(', ')}`);
+    }
+  } else {
+    lines.push(`Compiling ${path.basename(data.sketch)} for ${data.fqbn} FAILED.`);
+  }
+
+  const shown = data.diagnostics.slice(0, MAX_DIAGNOSTICS_IN_SUMMARY);
+  for (const diagnostic of shown) {
+    const where = diagnostic.file
+      ? `${path.basename(diagnostic.file)}:${diagnostic.line ?? '?'}:${diagnostic.column ?? '?'}: `
+      : '';
+    lines.push(`  ${diagnostic.severity}: ${where}${diagnostic.message}`);
+  }
+  if (data.diagnostics.length > shown.length) {
+    lines.push(
+      `  ...and ${data.diagnostics.length - shown.length} more; see the diagnostics field.`,
+    );
+  }
+  for (const step of data.remediation) lines.push(`-> ${step}`);
+
+  return lines.join('\n');
+}

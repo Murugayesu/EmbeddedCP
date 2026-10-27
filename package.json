@@ -1,0 +1,46 @@
+{
+  "name": "embedded-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for embedded development: build, flash and monitor Arduino, ESP-IDF and STM32/ARM projects from Claude.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "embedded-mcp": "bin/embedded-mcp.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run --project unit --project package",
+    "test:unit": "vitest run --project unit",
+    "test:mcp": "npm run build && vitest run --project mcp",
+    "test:watch": "vitest",
+    "dev": "tsx src/index.ts",
+    "doctor": "node dist/index.js --doctor",
+    "inspect": "npx @modelcontextprotocol/inspector node dist/index.js"
+  },
+  "optionalDependencies": {
+    "serialport": "^13.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.12",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "@types/node": "^22.18.13",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0",
+    "zod": "^4.5.4"
+  }
+}

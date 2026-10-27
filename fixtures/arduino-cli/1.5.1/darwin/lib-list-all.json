@@ -1,0 +1,2530 @@
+{
+  "installed_libraries": [
+    {
+      "library": {
+        "name": "FS",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/FS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/FS/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "provides_includes": [
+          "FS.h",
+          "FSImpl.h",
+          "vfs_api.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "FS",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/FS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/FS/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "provides_includes": [
+          "FS.h",
+          "FSImpl.h",
+          "vfs_api.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HTTPClient",
+        "author": "Markus Sattler",
+        "maintainer": "Markus Sattler",
+        "sentence": "HTTP Client for ESP32",
+        "website": "https://github.com/espressif/arduino-esp32/tree/master/libraries/HTTPClient",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/examples/Authorization",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/examples/BasicHttpClient",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/examples/BasicHttpsClient",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/examples/HTTPClientEnterprise",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/examples/ReuseConnection",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPClient/examples/StreamHttpClient"
+        ],
+        "provides_includes": [
+          "HTTPClient.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HTTPClient",
+        "author": "Markus Sattler",
+        "maintainer": "Markus Sattler",
+        "sentence": "HTTP Client for ESP32",
+        "website": "https://github.com/espressif/arduino-esp32/tree/master/libraries/HTTPClient",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/examples/Authorization",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/examples/BasicHttpClient",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/examples/BasicHttpsClient",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/examples/HTTPClientEnterprise",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/examples/ReuseConnection",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPClient/examples/StreamHttpClient"
+        ],
+        "provides_includes": [
+          "HTTPClient.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP Insights",
+        "author": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
+        "maintainer": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
+        "sentence": "ESP Insights",
+        "paragraph": "With this library you can remotely monitor your device error logs, Network variables, WiFi/Heap Metrics, and also custom variables / metrics.",
+        "website": "https://insights.espressif.com",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Insights",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Insights/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Insights/examples/DiagnosticsSmokeTest",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Insights/examples/MinimalDiagnostics"
+        ],
+        "provides_includes": [
+          "Insights.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP Insights",
+        "author": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
+        "maintainer": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
+        "sentence": "ESP Insights",
+        "paragraph": "With this library you can remotely monitor your device error logs, Network variables, WiFi/Heap Metrics, and also custom varibles / metrics.",
+        "website": "https://insights.espressif.com",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Insights",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Insights/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "1.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Insights/examples/DiagnosticsSmokeTest",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Insights/examples/MinimalDiagnostics"
+        ],
+        "provides_includes": [
+          "Insights.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Preferences",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Provides friendly access to ESP32's Non-Volatile Storage",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Preferences",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Preferences/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Preferences/examples/Prefs2Struct",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Preferences/examples/StartCounter"
+        ],
+        "provides_includes": [
+          "Preferences.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Preferences",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Provides friendly access to ESP32's Non-Volatile Storage",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Preferences",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Preferences/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Preferences/examples/Prefs2Struct",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Preferences/examples/StartCounter"
+        ],
+        "provides_includes": [
+          "Preferences.h"
+        ],
+        "compatible_with": {}
+      },
+      "release": {
+        "author": "Volodymyr Shymanskyy",
+        "version": "2.4.0",
+        "maintainer": "Volodymyr Shymanskyy \u003cvshymanskyi@gmail.com\u003e",
+        "sentence": "Preferences library for ESP8266, RP2040, Realtek Ameba and Particle Gen3. Compatible with ESP32 API.",
+        "website": "https://github.com/vshymanskyy/Preferences",
+        "category": "Data Storage",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ]
+      }
+    },
+    {
+      "library": {
+        "name": "Wire",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Allows the communication between devices or sensors connected via Two Wire Interface Bus. For esp8266 boards.",
+        "website": "http://arduino.cc/en/Reference/Wire",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Wire",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Wire/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Wire/examples/WireMaster",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Wire/examples/WireScan",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Wire/examples/WireSlave"
+        ],
+        "provides_includes": [
+          "Wire.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Wire",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Allows the communication between devices or sensors connected via Two Wire Interface Bus. For esp8266 boards.",
+        "website": "http://arduino.cc/en/Reference/Wire",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Wire",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Wire/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Wire/examples/WireMaster",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Wire/examples/WireScan",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Wire/examples/WireSlave"
+        ],
+        "provides_includes": [
+          "Wire.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Wire",
+        "author": "Arduino",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "This library allows you to communicate with I2C and Two Wire Interface devices.",
+        "paragraph": "It allows the communication with I2C devices like temperature sensors, realtime clocks and many others using SDA (Data Line) and SCL (Clock Line).",
+        "website": "http://www.arduino.cc/en/Reference/Wire",
+        "category": "Communication",
+        "architectures": [
+          "avr"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/src",
+        "container_platform": "arduino:avr@1.8.6",
+        "version": "1.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/SFRRanger_reader",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/digital_potentiometer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/i2c_scanner",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/master_reader",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/master_writer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/slave_receiver",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/Wire/examples/slave_sender"
+        ],
+        "provides_includes": [
+          "Wire.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "I2S",
+        "author": "Tomas Pilny",
+        "maintainer": "Tomas Pilny \u003ctomas.pilny@espressif.com\u003e",
+        "sentence": "Enables the communication with devices that use the Inter-IC Sound (I2S) Bus. Specific implementation for ESP.",
+        "website": "http://www.arduino.cc/en/Reference/I2S",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/I2S",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/I2S/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "1.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/I2S/examples/ADCPlotter",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/I2S/examples/FullDuplex",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/I2S/examples/InputSerialPlotter",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/I2S/examples/SimpleTone"
+        ],
+        "provides_includes": [
+          "I2S.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP RainMaker",
+        "author": "Sweety Mhaiske \u003cswiti.mhaiske@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP RainMaker Support",
+        "paragraph": "With this library you can build connected devices and access them via phone apps without having to manage the infrastructure.",
+        "website": "https://rainmaker.espressif.com",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32",
+          "esp32s2"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/RainMaker",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/RainMaker/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/RainMaker/examples/RMakerCustom",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/RainMaker/examples/RMakerCustomAirCooler",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/RainMaker/examples/RMakerSonoffDualR3",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/RainMaker/examples/RMakerSwitch"
+        ],
+        "provides_includes": [
+          "AppInsights.h",
+          "RMaker.h",
+          "RMakerDevice.h",
+          "RMakerNode.h",
+          "RMakerParam.h",
+          "RMakerQR.h",
+          "RMakerType.h",
+          "RMakerUtils.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SD",
+        "author": "Arduino, SparkFun",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "Enables reading and writing on SD cards. For all Arduino boards.",
+        "paragraph": "Once an SD memory card is connected to the SPI interfare of the Arduino board you are enabled to create files and read/write on them. You can also move through directories on the SD card.",
+        "website": "http://www.arduino.cc/en/Reference/SD",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD/examples/SD_Test",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD/examples/SD_time"
+        ],
+        "provides_includes": [
+          "SD.h",
+          "sd_defines.h",
+          "sd_diskio.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SD",
+        "author": "Arduino, SparkFun",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "Enables reading and writing on SD cards. For all Arduino boards.",
+        "paragraph": "Once an SD memory card is connected to the SPI interfare of the Arduino board you are enabled to create files and read/write on them. You can also move through directories on the SD card.",
+        "website": "http://www.arduino.cc/en/Reference/SD",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD/examples/SD_Test",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD/examples/SD_time"
+        ],
+        "provides_includes": [
+          "SD.h",
+          "sd_defines.h",
+          "sd_diskio.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "BluetoothSerial",
+        "author": "Evandro Copercini",
+        "maintainer": "Evandro Copercini",
+        "sentence": "Simple UART to Classical Bluetooth bridge for ESP32",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/DiscoverConnect",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/GetLocalMAC",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/SerialToSerialBT",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/SerialToSerialBTM",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/SerialToSerialBT_Legacy",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/SerialToSerialBT_SSP",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/bt_classic_device_discovery",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BluetoothSerial/examples/bt_remove_paired_devices"
+        ],
+        "provides_includes": [
+          "BTAddress.h",
+          "BTAdvertisedDevice.h",
+          "BTScan.h",
+          "BluetoothSerial.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP32",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 sketches examples",
+        "category": "Other",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogOut/LEDCFade",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogOut/LEDCSingleChannel",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogOut/LEDCSoftwareFade",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogOut/SigmaDelta",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogOut/ledcFrequency",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogOut/ledcWrite_RGB",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogRead",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/AnalogReadContinuous",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/ArduinoStackSize",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/CI/CIBoardsTest",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Camera/CameraWebServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/ChipID/GetChipID",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/DeepSleep/ExternalWakeUp",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/DeepSleep/SmoothBlink_ULP_Code",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/DeepSleep/TimerWakeUp",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/DeepSleep/TouchWakeUp",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/FreeRTOS/BasicMultiThreading",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/FreeRTOS/Mutex",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/FreeRTOS/Queue",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/FreeRTOS/Semaphore",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/GPIO/BlinkRGB",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/GPIO/FunctionalInterrupt",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/GPIO/FunctionalInterruptStruct",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/GPIO/GPIOInterrupt",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/HWCDC_Events",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/MacAddress/GetMacAddress",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/Legacy_RMT_Driver_Compatible",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMTCallback",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMTLoopback",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMTReadXJT",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMTWrite_RGB_LED",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMT_CPUFreq_Test",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMT_EndOfTransmissionState",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/RMT/RMT_LED_Blink",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/ResetReason/ResetReason",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/ResetReason/ResetReason2",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/BaudRateDetect_Demo",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/OnReceiveError_BREAK_Demo",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/OnReceive_Demo",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/RS485_Echo_Demo",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/RxFIFOFull_Demo",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/RxTimeout_Demo",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/Serial_All_CPU_Freqs",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/Serial_STD_Func_OnReceive",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Serial/onReceiveExample",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/TWAI/TWAIreceive",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/TWAI/TWAItransmit",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Template/ExampleTemplate",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Time/SimpleTime",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Timer/RepeatTimer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Timer/WatchdogTimer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Touch/TouchButton",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Touch/TouchButtonV2",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Touch/TouchInterrupt",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Touch/TouchRead",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Utilities/HEXBuilder",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Utilities/MD5Builder",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Utilities/SHA1Builder",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Zigbee/Zigbee_Light_Bulb",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Zigbee/Zigbee_Light_Switch",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Zigbee/Zigbee_Temperature_Sensor",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP32/examples/Zigbee/Zigbee_Thermostat"
+        ],
+        "provides_includes": [
+          "dummy.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP32",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 sketches examples",
+        "category": "Other",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/AnalogOut/LEDCSoftwareFade",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/AnalogOut/SigmaDelta",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/AnalogOut/ledcFrequency",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/AnalogOut/ledcWrite_RGB",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/AnalogRead",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ArduinoStackSize",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/CI/CIBoardsTest",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Camera/CameraWebServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ChipID/GetChipID",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/DeepSleep/ExternalWakeUp",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/DeepSleep/TimerWakeUp",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/DeepSleep/TouchWakeUp",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ESPNow/ESPNow_Basic_Master",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ESPNow/ESPNow_Basic_Slave",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ESPNow/ESPNow_MultiSlave_Master",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ESPNow/ESPNow_MultiSlave_Slave",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/FreeRTOS/BasicMultiThreading",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/FreeRTOS/Mutex",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/FreeRTOS/Queue",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/FreeRTOS/Semaphore",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/GPIO/BlinkRGB",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/GPIO/FunctionalInterrupt",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/GPIO/FunctionalInterruptStruct",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/GPIO/GPIOInterrupt",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/HWCDC_Events",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/RMT/RMTCallback",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/RMT/RMTLoopback",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/RMT/RMTReadXJT",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/RMT/RMTWriteNeoPixel",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/ResetReason",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Serial/OnReceiveError_BREAK_Demo",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Serial/OnReceive_Demo",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Serial/RxFIFOFull_Demo",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Serial/RxTimeout_Demo",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Serial/Serial_All_CPU_Freqs",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Serial/Serial_STD_Func_OnReceive",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/TWAI/TWAIreceive",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/TWAI/TWAItransmit",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Template/ExampleTemplate",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Time/SimpleTime",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Timer/RepeatTimer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Timer/WatchdogTimer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Touch/TouchButtonV2",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Touch/TouchInterrupt",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESP32/examples/Touch/TouchRead"
+        ],
+        "provides_includes": [
+          "dummy.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Ethernet",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables network connection (local and Internet) using the ESP32 Ethernet.",
+        "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through Ethernet. The IP address can be assigned statically or through a DHCP. The library can also manage DNS.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet/examples/ETH_LAN8720",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet/examples/ETH_TLK110",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet/examples/ETH_W5500_Arduino_SPI",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet/examples/ETH_W5500_IDF_SPI",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ethernet/examples/ETH_WIFI_BRIDGE"
+        ],
+        "provides_includes": [
+          "ETH.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WiFiProv",
+        "author": "Switi Mhaiske \u003csweetymhaiske@gmail.com\u003e",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables provisioning.",
+        "paragraph": "With this library you can perform provisioning on esp32 via SoftAP or BLE.",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFiProv",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFiProv/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFiProv/examples/WiFiProv"
+        ],
+        "provides_includes": [
+          "WiFiProv.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WiFiProv",
+        "author": "Switi Mhaiske \u003csweetymhaiske@gmail.com\u003e",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables provisioning.",
+        "paragraph": "With this library you can perform provisioning on esp32 via SoftAP or BLE.",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiProv",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiProv/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiProv/examples/WiFiProv"
+        ],
+        "provides_includes": [
+          "WiFiProv.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WiFiClientSecure",
+        "author": "Evandro Luis Copercini",
+        "maintainer": "Github Community",
+        "sentence": "Enables secure network connection (local and Internet) using the ESP32 built-in WiFi.",
+        "paragraph": "With this library you can make a TLS or SSL connection to a remote server.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure/examples/WiFiClientInsecure",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure/examples/WiFiClientPSK",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure/examples/WiFiClientSecure",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure/examples/WiFiClientSecureEnterprise",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFiClientSecure/examples/WiFiClientShowPeerCredentials"
+        ],
+        "provides_includes": [
+          "WiFiClientSecure.h",
+          "esp_crt_bundle.h",
+          "ssl_client.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "DNSServer",
+        "author": "Kristijan Novoselić",
+        "maintainer": "Kristijan Novoselić, \u003ckristijan.novoselic@gmail.com\u003e",
+        "sentence": "A simple DNS server for ESP32.",
+        "paragraph": "This library implements a simple DNS server.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/DNSServer",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/DNSServer/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/DNSServer/examples/CaptivePortal"
+        ],
+        "provides_includes": [
+          "DNSServer.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "DNSServer",
+        "author": "Kristijan Novoselić",
+        "maintainer": "Kristijan Novoselić, \u003ckristijan.novoselic@gmail.com\u003e",
+        "sentence": "A simple DNS server for ESP32.",
+        "paragraph": "This library implements a simple DNS server.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/DNSServer",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/DNSServer/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/DNSServer/examples/CaptivePortal"
+        ],
+        "provides_includes": [
+          "DNSServer.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP_NOW",
+        "author": "me-no-dev",
+        "maintainer": "P-R-O-C-H-Y",
+        "sentence": "Library for ESP_NOW",
+        "paragraph": "Supports ESP32 Arduino platforms.",
+        "website": "https://github.com/espressif/arduino-esp32/",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_NOW",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_NOW/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_NOW/examples/ESP_NOW_Broadcast_Master",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_NOW/examples/ESP_NOW_Broadcast_Slave",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_NOW/examples/ESP_NOW_Network",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_NOW/examples/ESP_NOW_Serial"
+        ],
+        "provides_includes": [
+          "ESP32_NOW.h",
+          "ESP32_NOW_Serial.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "NetBIOS",
+        "author": "Pablo@xpablo.cz",
+        "maintainer": "Hristo Gochkov\u003christo@espressif.com\u003e",
+        "sentence": "Enables NBNS (NetBIOS) name resolution.",
+        "paragraph": "With this library you can connect to your ESP from Windows using a short name",
+        "website": "http://www.xpablo.cz/?p=751#more-751",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetBIOS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetBIOS/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetBIOS/examples/ESP_NBNST"
+        ],
+        "provides_includes": [
+          "NetBIOS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "NetBIOS",
+        "author": "Pablo@xpablo.cz",
+        "maintainer": "Hristo Gochkov\u003christo@espressif.com\u003e",
+        "sentence": "Enables NBNS (NetBIOS) name resolution.",
+        "paragraph": "With this library you can connect to your ESP from Windows using a short name",
+        "website": "http://www.xpablo.cz/?p=751#more-751",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/NetBIOS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/NetBIOS/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/NetBIOS/examples/ESP_NBNST"
+        ],
+        "provides_includes": [
+          "NetBIOS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SPI",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus. For all Arduino boards, BUT Arduino DUE.",
+        "website": "http://arduino.cc/en/Reference/SPI",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPI",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPI/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPI/examples/SPI_Multiple_Buses"
+        ],
+        "provides_includes": [
+          "SPI.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SPI",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus. For all Arduino boards, BUT Arduino DUE.",
+        "website": "http://arduino.cc/en/Reference/SPI",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPI",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPI/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPI/examples/SPI_Multiple_Buses"
+        ],
+        "provides_includes": [
+          "SPI.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SPI",
+        "author": "Arduino",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus.",
+        "paragraph": "SPI is a synchronous serial data protocol used by microcontrollers for communicating with one or more peripheral devices quickly over short distances. It uses three lines common to all devices (MISO, MOSI and SCK) and one specific for each device.",
+        "website": "http://www.arduino.cc/en/Reference/SPI",
+        "category": "Communication",
+        "architectures": [
+          "avr"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SPI",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SPI/src",
+        "container_platform": "arduino:avr@1.8.6",
+        "version": "1.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SPI/examples/BarometricPressureSensor",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SPI/examples/DigitalPotControl"
+        ],
+        "provides_includes": [
+          "SPI.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "TFLite Micro",
+        "author": "Sanket Wadekar",
+        "maintainer": "Sanket Wadekar",
+        "sentence": "TensorFlow Lite for Microcontrollers",
+        "paragraph": "With this library you can train and deploy Machine Learning models on esp32 series of microcontrollers.",
+        "website": "https://www.tensorflow.org/lite/microcontrollers",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32",
+          "esp32s3"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/TFLiteMicro",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/TFLiteMicro/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/TFLiteMicro/examples/hello_world"
+        ],
+        "provides_includes": [
+          "TFLIteMicro.h",
+          "utility.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WiFi",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables network connection (local and Internet) using the ESP32 built-in WiFi.",
+        "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through WiFi. The shield can connect either to open or encrypted networks. The IP address can be assigned statically or through a DHCP. The library can also manage DNS.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/FTM/FTM_Initiator",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/FTM/FTM_Responder",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/SimpleWiFiServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WPS",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiAccessPoint",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiBlueToothSwitch",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiClient",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiClientBasic",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiClientConnect",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiClientEnterprise",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiClientEvents",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiClientStaticIP",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiExtender",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiIPv6",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiMulti",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiMultiAdvanced",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiScan",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiScanAsync",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiScanDualAntenna",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiScanTime",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiSmartConfig",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiTelnetToSerial",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WiFi/examples/WiFiUDPClient"
+        ],
+        "provides_includes": [
+          "WiFi.h",
+          "WiFiAP.h",
+          "WiFiClient.h",
+          "WiFiGeneric.h",
+          "WiFiMulti.h",
+          "WiFiSTA.h",
+          "WiFiScan.h",
+          "WiFiServer.h",
+          "WiFiType.h",
+          "WiFiUdp.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WiFi",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables network connection (local and Internet) using the ESP32 built-in WiFi.",
+        "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through WiFi. The shield can connect either to open or encrypted networks. The IP address can be assigned statically or through a DHCP. The library can also manage DNS.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/FTM/FTM_Initiator",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/FTM/FTM_Responder",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/SimpleWiFiServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WPS",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiAccessPoint",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiBlueToothSwitch",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiClient",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiClientBasic",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiClientConnect",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiClientEnterprise",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiClientEvents",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiClientStaticIP",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiIPv6",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiMulti",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiScan",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiScanDualAntenna",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiSmartConfig",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiTelnetToSerial",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WiFi/examples/WiFiUDPClient"
+        ],
+        "provides_includes": [
+          "WiFi.h",
+          "WiFiAP.h",
+          "WiFiClient.h",
+          "WiFiGeneric.h",
+          "WiFiMulti.h",
+          "WiFiSTA.h",
+          "WiFiScan.h",
+          "WiFiServer.h",
+          "WiFiType.h",
+          "WiFiUdp.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP32 BLE Arduino",
+        "author": "Neil Kolban \u003ckolban1@kolban.com\u003e",
+        "maintainer": "Dariusz Krempa \u003cesp32@esp32.eu.org\u003e",
+        "sentence": "BLE functions for ESP32",
+        "paragraph": "This library provides an implementation Bluetooth Low Energy support for the ESP32 using the Arduino platform.",
+        "website": "https://github.com/nkolban/ESP32_BLE_Arduino",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE5_extended_scan",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE5_multi_advertising",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE5_periodic_advertising",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE5_periodic_sync",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_Beacon_Scanner",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_EddystoneTLM_Beacon",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_EddystoneURL_Beacon",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_client",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_iBeacon",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_notify",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_scan",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_server",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_server_multiconnect",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_uart",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/BLE/examples/BLE_write"
+        ],
+        "provides_includes": [
+          "BLEDevice.h",
+          "BLEUtils.h",
+          "BLEScan.h",
+          "BLEAdvertisedDevice.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP_SR",
+        "author": "me-no-dev",
+        "maintainer": "me-no-dev",
+        "sentence": "Library for ESP Sound Recognition",
+        "paragraph": "Supports ESP32 Arduino platforms.",
+        "website": "https://github.com/espressif/arduino-esp32/",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_SR",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_SR/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_SR/examples/Basic"
+        ],
+        "provides_includes": [
+          "ESP_SR.h",
+          "esp32-hal-sr.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESPmDNS",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 mDNS Library",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESPmDNS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESPmDNS/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESPmDNS/examples/mDNS-SD_Extended",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESPmDNS/examples/mDNS_Web_Server"
+        ],
+        "provides_includes": [
+          "ESPmDNS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESPmDNS",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 mDNS Library",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESPmDNS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESPmDNS/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESPmDNS/examples/mDNS-SD_Extended",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ESPmDNS/examples/mDNS_Web_Server"
+        ],
+        "provides_includes": [
+          "ESPmDNS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "FFat",
+        "author": "Hristo Gochkov, Ivan Grokhtkov, Larry Bernstone",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 FAT on Flash File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/FFat",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/FFat/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/FFat/examples/FFat_Test",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/FFat/examples/FFat_time"
+        ],
+        "provides_includes": [
+          "FFat.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "FFat",
+        "author": "Hristo Gochkov, Ivan Grokhtkov, Larry Bernstone",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 FAT on Flash File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/FFat",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/FFat/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/FFat/examples/FFat_Test",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/FFat/examples/FFat_time"
+        ],
+        "provides_includes": [
+          "FFat.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "PPP",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables network connection using GSM Modem.",
+        "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through GSM Modem.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/PPP",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/PPP/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/PPP/examples/PPP_Basic",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/PPP/examples/PPP_WIFI_BRIDGE"
+        ],
+        "provides_includes": [
+          "PPP.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SimpleBLE",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Provides really simple BLE advertizer with just on and off",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SimpleBLE",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SimpleBLE/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SimpleBLE/examples/SimpleBleDevice"
+        ],
+        "provides_includes": [
+          "SimpleBLE.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SimpleBLE",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Provides really simple BLE advertizer with just on and off",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SimpleBLE",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SimpleBLE/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SimpleBLE/examples/SimpleBleDevice"
+        ],
+        "provides_includes": [
+          "SimpleBLE.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Ticker",
+        "author": "Bert Melis",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Allows to call functions with a given interval.",
+        "category": "Timing",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ticker",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ticker/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ticker/examples/Blinker",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ticker/examples/TickerBasic",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Ticker/examples/TickerParameter"
+        ],
+        "provides_includes": [
+          "Ticker.h"
+        ],
+        "compatible_with": {}
+      },
+      "release": {
+        "author": "Stefan Staub",
+        "version": "4.4.0",
+        "maintainer": "Stefan Staub \u003cemail@domain.com\u003e",
+        "sentence": "A library for creating Tickers which can call repeating functions. Replaces delay() with non-blocking functions.",
+        "paragraph": "The Arduino Ticker Library allows you to create easily Ticker callbacks, which can call a function in a predetermined interval. You can change the number of repeats of the callbacks, if repeats is 0 the ticker runs in endless mode. Works like a \"thread\", where a secondary function will run when necessary. The library use no interupts of the hardware timers and works with the micros() / millis() function. You are not (really) limited in the number of Tickers.",
+        "website": "https://github.com/sstaub/Ticker",
+        "category": "Timing",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ]
+      }
+    },
+    {
+      "library": {
+        "name": "Ticker",
+        "author": "Bert Melis",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Allows to call functions with a given interval.",
+        "category": "Timing",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Ticker",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Ticker/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Ticker/examples/Arguments",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Ticker/examples/Blinker"
+        ],
+        "provides_includes": [
+          "Ticker.h"
+        ],
+        "compatible_with": {}
+      },
+      "release": {
+        "author": "Stefan Staub",
+        "version": "4.4.0",
+        "maintainer": "Stefan Staub \u003cemail@domain.com\u003e",
+        "sentence": "A library for creating Tickers which can call repeating functions. Replaces delay() with non-blocking functions.",
+        "paragraph": "The Arduino Ticker Library allows you to create easily Ticker callbacks, which can call a function in a predetermined interval. You can change the number of repeats of the callbacks, if repeats is 0 the ticker runs in endless mode. Works like a \"thread\", where a secondary function will run when necessary. The library use no interupts of the hardware timers and works with the micros() / millis() function. You are not (really) limited in the number of Tickers.",
+        "website": "https://github.com/sstaub/Ticker",
+        "category": "Timing",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ]
+      }
+    },
+    {
+      "library": {
+        "name": "Update",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 Sketch Update Library",
+        "category": "Other",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/examples/AWS_S3_OTA_Update",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/examples/HTTPS_OTA_Update",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/examples/HTTP_Client_AES_OTA_Update",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/examples/HTTP_Server_AES_OTA_Update",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/examples/OTAWebUpdater",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Update/examples/SD_Update"
+        ],
+        "provides_includes": [
+          "HttpsOTAUpdate.h",
+          "Update.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Update",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 Sketch Update Library",
+        "category": "Other",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Update",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Update/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Update/examples/AWS_S3_OTA_Update",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Update/examples/HTTPS_OTA_Update",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/Update/examples/SD_Update"
+        ],
+        "provides_includes": [
+          "HttpsOTAUpdate.h",
+          "Update.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WebServer",
+        "author": "Ivan Grokhotkov",
+        "maintainer": "Ivan Grokhtkov \u003civan@esp8266.com\u003e",
+        "sentence": "Simple web server library",
+        "paragraph": "The library supports HTTP GET and POST requests, provides argument parsing, handles one client at a time.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/AdvancedWebServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/FSBrowser",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/Filters",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HelloServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HttpAdvancedAuth",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HttpAuthCallback",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HttpAuthCallbackInline",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HttpBasicAuth",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HttpBasicAuthSHA1",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/HttpBasicAuthSHA1orBearerToken",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/MultiHomedServers",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/PathArgServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/SDWebServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/SimpleAuthentification",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/UploadHugeFile",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/WebServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/WebServer/examples/WebUpdate"
+        ],
+        "provides_includes": [
+          "HTTP_Method.h",
+          "Uri.h",
+          "WebServer.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "WebServer",
+        "author": "Ivan Grokhotkov",
+        "maintainer": "Ivan Grokhtkov \u003civan@esp8266.com\u003e",
+        "sentence": "Simple web server library",
+        "paragraph": "The library supports HTTP GET and POST requests, provides argument parsing, handles one client at a time.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/AdvancedWebServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/FSBrowser",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/HelloServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/HttpAdvancedAuth",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/HttpBasicAuth",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/MultiHomedServers",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/PathArgServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/SDWebServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/SimpleAuthentification",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/UploadHugeFile",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/WebServer/examples/WebUpdate"
+        ],
+        "provides_includes": [
+          "HTTP_Method.h",
+          "Uri.h",
+          "WebServer.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ArduinoOTA",
+        "author": "Ivan Grokhotkov and Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables Over The Air upgrades, via wifi and espota.py UDP request/TCP download.",
+        "paragraph": "With this library you can enable your sketch to be upgraded over network. Includes mdns announces to get discovered by the arduino IDE.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ArduinoOTA",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ArduinoOTA/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ArduinoOTA/examples/BasicOTA"
+        ],
+        "provides_includes": [
+          "ArduinoOTA.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ArduinoOTA",
+        "author": "Ivan Grokhotkov and Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "Enables Over The Air upgrades, via wifi and espota.py UDP request/TCP download.",
+        "paragraph": "With this library you can enable your sketch to be upgraded over network. Includes mdns anounces to get discovered by the arduino IDE.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ArduinoOTA",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ArduinoOTA/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ArduinoOTA/examples/BasicOTA",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/ArduinoOTA/examples/OTAWebUpdater"
+        ],
+        "provides_includes": [
+          "ArduinoOTA.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP32 Async UDP",
+        "author": "Me-No-Dev",
+        "maintainer": "Me-No-Dev",
+        "sentence": "Async UDP Library for ESP32",
+        "paragraph": "Async UDP Library for ESP32",
+        "website": "https://github.com/me-no-dev/ESPAsyncUDP",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/AsyncUDP",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/AsyncUDP/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/AsyncUDP/examples/AsyncUDPClient",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/AsyncUDP/examples/AsyncUDPMulticastServer",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/AsyncUDP/examples/AsyncUDPServer"
+        ],
+        "provides_includes": [
+          "AsyncUDP.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP32 Async UDP",
+        "author": "Me-No-Dev",
+        "maintainer": "Me-No-Dev",
+        "sentence": "Async UDP Library for ESP32",
+        "paragraph": "Async UDP Library for ESP32",
+        "website": "https://github.com/me-no-dev/ESPAsyncUDP",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/AsyncUDP",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/AsyncUDP/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/AsyncUDP/examples/AsyncUDPClient",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/AsyncUDP/examples/AsyncUDPMulticastServer",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/AsyncUDP/examples/AsyncUDPServer"
+        ],
+        "provides_includes": [
+          "AsyncUDP.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "LittleFS",
+        "author": "-",
+        "maintainer": "-",
+        "sentence": "LittleFS for esp32",
+        "paragraph": "LittleFS for esp32",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/LittleFS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/LittleFS/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/LittleFS/examples/LITTLEFS_test",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/LittleFS/examples/LITTLEFS_time"
+        ],
+        "provides_includes": [
+          "LittleFS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "LittleFS",
+        "author": "-",
+        "maintainer": "-",
+        "sentence": "LittleFS for esp32",
+        "paragraph": "LittleFS for esp32",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/LittleFS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/LittleFS/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/LittleFS/examples/LITTLEFS_test",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/LittleFS/examples/LITTLEFS_time"
+        ],
+        "provides_includes": [
+          "LittleFS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "Networking",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "General network management library.",
+        "paragraph": "This library holds all common functionality of the different network interfaces.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Network",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/Network/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "provides_includes": [
+          "Network.h",
+          "NetworkClient.h",
+          "NetworkEvents.h",
+          "NetworkInterface.h",
+          "NetworkManager.h",
+          "NetworkServer.h",
+          "NetworkUdp.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "NetworkClientSecure",
+        "author": "Evandro Luis Copercini",
+        "maintainer": "Github Community",
+        "sentence": "Enables secure network connection (local and Internet) using the ESP32 built-in WiFi.",
+        "paragraph": "With this library you can make a TLS or SSL connection to a remote server.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientInsecure",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientPSK",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientSecure",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientSecureEnterprise",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientSecureProtocolUpgrade",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientShowPeerCredentials",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/NetworkClientSecure/examples/WiFiClientTrustOnFirstUse"
+        ],
+        "provides_includes": [
+          "NetworkClientSecure.h",
+          "WiFiClientSecure.h",
+          "ssl_client.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HID",
+        "author": "Arduino",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "Module for PluggableUSB infrastructure. Exposes an API for devices like Keyboards, Mice and Gamepads.",
+        "website": "http://www.arduino.cc/en/Reference/HID",
+        "category": "Communication",
+        "architectures": [
+          "avr"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/HID",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/HID/src",
+        "container_platform": "arduino:avr@1.8.6",
+        "version": "1.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "provides_includes": [
+          "HID.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SoftwareSerial",
+        "author": "Arduino",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "Enables serial communication on any digital pin.",
+        "paragraph": "The SoftwareSerial library has been developed to allow serial communication on any digital pin of the board, using software to replicate the functionality of the hardware UART. It is possible to have multiple software serial ports with speeds up to 115200 bps.",
+        "website": "http://www.arduino.cc/en/Reference/SoftwareSerial",
+        "category": "Communication",
+        "architectures": [
+          "avr"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SoftwareSerial",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SoftwareSerial/src",
+        "container_platform": "arduino:avr@1.8.6",
+        "version": "1.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SoftwareSerial/examples/SoftwareSerialExample",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/SoftwareSerial/examples/TwoPortReceive"
+        ],
+        "provides_includes": [
+          "SoftwareSerial.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HTTPUpdate",
+        "author": "Markus Sattler",
+        "maintainer": "Markus Sattler",
+        "sentence": "Http Update for ESP32",
+        "website": "https://github.com/Links2004/Arduino/tree/esp8266/hardware/esp8266com/esp8266/libraries/ESP8266httpUpdate",
+        "category": "Data Processing",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdate",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdate/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdate/examples/httpUpdate",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdate/examples/httpUpdateSPIFFS",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdate/examples/httpUpdateSecure"
+        ],
+        "provides_includes": [
+          "HTTPUpdate.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HTTPUpdate",
+        "author": "Markus Sattler",
+        "maintainer": "Markus Sattler",
+        "sentence": "Http Update for ESP32",
+        "website": "https://github.com/Links2004/Arduino/tree/esp8266/hardware/esp8266com/esp8266/libraries/ESP8266httpUpdate",
+        "category": "Data Processing",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdate",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdate/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdate/examples/httpUpdate",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdate/examples/httpUpdateSPIFFS",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdate/examples/httpUpdateSecure"
+        ],
+        "provides_includes": [
+          "HTTPUpdate.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HTTPUpdateServer",
+        "author": "Hristo Kapanakov",
+        "maintainer": "-",
+        "sentence": "Simple HTTP Update server based on the WebServer",
+        "paragraph": "The library accepts HTTP post requests to the /update url, and updates the ESP32 firmware.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdateServer",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdateServer/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/HTTPUpdateServer/examples/WebUpdater"
+        ],
+        "provides_includes": [
+          "HTTPUpdateServer.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "HTTPUpdateServer",
+        "author": "Hristo Kapanakov",
+        "maintainer": "-",
+        "sentence": "Simple HTTP Update server based on the WebServer",
+        "paragraph": "The library accepts HTTP post requests to the /update url, and updates the ESP32 firmware.",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdateServer",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdateServer/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/HTTPUpdateServer/examples/WebUpdater"
+        ],
+        "provides_includes": [
+          "HTTPUpdateServer.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "OpenThread",
+        "author": "Rodrigo Garcia | GitHub @SuGlider",
+        "maintainer": "Rodrigo Garcia \u003cRodrigo.Garcia@espressif.com\u003e",
+        "sentence": "Library for OpenThread Network on ESP32.",
+        "paragraph": "This library is a wrapper for OpenThread CLI. It provides a simple way to interact with OpenThread Network.",
+        "website": "https://github.com/espressif/arduino-esp32/",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/COAP/coap_lamp",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/COAP/coap_switch",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/SimpleCLI",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/SimpleNode",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/SimpleThreadNetwork/ExtendedRouterNode",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/SimpleThreadNetwork/LeaderNode",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/SimpleThreadNetwork/RouterNode",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/ThreadScan",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/OpenThread/examples/onReceive"
+        ],
+        "provides_includes": [
+          "OThreadCLI.h",
+          "OThreadCLI_Util.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SPIFFS",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 SPIFFS File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPIFFS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPIFFS/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPIFFS/examples/SPIFFS_Test",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SPIFFS/examples/SPIFFS_time"
+        ],
+        "provides_includes": [
+          "SPIFFS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SPIFFS",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 SPIFFS File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPIFFS",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPIFFS/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPIFFS/examples/SPIFFS_Test",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SPIFFS/examples/SPIFFS_time"
+        ],
+        "provides_includes": [
+          "SPIFFS.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "USB",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32S2 USB Library",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/CompositeDevice",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/ConsumerControl",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/CustomHIDDevice",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/FirmwareMSC",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/Gamepad",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/HIDVendor",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/Keyboard/KeyboardLogout",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/Keyboard/KeyboardMessage",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/Keyboard/KeyboardReprogram",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/Keyboard/KeyboardSerial",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/KeyboardAndMouseControl",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/MIDI/MidiController",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/MIDI/MidiInterface",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/MIDI/MidiMusicBox",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/MIDI/ReceiveMidi",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/Mouse/ButtonMouseControl",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/SystemControl",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/USBMSC",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/USBSerial",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/USB/examples/USBVendor"
+        ],
+        "provides_includes": [
+          "USBHID.h",
+          "USBHIDConsumerControl.h",
+          "USBHIDGamepad.h",
+          "USBHIDKeyboard.h",
+          "USBHIDMouse.h",
+          "USBHIDSystemControl.h",
+          "USBHIDVendor.h",
+          "USBMIDI.h",
+          "USBVendor.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "USB",
+        "author": "Hristo Gochkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32S2 USB Library",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/CompositeDevice",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/ConsumerControl",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/CustomHIDDevice",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/FirmwareMSC",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/Gamepad",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/HIDVendor",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/Keyboard/KeyboardLogout",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/Keyboard/KeyboardMessage",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/Keyboard/KeyboardReprogram",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/Keyboard/KeyboardSerial",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/KeyboardAndMouseControl",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/Mouse/ButtonMouseControl",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/SystemControl",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/USBMSC",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/USBSerial",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/USB/examples/USBVendor"
+        ],
+        "provides_includes": [
+          "USBHID.h",
+          "USBHIDConsumerControl.h",
+          "USBHIDGamepad.h",
+          "USBHIDKeyboard.h",
+          "USBHIDMouse.h",
+          "USBHIDSystemControl.h",
+          "USBHIDVendor.h",
+          "USBVendor.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "BLE",
+        "author": "Neil Kolban \u003ckolban1@kolban.com\u003e",
+        "maintainer": "Dariusz Krempa \u003cesp32@esp32.eu.org\u003e",
+        "sentence": "BLE functions for ESP32",
+        "paragraph": "This library provides an implementation Bluetooth Low Energy support for the ESP32 using the Arduino platform.",
+        "website": "https://github.com/espressif/arduino-esp32/tree/master/libraries/BLE",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/BLE5_extended_scan",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/BLE5_multi_advertising",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/BLE5_periodic_advertising",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/BLE5_periodic_sync",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Beacon_Scanner",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Client",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/EddystoneTLM_Beacon",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/EddystoneURL_Beacon",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Notify",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Scan",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Server",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Server_multiconnect",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/UART",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/Write",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/BLE/examples/iBeacon"
+        ],
+        "provides_includes": [
+          "BLEDevice.h",
+          "BLEUtils.h",
+          "BLEScan.h",
+          "BLEAdvertisedDevice.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "EEPROM",
+        "author": "Ivan Grokhotkov",
+        "maintainer": "Paolo Becchi \u003cpbecchi@aerobusiness.it\u003e",
+        "sentence": "Enables reading and writing data a sequential, addressable FLASH storage",
+        "website": "http://arduino.cc/en/Reference/EEPROM",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/EEPROM",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/EEPROM/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/EEPROM/examples/eeprom_class",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/EEPROM/examples/eeprom_extra",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/EEPROM/examples/eeprom_write"
+        ],
+        "provides_includes": [
+          "EEPROM.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "EEPROM",
+        "author": "Ivan Grokhotkov",
+        "maintainer": "Paolo Becchi \u003cpbecchi@aerobusiness.it\u003e",
+        "sentence": "Enables reading and writing data a sequential, addressable FLASH storage",
+        "website": "http://arduino.cc/en/Reference/EEPROM",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/EEPROM",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/EEPROM/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/EEPROM/examples/eeprom_class",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/EEPROM/examples/eeprom_extra",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/EEPROM/examples/eeprom_write"
+        ],
+        "provides_includes": [
+          "EEPROM.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "EEPROM",
+        "author": "Arduino, Christopher Andrews",
+        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "sentence": "Enables reading and writing to the permanent board storage.",
+        "paragraph": "This library allows to read and write data in a memory type, the EEPROM, that keeps its content also when the board is powered off. The amount of EEPROM available depends on the microcontroller type.",
+        "website": "http://www.arduino.cc/en/Reference/EEPROM",
+        "category": "Data Storage",
+        "architectures": [
+          "avr"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/src",
+        "container_platform": "arduino:avr@1.8.6",
+        "version": "2.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_clear",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_crc",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_get",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_iteration",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_put",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_read",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_update",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/avr/1.8.6/libraries/EEPROM/examples/eeprom_write"
+        ],
+        "provides_includes": [
+          "EEPROM.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SD_MMC",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 SDMMC File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD_MMC",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD_MMC/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD_MMC/examples/SD2USBMSC",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD_MMC/examples/SDMMC_Test",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/SD_MMC/examples/SDMMC_time"
+        ],
+        "provides_includes": [
+          "SD_MMC.h",
+          "sd_defines.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "SD_MMC",
+        "author": "Hristo Gochkov, Ivan Grokhtkov",
+        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "sentence": "ESP32 SDMMC File System",
+        "category": "Data Storage",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD_MMC",
+        "source_dir": "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD_MMC/src",
+        "container_platform": "arduino:esp32@2.0.18-20240930.arduino3",
+        "version": "2.0.0",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD_MMC/examples/SDMMC_Test",
+          "<HOME>/Library/Arduino15/packages/arduino/hardware/esp32/2.0.18-20240930.arduino3/libraries/SD_MMC/examples/SDMMC_time"
+        ],
+        "provides_includes": [
+          "SD_MMC.h",
+          "sd_defines.h"
+        ],
+        "compatible_with": {}
+      }
+    },
+    {
+      "library": {
+        "name": "ESP_I2S",
+        "author": "me-no-dev",
+        "maintainer": "me-no-dev",
+        "sentence": "Library for ESP I2S communication",
+        "paragraph": "Supports ESP32 Arduino platforms.",
+        "website": "https://github.com/espressif/arduino-esp32/",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "install_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_I2S",
+        "source_dir": "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_I2S/src",
+        "container_platform": "esp32:esp32@3.0.5",
+        "version": "3.0.5",
+        "license": "Unspecified",
+        "properties": {},
+        "location": "platform",
+        "layout": "recursive",
+        "examples": [
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_I2S/examples/ES8388_loopback",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_I2S/examples/Record_to_WAV",
+          "<HOME>/Library/Arduino15/packages/esp32/hardware/esp32/3.0.5/libraries/ESP_I2S/examples/Simple_tone"
+        ],
+        "provides_includes": [
+          "ESP_I2S.h",
+          "wav_header.h"
+        ],
+        "compatible_with": {}
+      }
+    }
+  ]
+}

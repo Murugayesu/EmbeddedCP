@@ -1,0 +1,38 @@
+import { defineConfig } from 'vitest/config';
+
+const hil = process.env.EMBEDDED_MCP_HIL === '1';
+
+export default defineConfig({
+  test: {
+    projects: [
+      { test: { name: 'unit', include: ['test/unit/**/*.test.ts'], testTimeout: 15_000 } },
+      { test: { name: 'package', include: ['test/package/**/*.pkg.ts'], testTimeout: 30_000 } },
+      {
+        test: {
+          name: 'mcp',
+          include: ['test/mcp/**/*.mcp.ts'],
+          testTimeout: 60_000,
+          fileParallelism: false,
+        },
+      },
+      {
+        test: {
+          name: 'integration',
+          include: ['test/integration/**/*.itest.ts'],
+          testTimeout: 600_000,
+          hookTimeout: 600_000,
+          fileParallelism: false,
+        },
+      },
+      {
+        test: {
+          name: 'hil',
+          include: hil ? ['test/hil/**/*.hil.ts'] : [],
+          testTimeout: 300_000,
+          fileParallelism: false,
+          maxWorkers: 1,
+        },
+      },
+    ],
+  },
+});

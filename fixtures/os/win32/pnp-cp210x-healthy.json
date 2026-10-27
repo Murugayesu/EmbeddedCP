@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "Silicon Labs CP210x USB to UART Bridge (COM5)",
+    "DeviceID": "USB\\VID_10C4&PID_EA60\\0001",
+    "PNPClass": "Ports",
+    "Status": "OK",
+    "ConfigManagerErrorCode": 0,
+    "Service": "silabser",
+    "Manufacturer": "Silicon Laboratories"
+  }
+]

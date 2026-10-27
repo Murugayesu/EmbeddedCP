@@ -1,0 +1,38 @@
+[
+  {
+    "Name": "USB Composite Device",
+    "DeviceID": "USB\\VID_0483&PID_374B\\066BFF485550898667063230",
+    "PNPClass": "USB",
+    "Status": "OK",
+    "ConfigManagerErrorCode": 0,
+    "Service": "usbccgp",
+    "Manufacturer": "(Standard USB Host Controller)"
+  },
+  {
+    "Name": "ST-Link Debug",
+    "DeviceID": "USB\\VID_0483&PID_374B&MI_00\\6&1D2E5B7D&0&0000",
+    "PNPClass": "USBDevice",
+    "Status": "OK",
+    "ConfigManagerErrorCode": 0,
+    "Service": "WinUSB",
+    "Manufacturer": "STMicroelectronics"
+  },
+  {
+    "Name": "USB Mass Storage Device",
+    "DeviceID": "USB\\VID_0483&PID_374B&MI_01\\6&1D2E5B7D&0&0001",
+    "PNPClass": "USB",
+    "Status": "OK",
+    "ConfigManagerErrorCode": 0,
+    "Service": "USBSTOR",
+    "Manufacturer": "Compatible USB storage device"
+  },
+  {
+    "Name": "STMicroelectronics STLink Virtual COM Port (COM7)",
+    "DeviceID": "USB\\VID_0483&PID_374B&MI_02\\6&1D2E5B7D&0&0002",
+    "PNPClass": "Ports",
+    "Status": "OK",
+    "ConfigManagerErrorCode": 0,
+    "Service": "usbser",
+    "Manufacturer": "STMicroelectronics"
+  }
+]

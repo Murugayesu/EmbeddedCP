@@ -1,0 +1,71 @@
+{
+  "detected_ports": [
+    {
+      "matching_boards": [
+        {
+          "name": "Arduino Uno",
+          "fqbn": "arduino:avr:uno"
+        }
+      ],
+      "port": {
+        "address": "/dev/cu.usbmodem1101",
+        "label": "/dev/cu.usbmodem1101",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x0043",
+          "serialNumber": "<SERIAL>",
+          "vid": "0x2341"
+        },
+        "hardware_id": "<SERIAL>"
+      }
+    },
+    {
+      "matching_boards": [
+        {
+          "name": "Arduino Uno",
+          "fqbn": "arduino:avr:uno"
+        }
+      ],
+      "port": {
+        "address": "/dev/cu.usbmodem1201",
+        "label": "/dev/cu.usbmodem1201",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x0043",
+          "serialNumber": "<SERIAL>",
+          "vid": "0x2341"
+        },
+        "hardware_id": "<SERIAL>"
+      }
+    },
+    {
+      "matching_boards": [
+        {
+          "name": "ESP32 Dev Module",
+          "fqbn": "esp32:esp32:esp32"
+        }
+      ],
+      "port": {
+        "address": "/dev/cu.usbserial-0001",
+        "label": "/dev/cu.usbserial-0001",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x7523",
+          "vid": "0x1A86"
+        }
+      }
+    },
+    {
+      "port": {
+        "address": "/dev/cu.Bluetooth-Incoming-Port",
+        "label": "/dev/cu.Bluetooth-Incoming-Port",
+        "protocol": "serial",
+        "protocol_label": "Serial Port",
+        "properties": {}
+      }
+    }
+  ]
+}

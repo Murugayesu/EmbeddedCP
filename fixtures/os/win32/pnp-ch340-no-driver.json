@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "USB2.0-Serial",
+    "DeviceID": "USB\\VID_1A86&PID_7523\\5&1B2C3D4E&0&2",
+    "PNPClass": null,
+    "Status": "Error",
+    "ConfigManagerErrorCode": 28,
+    "Service": null,
+    "Manufacturer": null
+  }
+]

@@ -1,0 +1,190 @@
+/**
+ * Assembling the server.
+ *
+ * `serveStdio` calls the factory once per connection, so anything holding state
+ * that should outlive a connection is built once in `createContext` and passed
+ * in. Serial sessions in particular must not be torn down and rebuilt: a
+ * monitor is expected to keep buffering while the model does something else.
+ */
+
+import { McpServer } from '@modelcontextprotocol/server';
+import { enabledAdapters } from './adapters/registry.js';
+import type { AdapterContext, ToolchainAdapter } from './adapters/types.js';
+import type { Config } from './core/config/schema.js';
+import type { Logger } from './core/logging.js';
+import type { OsInfo } from './core/os/platform.js';
+import { PortCoordinator } from './core/ports/coordinator.js';
+import { PortLockFiles } from './core/ports/lockfile.js';
+import type { ProcessRunner } from './core/process/runner.js';
+import { RealProcessRunner } from './core/process/runner.js';
+import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
+import { NativeSerialBackend } from './core/serial/backends/native.js';
+import { SerialPortEnumerator } from './core/serial/enumerator.js';
+import { SerialSessionManager } from './core/serial/manager.js';
+import { ARDUINO_CLI } from './core/toolchain/candidates.js';
+import { ToolchainLocator } from './core/toolchain/locator.js';
+import { createRegistrar } from './mcp/registrar.js';
+import { registerDoctorTools } from './tools/doctor.js';
+import { registerPortTools } from './tools/ports.js';
+import { registerSerialTools } from './tools/serial.js';
+
+export const SERVER_NAME = 'embedded-mcp';
+
+export interface ServerDeps {
+  os: OsInfo;
+  config: Config;
+  logger: Logger;
+  version: string;
+  runner?: ProcessRunner & { spawnLongLived?: unknown };
+}
+
+export interface ServerContext {
+  os: OsInfo;
+  config: Config;
+  logger: Logger;
+  version: string;
+  runner: RealProcessRunner;
+  locator: ToolchainLocator;
+  enumerator: SerialPortEnumerator;
+  sessions: SerialSessionManager;
+  ports: PortCoordinator;
+  nativeSerial: NativeSerialBackend;
+  adapters: readonly ToolchainAdapter[];
+  adapterContext: AdapterContext;
+  shutdown(): Promise<void>;
+}
+
+/** Builds the pieces that outlive a single connection. */
+export function createContext(deps: ServerDeps): ServerContext {
+  const runner = new RealProcessRunner();
+  const locator = new ToolchainLocator({
+    os: deps.os,
+    runner,
+    logger: deps.logger,
+    overrides: deps.config.toolPaths,
+  });
+  const enumerator = new SerialPortEnumerator(deps.logger);
+
+  const nativeSerial = new NativeSerialBackend(deps.logger);
+  // The fallback needs arduino-cli, which many users of the other toolchains
+  // will not have. It is registered anyway and reports its own unavailability,
+  // so the doctor can say why rather than the session failing mysteriously.
+  const cliMonitor = new CliMonitorBackend({
+    runner,
+    logger: deps.logger,
+    env: deps.os.env,
+  });
+
+  const sessions = new SerialSessionManager({
+    config: deps.config,
+    logger: deps.logger,
+    backends: [nativeSerial, cliMonitor],
+    autoSweep: true,
+  });
+
+  const locks = new PortLockFiles({ os: deps.os, logger: deps.logger, dir: deps.config.lockDir });
+  const ports = new PortCoordinator({
+    logger: deps.logger,
+    os: deps.os,
+    sessions,
+    locks,
+  });
+
+  const adapters = enabledAdapters(deps.config);
+  const adapterContext: AdapterContext = {
+    os: deps.os,
+    config: deps.config,
+    logger: deps.logger,
+    runner,
+    locator,
+    enumerator,
+    serial: sessions,
+    ports,
+    cacheDir: deps.config.cacheDir ?? '',
+  };
+
+  return {
+    os: deps.os,
+    config: deps.config,
+    logger: deps.logger,
+    version: deps.version,
+    runner,
+    locator,
+    enumerator,
+    sessions,
+    ports,
+    nativeSerial,
+    adapters,
+    adapterContext,
+    /**
+     * Ordered so nothing is left holding a port: sessions close first, then any
+     * lease and lock they were covered by is released.
+     */
+    async shutdown() {
+      for (const adapter of adapters) {
+        await adapter.shutdown?.().catch(() => undefined);
+      }
+      await sessions.closeAll().catch(() => undefined);
+      await ports.releaseAll().catch(() => undefined);
+    },
+  };
+}
+
+/**
+ * Resolves arduino-cli for the monitor fallback.
+ *
+ * Done lazily and only once: discovery is cached, and a user without
+ * arduino-cli should pay nothing for a fallback they will never reach.
+ */
+export async function attachCliMonitorFallback(ctx: ServerContext): Promise<void> {
+  if (ctx.config.serial.backend === 'native') return;
+  const found = await ctx.locator.locate(ARDUINO_CLI);
+  if (found) ctx.logger.debug('serial fallback available', { path: found.path });
+}
+
+export function createServer(ctx: ServerContext): McpServer {
+  const server = new McpServer(
+    { name: SERVER_NAME, version: ctx.version },
+    {
+      instructions:
+        'Tools for embedded development: discovering boards, building firmware, flashing it and ' +
+        'reading serial output. Run embedded_doctor first when anything fails; it reports which ' +
+        'toolchains are installed and how to fix what is missing. Tools that write to a device are ' +
+        'marked destructive and accept dryRun to preview the exact command before running it. ' +
+        'Every result carries both a short text summary and a structured payload, so the text ' +
+        'alone is enough when structured output is unavailable. Serial monitoring is polled, not ' +
+        'streamed: open a session, then read from the cursor the previous read returned.',
+    },
+  );
+
+  const reg = createRegistrar({ server, config: ctx.config, logger: ctx.logger });
+
+  registerDoctorTools(reg, {
+    os: ctx.os,
+    config: ctx.config,
+    locator: ctx.locator,
+    enumerator: ctx.enumerator,
+    version: ctx.version,
+  });
+  registerPortTools(reg, { enumerator: ctx.enumerator });
+  registerSerialTools(reg, { sessions: ctx.sessions, config: ctx.config });
+
+  for (const adapter of ctx.adapters) {
+    // Each adapter gets a registrar locked to its own namespace, so a bug in one
+    // cannot shadow another's tool name.
+    const adapterReg = createRegistrar({
+      server,
+      config: ctx.config,
+      logger: ctx.logger,
+      allowedPrefixes: adapter.toolPrefixes,
+    });
+    adapter.registerTools(adapterReg, ctx.adapterContext);
+    ctx.logger.debug('adapter registered', {
+      adapter: adapter.id,
+      tools: adapterReg.registered().length,
+    });
+  }
+
+  ctx.logger.debug('tools registered', { count: reg.registered().length, names: reg.registered() });
+  return server;
+}

@@ -1,0 +1,31 @@
+/**
+ * Which adapters this server offers.
+ *
+ * An adapter is registered whether or not its toolchain is installed. That is
+ * deliberate: a tool that is absent from `tools/list` gives the model nothing to
+ * reason about, whereas a tool that runs and reports "arduino-cli was not found,
+ * install it with brew" tells the user exactly what to do. Discovery failures
+ * are answers, not reasons to hide the surface.
+ *
+ * `EMBEDDED_MCP_ADAPTERS` narrows the set for anyone who wants a smaller tool
+ * list, which matters because some clients cap the total number of tools across
+ * every server a user has installed.
+ */
+
+import type { Config } from '../core/config/schema.js';
+import { arduinoAdapter } from './arduino/index.js';
+import type { AdapterId, ToolchainAdapter } from './types.js';
+
+const ALL: readonly ToolchainAdapter[] = [arduinoAdapter];
+
+export function allAdapters(): readonly ToolchainAdapter[] {
+  return ALL;
+}
+
+/** The adapters enabled by configuration; all of them when unset. */
+export function enabledAdapters(config: Config): readonly ToolchainAdapter[] {
+  const wanted = config.adapters;
+  if (!wanted || wanted.length === 0) return ALL;
+  const set = new Set<AdapterId>(wanted);
+  return ALL.filter((a) => set.has(a.id));
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-mcpb/
+build/
+coverage/
+reports/
+*.log
+.DS_Store
+.vitest/
