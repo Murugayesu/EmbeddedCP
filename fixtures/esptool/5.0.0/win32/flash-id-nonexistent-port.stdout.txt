@@ -1,0 +1,2 @@
+esptool v5.0.0
+Serial port COM99:

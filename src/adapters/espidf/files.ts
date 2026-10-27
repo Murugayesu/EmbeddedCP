@@ -1,0 +1,58 @@
+/**
+ * The filesystem reads ESP-IDF discovery and environment capture depend on.
+ *
+ * Kept behind an interface so the win32 install layout (`C:\Espressif\...`) can
+ * be exercised from a macOS or Linux test host: the tests hand in an in-memory
+ * tree keyed by `path.win32` paths instead of needing those paths to exist.
+ */
+
+import fs from 'node:fs/promises';
+
+export interface FileStat {
+  mtimeMs: number;
+  size: number;
+  isFile: boolean;
+  isDirectory: boolean;
+}
+
+export interface IdfFs {
+  readText(file: string): Promise<string>;
+  /** Undefined when the path does not exist or cannot be read. */
+  stat(file: string): Promise<FileStat | undefined>;
+  /** Directory entry names; empty when the directory is missing. */
+  list(dir: string): Promise<string[]>;
+  writeText(file: string, text: string): Promise<void>;
+}
+
+export const realIdfFs: IdfFs = {
+  readText: (file) => fs.readFile(file, 'utf8'),
+  async stat(file) {
+    try {
+      const s = await fs.stat(file);
+      return { mtimeMs: s.mtimeMs, size: s.size, isFile: s.isFile(), isDirectory: s.isDirectory() };
+    } catch {
+      return undefined;
+    }
+  },
+  async list(dir) {
+    try {
+      return await fs.readdir(dir);
+    } catch {
+      return [];
+    }
+  },
+  async writeText(file, text) {
+    const slash = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'));
+    if (slash > 0) await fs.mkdir(file.slice(0, slash), { recursive: true });
+    await fs.writeFile(file, text, 'utf8');
+  },
+};
+
+/** Reads a file as text, or undefined when it is missing or unreadable. */
+export async function readIfPresent(files: IdfFs, file: string): Promise<string | undefined> {
+  try {
+    return await files.readText(file);
+  } catch {
+    return undefined;
+  }
+}

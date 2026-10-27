@@ -1,0 +1,15 @@
+esptool v5.0.0
+                                                                                                                       
+ Usage: esptool.exe flash-id [OPTIONS]                                                                                 
+                                                                                                                       
+ Print the SPI flash memory manufacturer and device ID.                                                                
+                                                                                                                       
++- Flash options -----------------------------------------------------------------------------------------------------+
+| --spi-connection  -sc  SPI-CONNECTION  Override default SPI flash memory connection. Value can be SPI, HSPI or a    |
+|                                        comma-separated list of 5 I/O numbers to use for SPI flash (CLK,Q,D,HD,CS).  |
+|                                        Not supported with ESP8266.                                                  |
++---------------------------------------------------------------------------------------------------------------------+
++- Options -----------------------------------------------------------------------------------------------------------+
+| --help  -h    Show this message and exit.                                                                           |
++---------------------------------------------------------------------------------------------------------------------+
+

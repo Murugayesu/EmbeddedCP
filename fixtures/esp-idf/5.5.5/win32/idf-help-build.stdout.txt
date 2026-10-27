@@ -1,0 +1,19 @@
+Usage: idf.py build [OPTIONS]
+
+  Build the project. This can involve multiple steps:
+
+  1. Create the build directory if needed. The sub-directory 'build' is used to hold build output, although this can
+  be changed with the -B option.
+
+  2. Run CMake as necessary to configure the project and generate build files for the main build tool.
+
+  3. Run the main build tool (Ninja or GNU Make). By default, the build tool is automatically detected but it can be
+  explicitly set by passing the -G option to idf.py.
+
+  Aliases: build.
+
+Options:
+  -C, --project-dir PATH         Project directory.
+  -D, --define-cache-entry TEXT  Create a cmake cache entry. This option can be used at most once either globally, or
+                                 for one subcommand.
+  --help                         Show this message and exit.

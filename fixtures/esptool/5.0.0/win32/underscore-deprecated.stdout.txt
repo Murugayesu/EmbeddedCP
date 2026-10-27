@@ -1,0 +1,4 @@
+Warning: Deprecated: Choice 'default_reset' for option '--before' is deprecated. Use 'default-reset' instead.
+Warning: Deprecated: Command 'chip_id' is deprecated. Use 'chip-id' instead.
+esptool v5.0.0
+Serial port COM99:

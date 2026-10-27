@@ -71,6 +71,8 @@ describe('registration', () => {
       'arduino_compile',
       'arduino_upload',
       'arduino_doctor',
+      'arduino_ide_status',
+      'arduino_sketch_write',
     ]);
     for (const name of names) {
       expect(name).toMatch(/^arduino_[a-z0-9_]+$/);

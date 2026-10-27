@@ -50,6 +50,15 @@ export interface ToolSpec {
   versionTimeoutMs?: number;
   /** Some tools (openocd) print their version to stderr and exit non-zero. */
   acceptNonZeroVersionExit?: boolean;
+  /**
+   * Verifies a candidate without running it, replacing the `versionArgs` probe.
+   *
+   * For programs where starting them is the wrong probe: a GUI application
+   * such as the Arduino IDE opens a window when run, whatever flag it is
+   * given. Resolve with the version (or undefined when it cannot be told);
+   * reject to refuse the candidate, and the message is recorded in the trace.
+   */
+  probeVersion?: (candidate: string) => Promise<string | undefined>;
 }
 
 export interface LocatedTool {
@@ -246,6 +255,20 @@ export class ToolchainLocator {
         outcome: 'not-in-pathext',
         detail: `Windows only runs files ending in ${allowed}; use the .exe or .cmd beside it`,
       };
+    }
+
+    if (spec.probeVersion) {
+      try {
+        const version = await spec.probeVersion(candidate);
+        return { path: candidate, source, outcome: 'ok', detail: version };
+      } catch (err) {
+        return {
+          path: candidate,
+          source,
+          outcome: 'version-probe-failed',
+          detail: err instanceof Error ? err.message : String(err),
+        };
+      }
     }
 
     try {

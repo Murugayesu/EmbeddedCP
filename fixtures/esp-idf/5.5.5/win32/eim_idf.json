@@ -1,0 +1,17 @@
+{
+  "gitPath": "C:\\Program Files\\Git\\cmd\\git.exe",
+  "idfInstalled": [
+    {
+      "activationScript": "C:\\Espressif\\tools\\Microsoft.v5.5.5.PowerShell_profile.ps1",
+      "id": "esp-idf-41d33afbed1e482f84765f24f056066d",
+      "idfToolsPath": "C:\\Espressif\\tools",
+      "name": "v5.5.5",
+      "path": "C:\\esp\\v5.5.5\\esp-idf",
+      "python": "C:\\Espressif\\tools\\python\\v5.5.5\\venv\\Scripts\\python.exe",
+      "installationConfig": "<redacted: base64 installer settings>"
+    }
+  ],
+  "idfSelectedId": "esp-idf-41d33afbed1e482f84765f24f056066d",
+  "eimPath": "C:\\Users\\<user>\\.espressif\\eim_gui\\eim-gui-windows-x64.exe",
+  "version": "2.0"
+}

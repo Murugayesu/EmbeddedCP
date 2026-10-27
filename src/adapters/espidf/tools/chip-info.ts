@@ -1,0 +1,113 @@
+/**
+ * Identifying the connected chip: model, revision, MAC, crystal and flash size.
+ *
+ * Tier `none`, deliberately. It writes nothing and changes no persistent state,
+ * so gating it behind confirmation would only teach a model to pass
+ * `confirm: true` reflexively. It is not read-only in the annotation sense,
+ * though: entering download mode resets the chip, interrupting whatever it was
+ * running, and the reset back to the application at the end restarts it. It
+ * runs under a 'probe' lease so an open monitor is paused rather than fought.
+ */
+
+import { z } from 'zod';
+import { toCliPath } from '../../../core/os/ports.js';
+import type { ToolRegistrar } from '../../../mcp/registrar.js';
+import { flashIdArgv } from '../argv.js';
+import type { SuspendedSession } from '../device.js';
+import { describeSessions, runOnDevice } from '../device.js';
+import type { ChipInfo } from '../parse-esptool.js';
+import { parseChipInfo } from '../parse-esptool.js';
+import type { PortSource } from '../ports.js';
+import { resolveEspPort } from '../ports.js';
+import type { EspToolDeps } from './deps.js';
+import { CHIP, PORT } from './deps.js';
+
+const PROBE_TIMEOUT_MS = 60_000;
+
+interface ChipInfoData extends ChipInfo {
+  port: string;
+  portSource: PortSource;
+  esptool: { version?: string; dialect: string };
+  command: string;
+  suspendedSessions?: SuspendedSession[];
+}
+
+export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): void {
+  reg.tool({
+    name: 'esp_chip_info',
+    title: 'Identify the connected ESP chip',
+    description:
+      'Connects with esptool and reports the chip model and revision, features, crystal, ' +
+      'MAC address and detected flash size. Writes nothing, but resets the chip (it restarts ' +
+      'its firmware afterwards). Use it to check which chip a board carries before esp_set_target.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    input: z.object({
+      port: PORT,
+      chip: CHIP.optional(),
+      baud: z.number().int().min(9600).max(5_000_000).optional().describe('Connection baud rate.'),
+    }),
+    summarize: (data: ChipInfoData) => summarizeChip(data),
+    handler: async (args, tool): Promise<ChipInfoData> => {
+      const esptool = await deps.runtime.esptool();
+      const resolved = await resolveEspPort(deps.ctx, args.port);
+      const argv = flashIdArgv(esptool.dialect, {
+        port: toCliPath(resolved.port),
+        before: 'default-reset',
+        after: 'hard-reset',
+        ...(args.chip ? { chip: args.chip } : {}),
+        ...(args.baud ? { baud: args.baud } : {}),
+      });
+      // [R] Argv verified against esptool 4.12 and 5.0 --help; never yet run against a board.
+      const run = await runOnDevice(deps.ctx, tool, {
+        port: resolved.port,
+        purpose: 'probe',
+        esptool,
+        argv,
+        timeoutMs: PROBE_TIMEOUT_MS,
+        operation: 'chip-info',
+      });
+      const data: ChipInfoData = {
+        ...parseChipInfo(run.output),
+        port: resolved.port,
+        portSource: resolved.source,
+        esptool: {
+          dialect: esptool.dialect,
+          ...(esptool.tool.version ? { version: esptool.tool.version } : {}),
+        },
+        command: run.result.display,
+      };
+      if (run.suspendedSessions.length > 0) data.suspendedSessions = run.suspendedSessions;
+      return data;
+    },
+  });
+}
+
+/** An IDF target name for a chip description, e.g. `ESP32-S3` -> `esp32s3`. */
+export function targetFor(info: Pick<ChipInfo, 'chip' | 'family'>): string | undefined {
+  const source = info.family ?? info.chip;
+  const m = /^ESP32(?:-([A-Z]\d+))?/i.exec(source ?? '');
+  if (!m) return undefined;
+  return `esp32${(m[1] ?? '').toLowerCase()}`;
+}
+
+function summarizeChip(data: ChipInfoData): string {
+  const lines = [
+    `${data.chip ?? 'Unknown chip'}${data.revision ? ` (revision ${data.revision})` : ''} on ${data.port}.`,
+  ];
+  if (data.secureDownloadMode)
+    lines.push('The chip is in Secure Download Mode: most details are hidden.');
+  if (data.features.length > 0) lines.push(`Features: ${data.features.join(', ')}`);
+  if (data.crystalMHz) lines.push(`Crystal: ${data.crystalMHz} MHz`);
+  if (data.mac) lines.push(`MAC: ${data.mac}`);
+  if (data.flashSize) lines.push(`Flash: ${data.flashSize}`);
+  if (data.usbMode) lines.push(`USB mode: ${data.usbMode}`);
+  const target = targetFor(data);
+  if (target) lines.push(`ESP-IDF target: ${target}`);
+  lines.push(...describeSessions(data.port, data.suspendedSessions ?? []));
+  return lines.join('\n');
+}

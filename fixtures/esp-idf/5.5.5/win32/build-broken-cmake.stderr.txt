@@ -1,0 +1,16 @@
+CMake Error at C:/esp/v5.5.5/esp-idf/tools/cmake/build.cmake:332 (message):
+  Failed to resolve component 'not_a_real_component' required by component
+  'main': unknown name.
+Call Stack (most recent call first):
+  C:/esp/v5.5.5/esp-idf/tools/cmake/build.cmake:381 (__build_resolve_and_add_req)
+  C:/esp/v5.5.5/esp-idf/tools/cmake/build.cmake:689 (__build_expand_requirements)
+  C:/esp/v5.5.5/esp-idf/tools/cmake/project.cmake:752 (idf_build_process)
+  CMakeLists.txt:8 (project)
+
+
+ninja: error: rebuilding 'build.ninja': subcommand failed
+[0;33mHINT: The component 'not_a_real_component' could not be found. This could be because: component name was misspelled, the component was not added to the build, the component has been moved to the IDF component manager, the component has been removed and refactored into some other component or the component may not be supported by the selected target.
+Please look out for component in 'https://components.espressif.com' and add using 'idf.py add-dependency' command.
+Refer to the migration guide for more details about moved components.
+Refer to the build-system guide for more details about how components are found and included in the build.[0m
+ninja failed with exit code 1, output of the command is in the C:\Users\<user>\AppData\Local\Temp\emcp-hw\hello_world\build\log\idf_py_stderr_output_51972 and C:\Users\<user>\AppData\Local\Temp\emcp-hw\hello_world\build\log\idf_py_stdout_output_51972

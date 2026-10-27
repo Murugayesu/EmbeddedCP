@@ -1,0 +1,21 @@
+Usage: idf.py flash [OPTIONS]
+
+  Flash the project.
+
+Options:
+  -C, --project-dir PATH         Project directory.
+  -D, --define-cache-entry TEXT  Create a cmake cache entry. This option can be used at most once either globally, or
+                                 for one subcommand.
+  -b, --baud INTEGER             Global baud rate for all idf.py subcommands if they don't overwrite it locally.It can
+                                 imply monitor baud rate as well if it hasn't been defined locally. The default value
+                                 can be set with the ESPBAUD environment variable. This option can be used at most
+                                 once either globally, or for one subcommand.
+  -p, --port PATH                Serial port. The default value can be set with the ESPPORT environment variable. This
+                                 option can be used at most once either globally, or for one subcommand.
+  --trace                        Enable trace-level output of flasher tool interactions. Useful when submitting bug
+                                 reports.
+  --force                        Force write, skip security and compatibility checks. Use with caution!
+  --extra-args TEXT              Pass extra arguments to esptool separated by space. For more details see `esptool.py
+                                 write_flash --help`. For example to compress and verify data use: `idf.py flash
+                                 --extra-args="--compress --verify"`. Use with caution!
+  --help                         Show this message and exit.

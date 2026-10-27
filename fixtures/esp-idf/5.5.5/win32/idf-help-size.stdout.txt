@@ -1,0 +1,15 @@
+Usage: idf.py size [OPTIONS]
+
+  Print basic size information about the app.
+
+Options:
+  -C, --project-dir PATH          Project directory.
+  -D, --define-cache-entry TEXT   Create a cmake cache entry. This option can be used at most once either globally, or
+                                  for one subcommand.
+  --format [default|text|csv|json|json2|tree|raw]
+                                  Specify output format: text (same as "default"), csv, json, json2, tree or raw.
+  -l, --legacy                    Use legacy esp-idf-size version
+  --diff TEXT                     Show the differences in comparison with another project. Argument can be map file or
+                                  project directory.
+  --output-file TEXT              Print output to the specified file instead of to the standard output
+  --help                          Show this message and exit.

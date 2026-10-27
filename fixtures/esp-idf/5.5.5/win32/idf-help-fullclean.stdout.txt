@@ -1,0 +1,9 @@
+Usage: idf.py fullclean [OPTIONS]
+
+  Delete the entire build directory contents. This includes all CMake configuration output.The next time the project
+  is built, CMake will configure it from scratch. Note that this option recursively deletes all files in the build
+  directory, so use with care.Project configuration is not deleted.
+
+Options:
+  -C, --project-dir PATH  Project directory.
+  --help                  Show this message and exit.

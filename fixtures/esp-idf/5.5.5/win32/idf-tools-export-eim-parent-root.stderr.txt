@@ -1,0 +1,1 @@
+WARNING: The following issue occurred while accessing the ESP-IDF version file in the Python environment: [Errno 2] No such file or directory: 'C:\\Espressif\\tools\\python\\v5.5.5\\venv\\idf_version.txt'. (Diagnostic information. It can be ignored.)

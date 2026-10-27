@@ -1,0 +1,7 @@
+usage: esptool flash_id [-h] [--spi-connection SPI_CONNECTION]
+
+options:
+  -h, --help            show this help message and exit
+  --spi-connection SPI_CONNECTION, -sc SPI_CONNECTION
+                        Override default SPI Flash connection. Value can be SPI, HSPI or a comma-separated list of 5
+                        I/O numbers to use for SPI flash (CLK,Q,D,HD,CS). Not supported with ESP8266.

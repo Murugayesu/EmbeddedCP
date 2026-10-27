@@ -1,0 +1,135 @@
+Executing action: all (aliases: build)
+Running cmake in directory 'C:\Users\<user>\AppData\Local\Temp\claude\<project>\<session>\scratchpad\proj\hello_world\build'
+Executing "cmake -G Ninja -DPYTHON_DEPS_CHECKED=1 -DPYTHON=C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe -DESP_PLATFORM=1 -DCCACHE_ENABLE=1 'C:\Users\<user>\AppData\Local\Temp\claude\<project>\<session>\scratchpad\proj\hello_world'"...
+-- IDF_TARGET not set, using default target: esp32
+-- Found Git: C:/Program Files/Git/mingw64/bin/git.exe (found version "2.45.1.windows.1")
+-- Component directory C:/esp/v5.5.5/esp-idf/components/esp_blockdev does not contain a CMakeLists.txt file. No component will be added
+-- Minimal build - ON
+-- ccache will be used for faster recompilation
+-- The C compiler identification is GNU 14.2.0
+-- The CXX compiler identification is GNU 14.2.0
+-- The ASM compiler identification is GNU
+-- Found assembler: C:/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20260121/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc.exe
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20260121/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20260121/xtensa-esp-elf/bin/xtensa-esp32-elf-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- git rev-parse returned 'fatal: not a git repository (or any of the parent directories): .git'
+-- Could not use 'git describe' to determine PROJECT_VER.
+-- Building ESP-IDF components for target esp32
+-- ESP-TEE is currently supported only on the esp32c6;esp32h2;esp32c5 SoCs
+-- Project sdkconfig file C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/sdkconfig
+-- Compiler supported targets: xtensa-esp-elf
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Found Python3: C:/Espressif/tools/python/v5.5.5/venv/Scripts/python.exe (found version "3.11.15") found components: Interpreter
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Performing Test C_COMPILER_SUPPORTS_WFORMAT_SIGNEDNESS
+-- Performing Test C_COMPILER_SUPPORTS_WFORMAT_SIGNEDNESS - Success
+-- USING O3
+-- App "hello_world" version: 1
+-- Adding linker script C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_system/ld/memory.ld
+-- Adding linker script C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_system/ld/sections.ld.in
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.api.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.libgcc.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.newlib-data.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.syscalls.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.libc-funcs.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/ld/esp32.rom.newlib-reent-funcs.ld
+-- Adding linker script C:/esp/v5.5.5/esp-idf/components/soc/esp32/ld/esp32.peripherals.ld
+-- Components: app_update bootloader bootloader_support cxx efuse esp_app_format esp_bootloader_format esp_common esp_driver_gpio esp_hw_support esp_mm esp_partition esp_pm esp_rom esp_security esp_system esp_timer esptool_py freertos hal heap log main mbedtls newlib partition_table pthread soc spi_flash xtensa
+-- Component paths: C:/esp/v5.5.5/esp-idf/components/app_update C:/esp/v5.5.5/esp-idf/components/bootloader C:/esp/v5.5.5/esp-idf/components/bootloader_support C:/esp/v5.5.5/esp-idf/components/cxx C:/esp/v5.5.5/esp-idf/components/efuse C:/esp/v5.5.5/esp-idf/components/esp_app_format C:/esp/v5.5.5/esp-idf/components/esp_bootloader_format C:/esp/v5.5.5/esp-idf/components/esp_common C:/esp/v5.5.5/esp-idf/components/esp_driver_gpio C:/esp/v5.5.5/esp-idf/components/esp_hw_support C:/esp/v5.5.5/esp-idf/components/esp_mm C:/esp/v5.5.5/esp-idf/components/esp_partition C:/esp/v5.5.5/esp-idf/components/esp_pm C:/esp/v5.5.5/esp-idf/components/esp_rom C:/esp/v5.5.5/esp-idf/components/esp_security C:/esp/v5.5.5/esp-idf/components/esp_system C:/esp/v5.5.5/esp-idf/components/esp_timer C:/esp/v5.5.5/esp-idf/components/esptool_py C:/esp/v5.5.5/esp-idf/components/freertos C:/esp/v5.5.5/esp-idf/components/hal C:/esp/v5.5.5/esp-idf/components/heap C:/esp/v5.5.5/esp-idf/components/log C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/main C:/esp/v5.5.5/esp-idf/components/mbedtls C:/esp/v5.5.5/esp-idf/components/newlib C:/esp/v5.5.5/esp-idf/components/partition_table C:/esp/v5.5.5/esp-idf/components/pthread C:/esp/v5.5.5/esp-idf/components/soc C:/esp/v5.5.5/esp-idf/components/spi_flash C:/esp/v5.5.5/esp-idf/components/xtensa
+-- Configuring done (14.9s)
+-- Generating done (0.7s)
+-- Build files have been written to: C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build
+Running ninja in directory 'C:\Users\<user>\AppData\Local\Temp\claude\<project>\<session>\scratchpad\proj\hello_world\build'
+Executing "ninja all"...
+[1/489] Generating project_elf_src_esp32.c
+[2/489] Generating C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_system/ld/memory.ld linker script...
+[3/489] Generating C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_system/ld/sections.ld.in linker script...
+[4/489] Generating ../../partition_table/partition-table.bin
+Partition table binary generated. Contents:
+*******************************************************************************
+# ESP-IDF Partition Table
+# Name, Type, SubType, Offset, Size, Flags
+nvs,data,nvs,0x9000,24K,
+phy_init,data,phy,0xf000,4K,
+factory,app,factory,0x10000,1M,
+*******************************************************************************
+[5/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/abort.c.obj
+[6/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/init.c.obj
+[7/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/heap.c.obj
+[8/489] Building CXX object esp-idf/cxx/CMakeFiles/__idf_cxx.dir/cxx_init.cpp.obj
+[9/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/poll.c.obj
+[10/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/assert.c.obj
+[11/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/getentropy.c.obj
+[12/489] Building CXX object esp-idf/cxx/CMakeFiles/__idf_cxx.dir/cxx_exception_stubs.cpp.obj
+[13/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/termios.c.obj
+[14/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/random.c.obj
+[15/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/pthread.c.obj
+[16/489] Building C object esp-idf/pthread/CMakeFiles/__idf_pthread.dir/pthread_semaphore.c.obj
+[17/489] Building C object esp-idf/pthread/CMakeFiles/__idf_pthread.dir/pthread_cond_var.c.obj
+[18/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/locks.c.obj
+[19/489] Building C object esp-idf/pthread/CMakeFiles/__idf_pthread.dir/pthread_local_storage.c.obj
+[20/489] Building C object esp-idf/pthread/CMakeFiles/__idf_pthread.dir/pthread_rwlock.c.obj
+[21/489] Building C object esp-idf/pthread/CMakeFiles/__idf_pthread.dir/pthread.c.obj
+[22/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/sysconf.c.obj
+[23/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/realpath.c.obj
+[24/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/scandir.c.obj
+[25/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/flockfile.c.obj
+[26/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/reent_syscalls.c.obj
+[27/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/stdatomic.c.obj
+[28/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/syscalls.c.obj
+[29/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/port/esp_time_impl.c.obj
+[30/489] Building CXX object esp-idf/cxx/CMakeFiles/__idf_cxx.dir/cxx_guards.cpp.obj
+[31/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/reent_init.c.obj
+[32/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/newlib_init.c.obj
+[33/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/port_common.c.obj
+[34/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/heap_idf.c.obj
+[35/489] Building C object esp-idf/newlib/CMakeFiles/__idf_newlib.dir/src/time.c.obj
+[36/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/port_systick.c.obj
+[37/489] Building ASM object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/portasm.S.obj
+[38/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/list.c.obj
+[39/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/app_startup.c.obj
+[40/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/xtensa_init.c.obj
+[41/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/queue.c.obj
+[42/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c.obj
+FAILED: esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c.obj 
+ccache C:\Espressif\tools\xtensa-esp-elf\esp-14.2.0_20260121\xtensa-esp-elf\bin\xtensa-esp32-elf-gcc.exe -DESP_PLATFORM -DIDF_VER=\"v5.5.5\" -DSOC_MMU_PAGE_SIZE=CONFIG_MMU_PAGE_SIZE -DSOC_XTAL_FREQ_MHZ=CONFIG_XTAL_FREQ -D_GLIBCXX_HAVE_POSIX_SEMAPHORE -D_GLIBCXX_USE_POSIX_SEMAPHORE -D_GNU_SOURCE -D_POSIX_READER_WRITER_LOCKS -I"C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/config" -IC:/esp/v5.5.5/esp-idf/components/freertos/config/include -IC:/esp/v5.5.5/esp-idf/components/freertos/config/include/freertos -IC:/esp/v5.5.5/esp-idf/components/freertos/config/xtensa/include -IC:/esp/v5.5.5/esp-idf/components/freertos/FreeRTOS-Kernel/include -IC:/esp/v5.5.5/esp-idf/components/freertos/FreeRTOS-Kernel/portable/xtensa/include -IC:/esp/v5.5.5/esp-idf/components/freertos/FreeRTOS-Kernel/portable/xtensa/include/freertos -IC:/esp/v5.5.5/esp-idf/components/freertos/esp_additions/include -IC:/esp/v5.5.5/esp-idf/components/freertos -IC:/esp/v5.5.5/esp-idf/components/freertos/FreeRTOS-Kernel/include/freertos -IC:/esp/v5.5.5/esp-idf/components/freertos/esp_additions -IC:/esp/v5.5.5/esp-idf/components/newlib/platform_include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/include/soc -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/include/soc/esp32 -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/dma/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/ldo/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/debug_probe/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/mspi_timing_tuning/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/mspi_timing_tuning/tuning_scheme_impl/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/power_supply/include -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/port/esp32/. -IC:/esp/v5.5.5/esp-idf/components/esp_hw_support/port/esp32/include -IC:/esp/v5.5.5/esp-idf/components/heap/include -IC:/esp/v5.5.5/esp-idf/components/heap/tlsf -IC:/esp/v5.5.5/esp-idf/components/log/include -IC:/esp/v5.5.5/esp-idf/components/soc/include -IC:/esp/v5.5.5/esp-idf/components/soc/esp32 -IC:/esp/v5.5.5/esp-idf/components/soc/esp32/include -IC:/esp/v5.5.5/esp-idf/components/soc/esp32/register -IC:/esp/v5.5.5/esp-idf/components/hal/platform_port/include -IC:/esp/v5.5.5/esp-idf/components/hal/esp32/include -IC:/esp/v5.5.5/esp-idf/components/hal/include -IC:/esp/v5.5.5/esp-idf/components/esp_rom/include -IC:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/include -IC:/esp/v5.5.5/esp-idf/components/esp_rom/esp32/include/esp32 -IC:/esp/v5.5.5/esp-idf/components/esp_rom/esp32 -IC:/esp/v5.5.5/esp-idf/components/esp_common/include -IC:/esp/v5.5.5/esp-idf/components/esp_system/include -IC:/esp/v5.5.5/esp-idf/components/esp_system/port/soc -IC:/esp/v5.5.5/esp-idf/components/esp_system/port/include/private -IC:/esp/v5.5.5/esp-idf/components/xtensa/esp32/include -IC:/esp/v5.5.5/esp-idf/components/xtensa/include -IC:/esp/v5.5.5/esp-idf/components/xtensa/deprecated_include @"C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/toolchain/cflags" -fdiagnostics-color=always -ffunction-sections -fdata-sections -Wall -Werror=all -Wno-error=unused-function -Wno-error=unused-variable -Wno-error=unused-but-set-variable -Wno-error=deprecated-declarations -Wextra -Wno-error=extra -Wno-unused-parameter -Wno-sign-compare -Wno-enum-conversion -gdwarf-4 -ggdb -Og -fno-shrink-wrap "-fmacro-prefix-map=C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world=." -fmacro-prefix-map=C:/esp/v5.5.5/esp-idf=/IDF -fstrict-volatile-bitfields -fno-jump-tables -fno-tree-switch-conversion -std=gnu17 -Wno-old-style-declaration -MD -MT esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c.obj -MF esp-idf\freertos\CMakeFiles\__idf_freertos.dir\FreeRTOS-Kernel\portable\xtensa\xtensa_overlay_os_hook.c.obj.d -o esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c.obj -c C:/esp/v5.5.5/esp-idf/components/freertos/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c
+C:/esp/v5.5.5/esp-idf/components/freertos/FreeRTOS-Kernel/portable/xtensa/xtensa_overlay_os_hook.c:75:1: fatal error: opening dependency file esp-idf\freertos\CMakeFiles\__idf_freertos.dir\FreeRTOS-Kernel\portable\xtensa\xtensa_overlay_os_hook.c.obj.d: No such file or directory
+   75 | }
+      | ^
+compilation terminated.
+[43/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/esp_additions/freertos_compatibility.c.obj
+[44/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/portable/xtensa/port.c.obj
+[45/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/timers.c.obj
+[46/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/event_groups.c.obj
+[47/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/esp_additions/idf_additions_event_groups.c.obj
+[48/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/stream_buffer.c.obj
+[49/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/esp_memory_utils.c.obj
+[50/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/port/esp32/esp_cpu_intr.c.obj
+[51/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/port/esp32/cpu_region_protect.c.obj
+[52/489] Linking C static library esp-idf\cxx\libcxx.a
+[53/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/esp_additions/idf_additions.c.obj
+[54/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/cpu.c.obj
+[55/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/hw_random.c.obj
+[56/489] Building C object esp-idf/freertos/CMakeFiles/__idf_freertos.dir/FreeRTOS-Kernel/tasks.c.obj
+[57/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/clk_ctrl_os.c.obj
+[58/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/esp_clk.c.obj
+[59/489] Building C object esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/intr_alloc.c.obj
+ninja: build stopped: subcommand failed.

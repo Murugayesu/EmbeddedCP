@@ -1,0 +1,4 @@
+usage: esptool read_mac [-h]
+
+options:
+  -h, --help  show this help message and exit

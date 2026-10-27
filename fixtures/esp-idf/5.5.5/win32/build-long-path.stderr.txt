@@ -1,0 +1,253 @@
+CMake Warning in C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-7dhrse/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-7dhrse/CMakeFiles/cmTC_25f8a.dir/./
+
+  has 229 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    CMakeCCompilerABI.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-alpwat/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-alpwat/CMakeFiles/cmTC_fcae0.dir/./
+
+  has 229 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    CMakeCXXCompilerABI.cpp.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-2fvvqo/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-2fvvqo/CMakeFiles/cmTC_1162e.dir/./
+
+  has 229 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    CMakeCCompilerABI.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-16te5n/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-16te5n/CMakeFiles/cmTC_d0632.dir/./
+
+  has 229 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    CMakeCXXCompilerABI.cpp.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-9icll1/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-9icll1/CMakeFiles/cmTC_48828.dir/./
+
+  has 229 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    CMakeCCompilerABI.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-k7t4tx/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/CMakeFiles/CMakeScratch/TryCompile-k7t4tx/CMakeFiles/cmTC_e8b7f.dir/./
+
+  has 229 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    CMakeCXXCompilerABI.cpp.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/esp_driver_gpio/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_driver_gpio/CMakeFiles/__idf_esp_driver_gpio.dir/./
+
+  has 222 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    src/gpio_glitch_filter_ops.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/mbedtls/mbedtls/3rdparty/everest/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/mbedtls/mbedtls/3rdparty/everest/CMakeFiles/everest.dir/./
+
+  has 225 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    library/Hacl_Curve25519_joined.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/mbedtls/mbedtls/3rdparty/p256-m/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/mbedtls/mbedtls/3rdparty/p256-m/CMakeFiles/p256m.dir/./
+
+  has 222 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    p256-m_driver_entrypoints.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/mbedtls/mbedtls/library/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/mbedtls/mbedtls/library/CMakeFiles/mbedcrypto.dir/./
+
+  has 219 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    c12f604640b3e89203e93023907f8a34/esp_sha256.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/mbedtls/mbedtls/library/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/mbedtls/mbedtls/library/CMakeFiles/mbedtls.dir/./
+
+  has 216 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    faf673d48981f31d2bb7d45b48215f70/mbedtls_debug.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/esp_bootloader_format/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_bootloader_format/CMakeFiles/__idf_esp_bootloader_format.dir/./
+
+  has 234 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    esp_bootloader_desc.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/efuse/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/efuse/CMakeFiles/__idf_efuse.dir/./
+
+  has 202 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    6d9bb72f7f21a5b621dd4f7fd9269fe5/esp_efuse_api_key.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/bootloader_support/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/bootloader_support/CMakeFiles/__idf_bootloader_support.dir/./
+
+  has 228 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    src/bootloader_mem.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/esp_system/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_system/CMakeFiles/__idf_esp_system.dir/./
+
+  has 212 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    task_wdt/task_wdt_impl_timergroup.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/log/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/log/CMakeFiles/__idf_log.dir/./
+
+  has 198 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    71fa06480115a7834831de7ae56aeed4/log_binary_heap.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/esp_hw_support/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/esp_hw_support/CMakeFiles/__idf_esp_hw_support.dir/./
+
+  has 220 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    mspi_timing_tuning/mspi_timing_tuning.c.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+CMake Warning in C:/esp/v5.5.5/esp-idf/components/freertos/CMakeLists.txt:
+  The object file directory
+
+    C:/Users/<user>/AppData/Local/Temp/claude/<project>/<session>/scratchpad/proj/hello_world/build/esp-idf/freertos/CMakeFiles/__idf_freertos.dir/./
+
+  has 208 characters.  The maximum full path to an object file is 250
+  characters (see CMAKE_OBJECT_PATH_MAX).  Object file
+
+    FreeRTOS-Kernel/portable/xtensa/portasm.S.obj
+
+  cannot be safely placed under this directory.  The build may not work
+  correctly.
+
+
+ninja failed with exit code 1, output of the command is in the C:\Users\<user>\AppData\Local\Temp\claude\<project>\<session>\scratchpad\proj\hello_world\build\log\idf_py_stderr_output_48576 and C:\Users\<user>\AppData\Local\Temp\claude\<project>\<session>\scratchpad\proj\hello_world\build\log\idf_py_stdout_output_48576

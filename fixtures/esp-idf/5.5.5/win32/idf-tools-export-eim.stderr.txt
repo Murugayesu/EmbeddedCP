@@ -1,0 +1,8 @@
+ERROR: tool xtensa-esp-elf-gdb has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool riscv32-esp-elf-gdb has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool esp32ulp-elf has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool openocd-esp32 has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool idf-exe has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool ccache has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool dfu-util has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.
+ERROR: tool esp-rom-elfs has no installed versions. Please run 'C:\Espressif\tools\python\v5.5.5\venv\Scripts\python.exe C:\esp\v5.5.5\esp-idf\tools\idf_tools.py install' to install it.

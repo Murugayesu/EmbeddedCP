@@ -1,0 +1,10 @@
+Usage: idf.py set-target [OPTIONS] {esp32|esp32s2|esp32c3|esp32s3|esp32c2|esp32c6|esp32h2|esp32p4|esp32c5|esp32c61|lin
+                         ux|esp32h21|esp32h4}
+
+  Set the chip target to build. This will remove the existing sdkconfig file and corresponding CMakeCache and create
+  new ones according to the new target. For example, "idf.py set-target esp32" will select esp32 as the new chip
+  target.
+
+Options:
+  -C, --project-dir PATH  Project directory.
+  --help                  Show this message and exit.
