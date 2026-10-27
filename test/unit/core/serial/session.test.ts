@@ -222,7 +222,7 @@ describe('a device that disappears mid-session', () => {
 });
 
 describe('opening a port that is not free', () => {
-  it('surfaces the busy port as PORT_BUSY', async () => {
+  it('surfaces a port held by another program as PORT_BUSY_EXTERNAL', async () => {
     const backend = new FakeSerialBackend();
     backend.failOpens(1, 'EBUSY');
     const session = new SerialSession({
@@ -232,6 +232,6 @@ describe('opening a port that is not free', () => {
       backend,
       logger: silentLogger(),
     });
-    await expect(session.start()).rejects.toMatchObject({ code: 'PORT_BUSY' });
+    await expect(session.start()).rejects.toMatchObject({ code: 'PORT_BUSY_EXTERNAL' });
   });
 });

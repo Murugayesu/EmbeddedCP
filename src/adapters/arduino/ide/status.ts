@@ -141,6 +141,17 @@ const RECENT_LIMIT = 5;
 export const CONTENT_BUDGET_CHARS = 16_000;
 const PORT_CHECK_TIMEOUT_MS = 5_000;
 
+/** The first recent sketch whose folder is still on disk. */
+export async function firstExistingSketch(
+  recent: readonly RecentSketch[],
+): Promise<string | undefined> {
+  for (const r of recent) {
+    const stat = await fs.stat(r.path).catch(() => undefined);
+    if (stat?.isDirectory()) return r.path;
+  }
+  return undefined;
+}
+
 export async function collectIdeStatus(
   ctx: AdapterContext,
   request: StatusRequest,
@@ -199,7 +210,9 @@ export async function collectIdeStatus(
   }
 
   // Which sketch to describe: the one asked for, else the one the IDE shows,
-  // else the one it opened last.
+  // else the most recent one that still exists. The IDE never prunes its
+  // recent list, so its first entry can be a deleted folder, and describing
+  // that would show the model a sketch that "does not exist yet".
   let target: { path: string; source: SketchStatus['source'] } | undefined;
   if (request.sketch) {
     target = {
@@ -208,8 +221,9 @@ export async function collectIdeStatus(
     };
   } else {
     const shown = status.windows.find((w) => w.sketchPath)?.sketchPath;
+    const lastExisting = shown ? undefined : await firstExistingSketch(recent);
     if (shown) target = { path: shown, source: 'ide-window' };
-    else if (recent[0]) target = { path: recent[0].path, source: 'recent' };
+    else if (lastExisting) target = { path: lastExisting, source: 'recent' };
   }
 
   if (target) {

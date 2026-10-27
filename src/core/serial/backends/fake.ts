@@ -114,7 +114,7 @@ export class FakeSerialBackend implements SerialBackend {
 
     const failure = this.failures.shift();
     if (failure === 'EBUSY') {
-      throw new EmbeddedError('PORT_BUSY', `${port} is held by another program.`, {
+      throw new EmbeddedError('PORT_BUSY_EXTERNAL', `${port} is held by another program.`, {
         remediation: ['Close the Arduino IDE serial monitor, screen, or minicom, then try again.'],
         details: { port },
         retryable: true,

@@ -32,6 +32,10 @@ interface NativePort {
   ): void;
   write(data: Buffer, callback: (err: Error | null | undefined) => void): boolean;
   drain(callback: (err: Error | null | undefined) => void): void;
+  /** Discards bytes the OS has received but nobody has read yet. */
+  flush(callback: (err: Error | null | undefined) => void): void;
+  /** Takes whatever the stream has buffered; null once it is empty. */
+  read(): Buffer | null;
   on(event: 'data', handler: (chunk: Buffer) => void): void;
   on(event: 'close', handler: (err?: Error) => void): void;
   on(event: 'error', handler: (err: Error) => void): void;
@@ -56,7 +60,11 @@ export class NativeSerialBackend implements SerialBackend {
   private module?: NativeModule;
   private loadError?: string;
 
-  constructor(private readonly logger: Logger) {}
+  /** `importModule` is replaceable so tests can hand in a fake binding. */
+  constructor(
+    private readonly logger: Logger,
+    private readonly importModule: () => Promise<unknown> = () => import('serialport'),
+  ) {}
 
   async isAvailable(): Promise<boolean> {
     return (await this.load()) !== undefined;
@@ -112,6 +120,13 @@ export class NativeSerialBackend implements SerialBackend {
       await setSignals(native, signals);
     }
 
+    // The OS keeps receiving while nobody reads, so a board that was printing
+    // before this open has its old output queued here, and opening usually
+    // resets the board too. Without this the session starts with stale lines,
+    // one of them spliced into the fresh boot banner, which a model reads as
+    // current data. A session therefore starts with what arrives after it.
+    await discardPending(native, port);
+
     return new NativeConnection(port, native);
   }
 
@@ -119,7 +134,7 @@ export class NativeSerialBackend implements SerialBackend {
     if (this.module) return this.module;
     if (this.loadError !== undefined) return undefined;
     try {
-      this.module = (await import('serialport')) as unknown as NativeModule;
+      this.module = (await this.importModule()) as NativeModule;
       return this.module;
     } catch (err) {
       this.loadError = err instanceof Error ? err.message : String(err);
@@ -192,12 +207,37 @@ function setSignals(
   });
 }
 
+async function discardPending(native: NativePort, port: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    native.flush((err) =>
+      err
+        ? reject(
+            new EmbeddedError('PORT_OPEN_FAILED', `Could not clear ${port}'s receive buffer.`, {
+              hint: err.message,
+              remediation: ['Close the session and open it again.'],
+              details: { port },
+              retryable: true,
+              cause: err,
+            }),
+          )
+        : resolve(),
+    );
+  });
+  // Bytes the stream had already pulled from the OS before the flush.
+  while (native.read() !== null) {
+    // discard
+  }
+}
+
 function openFailure(err: unknown, port: string): EmbeddedError {
   const code = (err as NodeJS.ErrnoException)?.code;
   const message = err instanceof Error ? err.message : String(err);
 
+  // Another program holds it. Within this server a contended port is PORT_BUSY
+  // from the coordinator; this code matches what an upload reports for the
+  // same situation, so a model sees one name for "close the other program".
   if (code === 'EBUSY' || code === 'EACCES' || /access denied|resource busy/i.test(message)) {
-    return new EmbeddedError('PORT_BUSY', `${port} is already open somewhere else.`, {
+    return new EmbeddedError('PORT_BUSY_EXTERNAL', `${port} is already open somewhere else.`, {
       hint: 'A serial port admits one owner at a time.',
       remediation: [
         'Close the Arduino IDE serial monitor, PlatformIO monitor, screen or PuTTY.',
