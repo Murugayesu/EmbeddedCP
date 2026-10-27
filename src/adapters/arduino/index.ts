@@ -22,8 +22,8 @@ import { registerCompileTool } from './tools/compile.js';
 import { registerCoreTools } from './tools/cores.js';
 import type { ArduinoToolDeps } from './tools/deps.js';
 import { registerArduinoDoctorTool } from './tools/doctor.js';
-import { registerLibraryTools } from './tools/libraries.js';
 import { registerIdeTools } from './tools/ide.js';
+import { registerLibraryTools } from './tools/libraries.js';
 import { registerUploadTool } from './tools/upload.js';
 
 export const arduinoAdapter: ToolchainAdapter = {
