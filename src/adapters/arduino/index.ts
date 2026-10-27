@@ -14,6 +14,7 @@ import type { DoctorReport } from '../../core/diagnostics.js';
 import { ARDUINO_CLI } from '../../core/toolchain/candidates.js';
 import type { ToolRegistrar } from '../../mcp/registrar.js';
 import type { AdapterContext, DiscoveryReport, ToolchainAdapter } from '../types.js';
+import { BuildLedger } from './build-guard.js';
 import { arduinoDoctor } from './doctor.js';
 import { ArduinoRuntime, discoverArduino } from './locate.js';
 import { registerBoardTools } from './tools/boards.js';
@@ -41,7 +42,13 @@ export const arduinoAdapter: ToolchainAdapter = {
   registerTools(reg: ToolRegistrar, ctx: AdapterContext): void {
     // One runtime per registration, so the located binary and the sketchbook
     // paths are probed once and shared by every tool below.
-    const deps: ArduinoToolDeps = { ctx, runtime: new ArduinoRuntime(ctx) };
+    const deps: ArduinoToolDeps = {
+      ctx,
+      runtime: new ArduinoRuntime(ctx),
+      // The default filesystems on Windows and macOS ignore case, so `Blink`
+      // and `blink` are one sketch there.
+      builds: new BuildLedger(ctx.os.platform !== 'linux'),
+    };
 
     registerBoardTools(reg, deps);
     registerCoreTools(reg, deps);

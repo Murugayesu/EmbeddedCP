@@ -1,0 +1,9 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 37FF71064E57343625581443
+ST-LINK FW  : V2J37S7
+Board       : --
+Voltage     : 0.00V
+Error: No STM32 target found! If your product embeds Debug Authentication, please perform a discovery using Debug Authentication

@@ -112,6 +112,59 @@ export interface RawCompileResult {
   } | null;
 }
 
+export interface RawPort {
+  address?: string;
+  label?: string;
+  protocol?: string;
+  protocol_label?: string;
+  hardware_id?: string;
+  properties?: Record<string, string>;
+}
+
+/**
+ * What `upload --json` prints on stdout when it succeeds. The shape is
+ * arduino-cli's `uploadResult` (internal/cli/upload/upload.go at v1.5.1); the
+ * tail of a real UNO upload ended in `updated_upload_port.hardware_id`, which
+ * agrees. [R] No complete success envelope has been recorded: the board was
+ * not attached when the fixtures were captured.
+ */
+export interface RawUploadResult {
+  stdout?: string;
+  stderr?: string;
+  updated_upload_port?: RawPort | null;
+}
+
+/**
+ * What a failing `upload --json`, or `compile --upload`, prints on stderr. The
+ * uploader's own streams are in `output`; `error` alone only ever says "exit
+ * status 1". Recorded in fixtures/arduino-cli/1.5.1/win32.
+ */
+export interface RawFailureEnvelope {
+  error?: string;
+  output?: { stdout?: string; stderr?: string } | null;
+}
+
+/** A port as the rest of the adapter reads it, without the board matches `board list` adds. */
+export interface UploadPort {
+  address: string;
+  protocol?: string;
+  label?: string;
+}
+
+export function toUploadPort(raw: RawPort | null | undefined): UploadPort | undefined {
+  if (!raw?.address) return undefined;
+  const port: UploadPort = { address: raw.address };
+  if (raw.protocol) port.protocol = raw.protocol;
+  if (raw.label) port.label = raw.label;
+  return port;
+}
+
+/** The parts of `build.options.json`, written into every build directory, that are read here. */
+export interface RawBuildOptions {
+  fqbn?: string;
+  sketchLocation?: string;
+}
+
 export interface RawVersion {
   VersionString?: string;
   Date?: string;

@@ -1,0 +1,7 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 37FF71064E57343625581443
+ST-LINK FW  : V2J28S7
+Error: Old ST-LINK firmware version. Upgrade ST-LINK firmware

@@ -1,0 +1,7 @@
+{
+  "error": "Failed uploading: uploading error: exit status 1",
+  "output": {
+    "stdout": "",
+    "stderr": "avrdude: verification error, first mismatch at byte 0x0000\r\n         0x0c != 0xff\r\navrdude: verification error; content mismatch\r\n\r\n"
+  }
+}

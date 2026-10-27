@@ -16,6 +16,7 @@ import {
   baseRunner,
   call,
   createHarness,
+  fakeBuild,
   fixture,
   makeFakeCli,
   tempDir,
@@ -25,6 +26,9 @@ let root: string;
 let outside: string;
 let sketch: string;
 let cliPath: string;
+let buildDir: string;
+/** A successful compile envelope reporting `buildDir`; upload compiles first by default. */
+let compiled: string;
 
 beforeAll(async () => {
   root = await tempDir('embedded-mcp-tools-');
@@ -37,6 +41,9 @@ beforeAll(async () => {
     new URL('../../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
     path.join(sketch, 'Blink.ino'),
   );
+
+  buildDir = path.join(root, 'build-blink');
+  compiled = await fakeBuild(buildDir, sketch);
 
   await fs.mkdir(path.join(outside, 'Elsewhere'), { recursive: true });
   await fs.writeFile(path.join(outside, 'Elsewhere', 'Elsewhere.ino'), 'void setup(){}\n');
@@ -168,10 +175,12 @@ describe('arduino_upload', () => {
     r
       .on('arduino-cli', ['board', 'list'])
       .reply({ stdout: fixture('board-list-two-unos.synthetic.json') })
+      .on('arduino-cli', ['compile'])
+      .reply({ stdout: compiled })
       .on('arduino-cli', ['upload'])
       .reply({ stdout: '' });
 
-  it('builds the upload vector with the port and the sketch after --', async () => {
+  it('builds the upload vector with the compiled build path, the port, and the sketch after --', async () => {
     const h = harness(withBoards);
     await call(h, 'arduino_upload', {
       sketch,
@@ -189,6 +198,8 @@ describe('arduino_upload', () => {
       '--programmer',
       'atmel_ice',
       '--verify',
+      '--build-path',
+      buildDir,
       '--json',
       '--no-color',
       '--',
@@ -248,6 +259,17 @@ describe('arduino_upload', () => {
       'arduino:avr:uno',
       '--port',
       '/dev/cu.usbmodem1101',
+      '--build-path',
+      buildDir,
+      '--json',
+      '--no-color',
+      '--',
+      sketch,
+    ]);
+    expect(envelope.data?.compileArgs).toEqual([
+      'compile',
+      '--fqbn',
+      'arduino:avr:uno',
       '--json',
       '--no-color',
       '--',
@@ -255,6 +277,8 @@ describe('arduino_upload', () => {
     ]);
     expect(summary).toContain('Nothing was written to the board');
     expect(argsMatching(h, 'upload')).toHaveLength(0);
+    // Only the build directory was looked up; nothing was compiled.
+    expect(argsMatching(h, 'compile').map((a) => a.includes('--show-properties'))).toEqual([true]);
   });
 
   it('rejects a port that could be read as a flag', async () => {

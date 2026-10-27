@@ -120,6 +120,19 @@ export function compileArgv(req: CompileRequest): string[] {
   return build(['compile'], flags, [req.sketch]);
 }
 
+/**
+ * Asks where a build of this sketch would go, without building it.
+ *
+ * Verified on 1.5.1 for Windows: exits 0, reports the default build directory
+ * in `builder_result.build_path`, compiles nothing, and leaves an existing
+ * build directory's files untouched. The flag takes an optional value, so the
+ * bare form must not be followed by something it could swallow; `--json` is
+ * a flag and is not.
+ */
+export function compileShowPropertiesArgv(sketch: string, fqbn: string): string[] {
+  return build(['compile'], ['--fqbn', fqbn, '--show-properties'], [sketch]);
+}
+
 export interface UploadRequest {
   /** Absolute, already checked against the allowed roots. */
   sketch: string;
@@ -127,7 +140,11 @@ export interface UploadRequest {
   port: string;
   programmer?: string;
   verify?: boolean;
-  /** Directory holding binaries built earlier, when not rebuilding. */
+  /**
+   * The directory whose binaries are flashed. `arduino_upload` always sets it,
+   * so the binaries it checked are the ones arduino-cli reads, rather than
+   * whatever the CLI's own default lookup would find.
+   */
   buildPath?: string;
 }
 

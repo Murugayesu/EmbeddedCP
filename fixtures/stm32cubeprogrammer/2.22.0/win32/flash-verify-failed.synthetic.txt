@@ -1,0 +1,25 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 37FF71064E57343625581443
+ST-LINK FW  : V2J37S7
+Voltage     : 3.21V
+Device name : STM32F101/F102/F103 Medium-density
+
+
+Memory Programming ...
+Opening and parsing file: app.bin
+  File          : app.bin
+  Size          : 12.00 KB 
+  Address       : 0x08000000 
+
+Download in Progress:
+
+File download complete
+
+Verifying ...
+
+Error: Data mismatch found at address  0x08000400 (byte = 0xFF instead of 0x2D)
+
+Error: Download verification failed

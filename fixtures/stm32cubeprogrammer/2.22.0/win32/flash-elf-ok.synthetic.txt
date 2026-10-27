@@ -1,0 +1,50 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 066BFF485550898667063230
+ST-LINK FW  : V2J45M31
+Board       : NUCLEO-F401RE
+Voltage     : 3.26V
+SWD freq    : 4000 KHz
+Connect mode: Normal
+Reset mode  : Software reset
+Device ID   : 0x433
+Revision ID : Rev A
+Device name : STM32F401xD/E
+Flash size  : 512 KBytes
+Device type : MCU
+Device CPU  : Cortex-M4
+BL Version  : 0xD1
+Debug in Low Power mode enabled
+
+
+
+Memory Programming ...
+Opening and parsing file: GPIO_IOToggle.elf
+  File          : GPIO_IOToggle.elf
+  Size          : 5.72 KB 
+  Address       : 0x08000000 
+
+
+Erasing memory corresponding to segment 0:
+Erasing internal memory sectors [0 0]
+Download in Progress:
+
+
+File download complete
+Time elapsed during download operation: 00:00:00.393
+
+
+
+Verifying ...
+
+
+
+
+Download verified successfully 
+
+
+MCU Reset
+
+Software reset is performed

@@ -4,7 +4,8 @@
  * Builds a real registrar over a fake MCP server and a real `ToolchainLocator`
  * pointed at a stub executable, so the code under test is the shipped code: only
  * the subprocess and the transport are replaced. Tool output comes from
- * `fixtures/arduino-cli/1.5.1/darwin`, captured from arduino-cli 1.5.1 on macOS.
+ * `fixtures/arduino-cli/1.5.1/darwin`, captured from arduino-cli 1.5.1 on macOS,
+ * and for uploads from `fixtures/arduino-cli/1.5.1/win32`.
  */
 
 import { readFileSync } from 'node:fs';
@@ -30,6 +31,64 @@ const FIXTURE_DIR = new URL('../../../../fixtures/arduino-cli/1.5.1/darwin/', im
 
 export function fixture(name: string): string {
   return readFileSync(new URL(name, FIXTURE_DIR), 'utf8');
+}
+
+const WIN32_FIXTURE_DIR = new URL('../../../../fixtures/arduino-cli/1.5.1/win32/', import.meta.url);
+
+/** Output recorded on Windows 11 for the upload work; provenance is in that directory's README. */
+export function win32Fixture(name: string): string {
+  return readFileSync(new URL(name, WIN32_FIXTURE_DIR), 'utf8');
+}
+
+export interface FakeBuildOptions {
+  /** What `build.options.json` records; omit the file entirely with `null`. */
+  fqbn?: string | null;
+  /** Defaults to now, which is after any sketch a test copied in beforehand. */
+  hexTime?: Date;
+  /** Defaults to one second before the binary, as a successful compile leaves it. */
+  optionsTime?: Date;
+  /** Leave the directory without a binary, as a sketch never built. */
+  noBinary?: boolean;
+}
+
+/**
+ * Lays out a build directory the way arduino-cli 1.5.1 leaves one, and returns
+ * a successful compile envelope pointing at it. The envelope also answers
+ * `compile --show-properties`, which reads the same `builder_result.build_path`.
+ */
+export async function fakeBuild(
+  buildPath: string,
+  sketch: string,
+  options: FakeBuildOptions = {},
+): Promise<string> {
+  await fs.rm(buildPath, { recursive: true, force: true });
+  await fs.mkdir(buildPath, { recursive: true });
+  const name = path.basename(sketch);
+  const hexTime = options.hexTime ?? new Date();
+  if (!options.noBinary) {
+    const hex = path.join(buildPath, `${name}.ino.hex`);
+    await fs.writeFile(hex, ':100000000C945C000C946E000C946E000C946E00CA\n:00000001FF\n');
+    await fs.utimes(hex, hexTime, hexTime);
+  }
+  if (options.fqbn !== null) {
+    const file = path.join(buildPath, 'build.options.json');
+    await fs.writeFile(
+      file,
+      JSON.stringify({ fqbn: options.fqbn ?? 'arduino:avr:uno', sketchLocation: sketch }),
+    );
+    const optionsTime = options.optionsTime ?? new Date(hexTime.getTime() - 1_000);
+    await fs.utimes(file, optionsTime, optionsTime);
+  }
+  const envelope = JSON.parse(fixture('compile-blink-ok.json')) as {
+    builder_result: { build_path: string };
+  };
+  envelope.builder_result.build_path = buildPath;
+  return JSON.stringify(envelope);
+}
+
+/** Sets a file's modification time, for putting sources and binaries in a known order. */
+export async function touch(file: string, when: Date): Promise<void> {
+  await fs.utimes(file, when, when);
 }
 
 /** A stub binary the locator will accept, so no cast is needed to run it. */

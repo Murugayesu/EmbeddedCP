@@ -1,0 +1,1 @@
+{"error":"Failed uploading: uploading error: exit status 1","output":{"stdout":"","stderr":"avrdude: ser_open(): can't open device \"\\\\.\\COM22\": The system cannot find the file specified.\r\r\n\r\n"}}

@@ -25,12 +25,22 @@ import { FakeSerialBackend } from '../../../../src/core/serial/backends/fake.js'
 import { SerialSessionManager } from '../../../../src/core/serial/manager.js';
 import type { FakeReply } from '../../../helpers/fake-runner.js';
 import type { Harness } from './helpers.js';
-import { argsMatching, baseRunner, call, createHarness, makeFakeCli, tempDir } from './helpers.js';
+import {
+  argsMatching,
+  baseRunner,
+  call,
+  createHarness,
+  fakeBuild,
+  makeFakeCli,
+  tempDir,
+} from './helpers.js';
 
 let root: string;
 let lockDir: string;
 let sketch: string;
 let cliPath: string;
+/** A successful compile envelope; upload compiles first by default. */
+let compiled: string;
 
 beforeAll(async () => {
   root = await tempDir('embedded-mcp-upload-lease-');
@@ -42,6 +52,7 @@ beforeAll(async () => {
     new URL('../../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
     path.join(sketch, 'Blink.ino'),
   );
+  compiled = await fakeBuild(path.join(root, 'build-blink'), sketch);
 });
 
 afterAll(async () => {
@@ -70,7 +81,11 @@ afterEach(async () => {
  * call, which is what makes the swap after registration take effect.
  */
 function leaseHarness(upload: FakeReply, options: { locks?: PortLockFiles } = {}): LeaseHarness {
-  const runner = baseRunner().on('arduino-cli', ['upload']).reply(upload);
+  const runner = baseRunner()
+    .on('arduino-cli', ['compile'])
+    .reply({ stdout: compiled })
+    .on('arduino-cli', ['upload'])
+    .reply(upload);
   const h = createHarness({ cliPath, projectRoots: [root], runner });
 
   const backend = new FakeSerialBackend();

@@ -4,12 +4,15 @@
 
 import type { ToolContext } from '../../../mcp/registrar.js';
 import type { AdapterContext } from '../../types.js';
+import type { BuildLedger } from '../build-guard.js';
 import type { CallOptions } from '../cli.js';
 import type { ArduinoRuntime } from '../locate.js';
 
 export interface ArduinoToolDeps {
   ctx: AdapterContext;
   runtime: ArduinoRuntime;
+  /** Compile outcomes, so an upload can refuse binaries a failed compile left behind. */
+  builds: BuildLedger;
 }
 
 /** Carries the request's cancellation into the subprocess. */

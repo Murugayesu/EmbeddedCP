@@ -1,0 +1,32 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+=====  DFU Interface   =====
+
+No STM32 device in DFU mode connected
+
+===== J-Link Interface =====
+No J-Link/flasher probe detected.
+===== STLink Interface =====
+No ST-Link detected!
+
+=====  UART Interface  =====
+
+Total number of serial ports available: 3
+
+Port: COM1
+Location: \\.\COM1
+Description: Communications Port
+Manufacturer: (Standard port types)
+
+Port: COM2
+Location: \\.\COM2
+Description: Communications Port
+Manufacturer: (Standard port types)
+
+Port: COM22
+Location: \\.\COM22
+Description: USB Serial Device
+Manufacturer: Microsoft
+

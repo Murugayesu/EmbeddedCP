@@ -1,0 +1,16 @@
+16:56:18 **** Build of configuration Debug for project GPIO_IOToggle ****
+make -j16 all 
+arm-none-eabi-gcc "C:/Users/USER/STM32/fw/Projects/STM32F401RE-Nucleo/Examples/GPIO/GPIO_IOToggle/Src/main.c" -mcpu=cortex-m4 -std=gnu11 -g3 -DDEBUG -DSTM32F401xE -DUSE_STM32F4XX_NUCLEO -DUSE_HAL_DRIVER -c -I../../Inc -I../../../../../../../Drivers/CMSIS/Device/ST/STM32F4xx/Include -I../../../../../../../Drivers/STM32F4xx_HAL_Driver/Inc -I../../../../../../../Drivers/BSP/STM32F4xx-Nucleo -I../../../../../../../Drivers/CMSIS/Include -O0 -ffunction-sections -fdata-sections -Wall -fstack-usage -fcyclomatic-complexity -MMD -MP -MF"Example/User/main.d" -MT"Example/User/main.o" --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -o "Example/User/main.o"
+C:/Users/USER/STM32/fw/Projects/STM32F401RE-Nucleo/Examples/GPIO/GPIO_IOToggle/Src/main.c: In function 'main':
+C:/Users/USER/STM32/fw/Projects/STM32F401RE-Nucleo/Examples/GPIO/GPIO_IOToggle/Src/main.c:49:19: error: 'undeclared_symbol' undeclared (first use in this function)
+   49 | { int unused_var; undeclared_symbol = 3; }
+      |                   ^~~~~~~~~~~~~~~~~
+C:/Users/USER/STM32/fw/Projects/STM32F401RE-Nucleo/Examples/GPIO/GPIO_IOToggle/Src/main.c:49:19: note: each undeclared identifier is reported only once for each function it appears in
+C:/Users/USER/STM32/fw/Projects/STM32F401RE-Nucleo/Examples/GPIO/GPIO_IOToggle/Src/main.c:49:7: warning: unused variable 'unused_var' [-Wunused-variable]
+   49 | { int unused_var; undeclared_symbol = 3; }
+      |       ^~~~~~~~~~
+make: *** [Example/User/subdir.mk:28: Example/User/main.o] Error 1
+"make -j16 all" terminated with exit code 2. Build might be incomplete.
+
+16:56:18 Build Failed. 2 errors, 1 warnings. (took 485ms)
+

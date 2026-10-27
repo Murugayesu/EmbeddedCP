@@ -17,7 +17,9 @@ import { z } from 'zod';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { Diagnostic } from '../../types.js';
 import type { CompileRequest } from '../argv.js';
-import type { SectionSize } from '../parse.js';
+import { compileRecord } from '../build-guard.js';
+import type { CallOptions, CompileEnvelope } from '../cli.js';
+import type { CompileOutcome, SectionSize } from '../parse.js';
 import { parseCompileEnvelope } from '../parse.js';
 import { resolveInsideRoots } from '../paths.js';
 import type { ArduinoToolDeps } from './deps.js';
@@ -27,7 +29,7 @@ import type { ArduinoToolDeps } from './deps.js';
  * three minutes on a laptop; AVR finishes in seconds. The default is generous
  * for AVR and tight for a cold ESP32 tree, which is why `timeoutMs` is exposed.
  */
-const DEFAULT_COMPILE_TIMEOUT_MS = 300_000;
+export const DEFAULT_COMPILE_TIMEOUT_MS = 300_000;
 
 /** Extensions arduino-cli leaves in a build directory that can be flashed. */
 const FIRMWARE_EXTENSIONS = ['.hex', '.bin', '.elf', '.uf2', '.eep'];
@@ -112,13 +114,11 @@ export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): 
       if (args.exportBinaries) request.exportBinaries = true;
       if (args.clean) request.clean = true;
 
-      const { cli } = await deps.runtime.require();
       const started = Date.now();
-      const envelope = await cli.compile(request, {
+      const { envelope, outcome } = await runCompile(deps, request, {
         timeoutMs: args.timeoutMs ?? DEFAULT_COMPILE_TIMEOUT_MS,
         signal: tool.signal,
       });
-      const outcome = parseCompileEnvelope(envelope, { os: deps.ctx.os });
 
       const artifacts = outcome.success ? await collectArtifacts(outcome.buildPath, request) : [];
 
@@ -138,6 +138,27 @@ export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): 
       };
     },
   });
+}
+
+/**
+ * Compiles and remembers how it went, which is what lets `arduino_upload`
+ * refuse binaries a failed compile left behind. Both tools build through this,
+ * so neither can compile without the record being kept.
+ */
+export async function runCompile(
+  deps: ArduinoToolDeps,
+  request: CompileRequest,
+  options: CallOptions,
+): Promise<{ envelope: CompileEnvelope; outcome: CompileOutcome }> {
+  const { cli } = await deps.runtime.require();
+  const envelope = await cli.compile(request, options);
+  const outcome = parseCompileEnvelope(envelope, { os: deps.ctx.os });
+  deps.builds.record(
+    request.sketch,
+    request.fqbn,
+    compileRecord(outcome.success, outcome.diagnostics),
+  );
+  return { envelope, outcome };
 }
 
 /**

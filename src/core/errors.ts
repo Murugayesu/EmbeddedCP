@@ -40,6 +40,8 @@ export type ErrorCode =
   | 'VERSION_MISMATCH'
   // build and flash
   | 'BUILD_FAILED'
+  /** The binaries on disk do not correspond to the current sources, so flashing them would mislead. */
+  | 'BUILD_STALE'
   | 'FLASH_FAILED'
   | 'VERIFY_FAILED'
   | 'READ_PROTECTED'

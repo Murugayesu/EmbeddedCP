@@ -10,6 +10,10 @@
  * an error, so it hands its envelope back for `parse.ts` to turn into
  * diagnostics.
  *
+ * `upload` has its own failure handling too. Its `error` field only ever says
+ * "exit status 1"; the reason is in the uploader's output inside the envelope,
+ * which `avrdude.ts` turns into a specific code such as PORT_NOT_FOUND.
+ *
  * The JSON shapes and the mapping into the types below live in `wire.ts`.
  */
 
@@ -22,6 +26,7 @@ import {
   boardListAllArgv,
   boardListArgv,
   compileArgv,
+  compileShowPropertiesArgv,
   configDumpArgv,
   coreInstallArgv,
   coreListArgv,
@@ -31,6 +36,7 @@ import {
   uploadArgv,
   versionArgv,
 } from './argv.js';
+import { classifyAvrdude, normaliseUploaderText } from './avrdude.js';
 import type {
   ArduinoDirectories,
   BoardDetails,
@@ -45,9 +51,12 @@ import type {
   RawCompileResult,
   RawConfigDump,
   RawCoreList,
+  RawFailureEnvelope,
   RawLibList,
   RawLibSearch,
+  RawUploadResult,
   RawVersion,
+  UploadPort,
 } from './wire.js';
 import {
   toBoardDetails,
@@ -56,6 +65,7 @@ import {
   toInstalledLibraries,
   toLibrarySearchHits,
   toPlatformSummaries,
+  toUploadPort,
 } from './wire.js';
 
 /** Enough for an index refresh over a slow link; individual tools narrow this. */
@@ -71,6 +81,15 @@ export interface CompileEnvelope {
   run: RunResult;
   /** Absent when the CLI produced something other than JSON, e.g. a usage error. */
   raw?: RawCompileResult;
+}
+
+export interface UploadRun {
+  argv: string[];
+  run: RunResult;
+  /** The uploader's own output (avrdude, esptool, bossac), line endings normalised. */
+  uploaderOutput: string;
+  /** Where the board is after the upload, when the CLI reported it. */
+  updatedPort?: UploadPort;
 }
 
 export class ArduinoCli {
@@ -161,8 +180,52 @@ export class ArduinoCli {
     return raw ? { argv, run, raw } : { argv, run };
   }
 
-  async upload(request: UploadRequest, options: CallOptions = {}): Promise<RunResult> {
-    return this.run(uploadArgv(request), options);
+  /**
+   * The directory a compile of this sketch would write to, found without
+   * compiling. The default is shared by every FQBN, so what is in it may have
+   * been built for another board; `build.options.json` there says which.
+   */
+  async buildPathFor(sketch: string, fqbn: string, options: CallOptions = {}): Promise<string> {
+    const argv = compileShowPropertiesArgv(sketch, fqbn);
+    const raw = await this.json<RawCompileResult>(argv, options);
+    const reported = raw.builder_result?.build_path;
+    if (reported) return reported;
+    throw new EmbeddedError(
+      'TOOL_FAILED',
+      'arduino-cli did not say where it builds this sketch, so the binaries to upload cannot be found.',
+      {
+        remediation: [
+          'Pass buildPath explicitly, or run arduino_doctor to check the installation.',
+        ],
+        details: { args: argv },
+      },
+    );
+  }
+
+  /**
+   * Uploads, and on failure throws an error classified from the uploader's own
+   * text: PORT_NOT_FOUND, PORT_BUSY_EXTERNAL, FLASH_FAILED and so on, falling
+   * back to TOOL_FAILED only for output nothing here recognises.
+   */
+  async upload(request: UploadRequest, options: CallOptions = {}): Promise<UploadRun> {
+    const argv = uploadArgv(request);
+    const run = await this.runner.run(this.executable, argv, {
+      timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    // Verified on 1.5.1: a failure is `{"error", "output"}` on stderr, exit 1.
+    const failure =
+      parseJson<RawFailureEnvelope>(run.stderr) ?? parseJson<RawFailureEnvelope>(run.stdout);
+    if (run.code !== 0 || failure?.error !== undefined) {
+      throw uploadFailure(argv, run, failure, request.port);
+    }
+
+    const result = parseJson<RawUploadResult>(run.stdout) ?? {};
+    const uploaderOutput = normaliseUploaderText(
+      [result.stdout ?? '', result.stderr ?? ''].filter((t) => t.trim().length > 0).join('\n'),
+    );
+    const updatedPort = toUploadPort(result.updated_upload_port);
+    return { argv, run, uploaderOutput, ...(updatedPort ? { updatedPort } : {}) };
   }
 
   /** Runs a command, mapping a non-zero exit or an `error` field to an EmbeddedError. */
@@ -205,6 +268,64 @@ export class ArduinoCli {
     }
     return parsed;
   }
+}
+
+/** Recorded on 1.5.1 for a sketch never built (upload-not-compiled.stderr.json). */
+const NOT_COMPILED = /Compiled sketch not found in (.+)$/;
+
+function uploadFailure(
+  argv: string[],
+  run: RunResult,
+  envelope: RawFailureEnvelope | undefined,
+  port: string,
+): EmbeddedError {
+  const uploaderErr = normaliseUploaderText(envelope?.output?.stderr ?? '');
+  const uploaderOut = normaliseUploaderText(envelope?.output?.stdout ?? '');
+  const details: Record<string, unknown> = {
+    command: 'arduino-cli',
+    args: argv,
+    exitCode: run.code,
+    port,
+  };
+  if (envelope?.error) details.cliError = envelope.error;
+  // The uploader's text, not the JSON wrapped around it, explains the failure.
+  // Raw stderr only when it was not the JSON envelope at all.
+  const stderrTail = uploaderErr || uploaderOut || (envelope ? envelope.error : run.stderr);
+
+  const classified = classifyAvrdude(`${uploaderOut}\n${uploaderErr}`, port);
+  if (classified) {
+    return new EmbeddedError(classified.code, classified.message, {
+      ...(classified.hint ? { hint: classified.hint } : {}),
+      remediation: classified.remediation,
+      retryable: classified.retryable,
+      stderrTail,
+      details: { ...details, reason: classified.kind, evidence: classified.evidence },
+    });
+  }
+
+  const notCompiled = NOT_COMPILED.exec(envelope?.error ?? '');
+  if (notCompiled) {
+    return new EmbeddedError(
+      'ARTIFACT_INVALID',
+      `There is no compiled binary to upload in ${notCompiled[1]}. Nothing was written to the board.`,
+      {
+        remediation: [
+          'Call arduino_upload without compile: false so it compiles the sketch first.',
+        ],
+        stderrTail,
+        details: { ...details, buildPath: notCompiled[1] },
+      },
+    );
+  }
+
+  return new EmbeddedError('TOOL_FAILED', envelope?.error ?? failureMessage(argv, run), {
+    remediation: [
+      "Read stderrTail: it is the uploader's own explanation of the failure.",
+      'Run arduino_doctor to check the arduino-cli installation.',
+    ],
+    stderrTail,
+    details,
+  });
 }
 
 function failureMessage(argv: string[], result: RunResult): string {

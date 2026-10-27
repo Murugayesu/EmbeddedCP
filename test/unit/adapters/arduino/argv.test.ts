@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boardListArgv,
   compileArgv,
+  compileShowPropertiesArgv,
   libSearchArgv,
   uploadArgv,
 } from '../../../../src/adapters/arduino/argv.js';
@@ -49,6 +50,19 @@ describe('flags', () => {
     expect(argv.filter((a) => a === '--libraries')).toHaveLength(2);
     expect(argv).toContain('/roots/lib,one');
     expect(argv).toContain('/roots/lib two');
+  });
+
+  it('asks for the build directory with a bare --show-properties that cannot swallow the next flag', () => {
+    expect(compileShowPropertiesArgv('/roots/Blink', 'arduino:avr:uno')).toEqual([
+      'compile',
+      '--fqbn',
+      'arduino:avr:uno',
+      '--show-properties',
+      '--json',
+      '--no-color',
+      '--',
+      '/roots/Blink',
+    ]);
   });
 
   it('always ends the upload vector with the sketch after a separator', () => {

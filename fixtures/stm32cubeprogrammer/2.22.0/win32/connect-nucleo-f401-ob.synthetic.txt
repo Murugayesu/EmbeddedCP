@@ -1,0 +1,51 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 066BFF485550898667063230
+ST-LINK FW  : V2J45M31
+Board       : NUCLEO-F401RE
+Voltage     : 3.26V
+SWD freq    : 4000 KHz
+Connect mode: Hot Plug
+Reset mode  : Software reset
+Device ID   : 0x433
+Revision ID : Rev A
+Device name : STM32F401xD/E
+Flash size  : 512 KBytes
+Device type : MCU
+Device CPU  : Cortex-M4
+BL Version  : 0xD1
+Debug in Low Power mode enabled
+
+UPLOADING OPTION BYTES DATA ...
+
+  Bank          : 0x00
+  Address       : 0x40023c14
+  Size          : 8 Bytes
+
+
+OPTION BYTES BANK: 0
+
+   Read Out Protection:
+
+     RDP          : 0xAA (Level 0, no protection) 
+
+   BOR Level:
+
+     BOR_LEV      : 0x3 (BOR OFF, reset threshold level from 1.7 to 2.1 V)
+
+   User Configuration:
+
+     WDG_SW       : 0x1 (Software independent watchdog)
+     nRST_STOP    : 0x1 (No reset generated when entering the Stop mode)
+     nRST_STDBY   : 0x1 (No reset generated when entering the Standby mode)
+
+   PCROP Protection:
+
+     SPRMOD       : 0x0 (PCROP disabled, nWRPi bits used for Write Protection on sector i)
+
+   Write Protection:
+
+     nWRP0        : 0x1 (Write protection not active on this sector)
+     nWRP1        : 0x1 (Write protection not active on this sector)

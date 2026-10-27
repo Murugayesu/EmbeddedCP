@@ -14,9 +14,10 @@
 
 import type { Config } from '../core/config/schema.js';
 import { arduinoAdapter } from './arduino/index.js';
+import { stm32Adapter } from './stm32/index.js';
 import type { AdapterId, ToolchainAdapter } from './types.js';
 
-const ALL: readonly ToolchainAdapter[] = [arduinoAdapter];
+const ALL: readonly ToolchainAdapter[] = [arduinoAdapter, stm32Adapter];
 
 export function allAdapters(): readonly ToolchainAdapter[] {
   return ALL;
