@@ -25,6 +25,10 @@ export default defineConfig({
         },
       },
       {
+        // Empty unless EMBEDDED_MCP_HIL=1, so a board is never touched by
+        // accident. Vitest exits 1 on an empty run, and `passWithNoTests` is a
+        // root-only option it ignores per project, so the `test:hil` script
+        // passes `--passWithNoTests` instead of loosening every project here.
         test: {
           name: 'hil',
           include: hil ? ['test/hil/**/*.hil.ts'] : [],

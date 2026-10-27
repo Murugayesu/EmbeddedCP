@@ -159,8 +159,25 @@ async function realpathOrNearest(
   }
 }
 
-function isInside(candidate: string, root: string): boolean {
-  if (candidate === root) return true;
-  const relative = path.relative(root, candidate);
-  return relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
+/**
+ * Whether `candidate` is `root` or something beneath it.
+ *
+ * Only a whole `..` segment means "outside": a child genuinely named `..foo` is
+ * inside, and a bare prefix test would refuse it. An empty relative path is the
+ * root itself, which on win32 includes a different-case spelling (`c:\` against
+ * `C:\`). `path.relative` returns an absolute path when no relative one exists,
+ * as between two drive letters or a drive and a UNC share; that is outside.
+ *
+ * `pathApi` defaults to the host's because both arguments are real filesystem
+ * paths; it is a parameter so win32 behaviour can be tested from any host.
+ */
+export function isInside(
+  candidate: string,
+  root: string,
+  pathApi: path.PlatformPath = path,
+): boolean {
+  const relative = pathApi.relative(root, candidate);
+  if (relative === '') return true;
+  if (pathApi.isAbsolute(relative)) return false;
+  return relative !== '..' && !relative.startsWith(`..${pathApi.sep}`);
 }

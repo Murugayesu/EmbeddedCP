@@ -89,6 +89,15 @@ export interface RawDiagnostic {
   notes?: Array<{ message?: string; file?: string; line?: number; column?: number }>;
 }
 
+/** Seen in a 1.5.1 `compile --json` on Windows; only the fields read here are typed. */
+export interface RawUsedLibrary {
+  name?: string;
+  install_dir?: string;
+  /** `install_dir` for a flat library, `install_dir\src` for a recursive one. */
+  source_dir?: string;
+  provides_includes?: string[] | null;
+}
+
 export interface RawCompileResult {
   success?: boolean;
   error?: string;
@@ -96,6 +105,8 @@ export interface RawCompileResult {
   compiler_err?: string;
   builder_result?: {
     build_path?: string;
+    /** Libraries the CLI's include resolver picked, even when the compiler then failed. */
+    used_libraries?: RawUsedLibrary[] | null;
     diagnostics?: RawDiagnostic[];
     executable_sections_size?: Array<{ name?: string; size?: number; max_size?: number }>;
   } | null;

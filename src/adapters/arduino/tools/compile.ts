@@ -118,7 +118,7 @@ export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): 
         timeoutMs: args.timeoutMs ?? DEFAULT_COMPILE_TIMEOUT_MS,
         signal: tool.signal,
       });
-      const outcome = parseCompileEnvelope(envelope);
+      const outcome = parseCompileEnvelope(envelope, { os: deps.ctx.os });
 
       const artifacts = outcome.success ? await collectArtifacts(outcome.buildPath, request) : [];
 

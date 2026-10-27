@@ -22,6 +22,11 @@ import type { OsInfo } from '../os/platform.js';
 import { isBatchScript } from '../os/platform.js';
 import type { ProcessRunner, ResolvedExecutable } from '../process/runner.js';
 import { markResolved } from '../process/runner.js';
+import type { DirectoryScan, VersionedLocation } from './versioned.js';
+import { compareVersionDesc, expandVersionedLocation } from './versioned.js';
+
+export type { DirectoryScan, VersionDir, VersionedLocation } from './versioned.js';
+export { compareVersionDesc, versionDir } from './versioned.js';
 
 export type LocateSource = 'override' | 'path' | 'well-known' | 'sibling';
 
@@ -32,8 +37,14 @@ export interface ToolSpec {
   binaryNames: string[];
   /** Environment variable holding an explicit path, e.g. ARDUINO_CLI_PATH. */
   overrideEnv?: string;
-  /** Absolute paths or glob-ish directories to search, newest version first. */
+  /** Absolute paths to executables, most preferred first. */
   candidates: (os: OsInfo) => string[];
+  /**
+   * Install roots holding one directory per tool version, for tools whose path
+   * contains a version that cannot be known in advance. Searched after
+   * `candidates`, newest version first; found binaries report as 'well-known'.
+   */
+  versionedCandidates?: (os: OsInfo) => VersionedLocation[];
   versionArgs: string[];
   parseVersion: (stdout: string, stderr: string) => string | undefined;
   versionTimeoutMs?: number;
@@ -52,7 +63,11 @@ export interface LocatedTool {
 export interface CandidateAttempt {
   path: string;
   source: LocateSource;
-  outcome: 'ok' | 'missing' | 'not-executable' | 'version-probe-failed';
+  /**
+   * `not-in-pathext` is Windows-only: the file exists but its extension is not
+   * one Windows will execute, such as npm's extensionless POSIX shim.
+   */
+  outcome: 'ok' | 'missing' | 'not-executable' | 'not-in-pathext' | 'version-probe-failed';
   detail?: string;
 }
 
@@ -60,6 +75,11 @@ export interface LocateTrace {
   id: string;
   found?: LocatedTool;
   attempts: CandidateAttempt[];
+  /**
+   * Every versioned install root listed, with what it held. Present only when
+   * the spec has versioned locations and the search reached them.
+   */
+  directories?: DirectoryScan[];
   overrideEnv?: string;
   overrideValue?: string;
 }
@@ -118,7 +138,10 @@ export class ToolchainLocator {
       trace.overrideValue = override;
     }
 
-    for (const candidate of this.candidatePaths(spec, override)) {
+    const recordScan = (scan: DirectoryScan) => {
+      trace.directories = [...(trace.directories ?? []), scan];
+    };
+    for await (const candidate of this.candidatePaths(spec, override, recordScan)) {
       const attempt = await this.tryCandidate(spec, candidate.path, candidate.source);
       attempts.push(attempt);
       if (attempt.outcome === 'ok') {
@@ -164,16 +187,27 @@ export class ToolchainLocator {
     return raw;
   }
 
-  private *candidatePaths(
+  /**
+   * Async so a versioned root is only listed once every cheaper candidate has
+   * failed: a tool found on PATH should not cost a directory read per root.
+   */
+  private async *candidatePaths(
     spec: ToolSpec,
     override: string | undefined,
-  ): Generator<{ path: string; source: LocateSource }> {
+    recordScan: (scan: DirectoryScan) => void,
+  ): AsyncGenerator<{ path: string; source: LocateSource }> {
     if (override) {
       yield { path: override, source: 'override' };
       return;
     }
+    const { os } = this.options;
     for (const p of this.pathScan(spec)) yield { path: p, source: 'path' };
-    for (const p of spec.candidates(this.options.os)) yield { path: p, source: 'well-known' };
+    for (const p of spec.candidates(os)) yield { path: p, source: 'well-known' };
+    for (const location of spec.versionedCandidates?.(os) ?? []) {
+      const { scans, candidates } = await expandVersionedLocation(location, os);
+      for (const scan of scans) recordScan(scan);
+      for (const p of candidates) yield { path: p, source: 'well-known' };
+    }
   }
 
   /**
@@ -204,6 +238,15 @@ export class ToolchainLocator {
     if (executable === 'not-executable') {
       return { path: candidate, source, outcome: 'not-executable' };
     }
+    if (executable === 'not-in-pathext') {
+      const allowed = this.options.os.pathExt.filter((e) => e !== '').join(';');
+      return {
+        path: candidate,
+        source,
+        outcome: 'not-in-pathext',
+        detail: `Windows only runs files ending in ${allowed}; use the .exe or .cmd beside it`,
+      };
+    }
 
     try {
       const result = await this.options.runner.run(markResolved(candidate), spec.versionArgs, {
@@ -231,15 +274,21 @@ export class ToolchainLocator {
     }
   }
 
-  private async isExecutable(candidate: string): Promise<'ok' | 'missing' | 'not-executable'> {
+  private async isExecutable(
+    candidate: string,
+  ): Promise<'ok' | 'missing' | 'not-executable' | 'not-in-pathext'> {
     try {
       const stat = await fs.stat(candidate);
       if (!stat.isFile()) return 'missing';
     } catch {
       return 'missing';
     }
-    // Windows has no execute bit; a .bat/.cmd is "runnable" by definition.
-    if (this.options.os.platform === 'win32' || isBatchScript(candidate)) return 'ok';
+    const { os } = this.options;
+    // Windows has no execute bit: the extension alone decides.
+    if (os.platform === 'win32') {
+      return hasRunnableWindowsExtension(candidate, os) ? 'ok' : 'not-in-pathext';
+    }
+    if (isBatchScript(candidate)) return 'ok';
     try {
       await fs.access(candidate, constants.X_OK);
       return 'ok';
@@ -249,7 +298,13 @@ export class ToolchainLocator {
   }
 }
 
-/** Expands a directory glob of the form `/base/prefix*` to matching directories, newest first. */
+/**
+ * Expands a directory glob of the form `/base/prefix*` to matching directories, newest first.
+ *
+ * @deprecated Joins with `/` and accepts any name with the prefix, version or
+ * not. Use `ToolSpec.versionedCandidates`, which the locator expands itself and
+ * records in the trace.
+ */
 export async function expandVersionedDirs(base: string, prefix: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(base, { withFileTypes: true });
@@ -263,14 +318,16 @@ export async function expandVersionedDirs(base: string, prefix: string): Promise
   }
 }
 
-/** Sorts version-bearing names newest-first using numeric segment comparison. */
-export function compareVersionDesc(a: string, b: string): number {
-  const segs = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
-  const sa = segs(a);
-  const sb = segs(b);
-  for (let i = 0; i < Math.max(sa.length, sb.length); i++) {
-    const d = (sb[i] ?? 0) - (sa[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return b.localeCompare(a);
+/**
+ * Whether Windows would run `file` at all.
+ *
+ * CreateProcess and the shell only execute a file whose extension is listed in
+ * PATHEXT. npm drops an extensionless POSIX shell script beside every `.cmd`
+ * shim in `%APPDATA%\npm`; accepting it would spend a version probe on a file
+ * that can never start, and as an override it would block the `.cmd` beside it.
+ */
+export function hasRunnableWindowsExtension(file: string, os: OsInfo): boolean {
+  const ext = os.path.extname(file).toUpperCase();
+  if (ext === '') return false;
+  return os.pathExt.some((allowed) => allowed.toUpperCase() === ext);
 }

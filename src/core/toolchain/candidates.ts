@@ -8,7 +8,15 @@
  */
 
 import type { OsInfo } from '../os/platform.js';
+import {
+  arduinoDataDirs,
+  espIdfPythonEnvDirs,
+  espIdfToolsDirs,
+  venvScriptsDir,
+} from './install-roots.js';
 import type { ToolSpec } from './locator.js';
+import type { VersionedLocation } from './versioned.js';
+import { versionDir } from './versioned.js';
 
 const exe = (os: OsInfo, name: string) => (os.platform === 'win32' ? `${name}.exe` : name);
 
@@ -127,11 +135,72 @@ function openocdCandidates(os: OsInfo): string[] {
   ];
 }
 
+/**
+ * Builds that track upstream come first. ST's fork is last because it is
+ * tuned for ST probes and targets and would be a surprising default for an
+ * ESP32 or RP2040 user.
+ */
+function openocdVersionedCandidates(os: OsInfo): VersionedLocation[] {
+  const j = (...parts: string[]) => os.path.join(...parts);
+  const openocd = exe(os, 'openocd');
+  const home = os.homeDir;
+
+  // xpm installs globally per version; layout taken from the xPack
+  // documentation, not yet seen on a test machine.
+  const xpacks =
+    os.platform === 'win32'
+      ? j(os.env.APPDATA ?? j(home, 'AppData', 'Roaming'), 'xPacks')
+      : os.platform === 'darwin'
+        ? j(home, 'Library', 'xPacks')
+        : j(home, '.local', 'xPacks');
+
+  const locations: VersionedLocation[] = [
+    {
+      root: j(xpacks, '@xpack-dev-tools', 'openocd'),
+      subdir: ['.content', 'bin'],
+      binaryNames: [openocd],
+    },
+    // Verified: C:\Espressif\tools\openocd-esp32\v0.12.0-esp32-20260424\openocd-esp32\bin
+    ...espIdfToolsDirs(os).map((tools) => ({
+      root: j(tools, 'openocd-esp32'),
+      subdir: ['openocd-esp32', 'bin'],
+      binaryNames: [openocd],
+    })),
+    // Verified: Arduino15\packages\esp32\tools\openocd-esp32\v0.12.0-esp32-20250422\bin
+    ...arduinoDataDirs(os).map((data) => ({
+      root: j(data, 'packages', 'esp32', 'tools', 'openocd-esp32'),
+      subdir: ['bin'],
+      binaryNames: [openocd],
+    })),
+  ];
+
+  if (os.platform === 'win32') {
+    // Verified: C:\ST\STM32CubeIDE_1.19.0\STM32CubeIDE\plugins\
+    //   com.st.stm32cube.ide.mcu.externaltools.openocd.win32_2.4.200.202505051030\tools\bin
+    // The plugin's `.jar` sibling shares most of that name, which is why the
+    // prefix carries the `.win32_` platform tag.
+    locations.push({
+      root: 'C:\\ST',
+      prefix: 'STM32CubeIDE_',
+      subdir: [
+        'STM32CubeIDE',
+        'plugins',
+        versionDir('com.st.stm32cube.ide.mcu.externaltools.openocd.win32_'),
+        'tools',
+        'bin',
+      ],
+      binaryNames: [openocd],
+    });
+  }
+  return locations;
+}
+
 export const OPENOCD: ToolSpec = {
   id: 'openocd',
   binaryNames: ['openocd'],
   overrideEnv: 'OPENOCD_PATH',
   candidates: openocdCandidates,
+  versionedCandidates: openocdVersionedCandidates,
   versionArgs: ['--version'],
   // openocd writes its banner to stderr and does not always exit zero.
   acceptNonZeroVersionExit: true,
@@ -141,21 +210,43 @@ export const OPENOCD: ToolSpec = {
 };
 
 function esptoolCandidates(os: OsInfo): string[] {
-  const j = (...parts: string[]) => os.path.join(...parts);
   const home = os.homeDir;
-  const arduino15 =
-    os.platform === 'win32'
-      ? j(os.env.LOCALAPPDATA ?? j(home, 'AppData', 'Local'), 'Arduino15')
-      : os.platform === 'darwin'
-        ? j(home, 'Library', 'Arduino15')
-        : j(home, '.arduino15');
   return [
-    j(home, '.local', 'bin', exe(os, 'esptool')),
+    os.path.join(home, '.local', 'bin', exe(os, 'esptool')),
     '/opt/homebrew/bin/esptool',
     '/usr/local/bin/esptool',
-    // Bundled with the Arduino ESP32 core; version-specific directories are
-    // expanded by the adapter at discovery time.
-    j(arduino15, 'packages', 'esp32', 'tools', 'esptool_py'),
+  ];
+}
+
+/**
+ * The Arduino copy comes first: it is a self-contained executable, whereas an
+ * ESP-IDF console script runs only while its venv's interpreter is intact.
+ */
+function esptoolVersionedCandidates(os: OsInfo): VersionedLocation[] {
+  const j = (...parts: string[]) => os.path.join(...parts);
+  // esptool 5 installs `esptool`; 4.x and earlier installed `esptool.py`.
+  const names = os.platform === 'win32' ? ['esptool.exe'] : ['esptool', 'esptool.py'];
+  const scripts = venvScriptsDir(os);
+  return [
+    // Verified: Arduino15\packages\esp32\tools\esptool_py\5.0.0\esptool.exe
+    // (ESP32 core 3.3.0 bundles esptool 5.0.0, not 4.x).
+    ...arduinoDataDirs(os).map((data) => ({
+      root: j(data, 'packages', 'esp32', 'tools', 'esptool_py'),
+      binaryNames: names,
+    })),
+    // Verified (EIM): C:\Espressif\tools\python\v5.5.5\venv\Scripts\esptool.exe
+    ...espIdfToolsDirs(os).map((tools) => ({
+      root: j(tools, 'python'),
+      subdir: ['venv', scripts],
+      binaryNames: names,
+    })),
+    // Classic idf_tools.py: python_env\idf5.3_py3.11_env\Scripts\esptool.exe
+    ...espIdfPythonEnvDirs(os).map((envs) => ({
+      root: envs,
+      prefix: 'idf',
+      subdir: [scripts],
+      binaryNames: names,
+    })),
   ];
 }
 
@@ -164,6 +255,7 @@ export const ESPTOOL: ToolSpec = {
   binaryNames: ['esptool', 'esptool.py'],
   overrideEnv: 'ESPTOOL_PATH',
   candidates: esptoolCandidates,
+  versionedCandidates: esptoolVersionedCandidates,
   versionArgs: ['version'],
   parseVersion(stdout, stderr) {
     return /esptool(?:\.py)?\s+v?(\d+\.\d+(?:\.\d+)?)/.exec(`${stdout}\n${stderr}`)?.[1];

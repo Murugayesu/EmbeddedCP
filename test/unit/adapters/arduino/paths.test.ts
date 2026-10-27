@@ -3,7 +3,8 @@
  *
  * The symlink case is the reason this resolves both sides: a link planted inside
  * an allowed root is the cheapest way to make a naive prefix check hand out the
- * whole filesystem.
+ * whole filesystem. On Windows the link is a directory junction, which an
+ * unprivileged user can create and `fs.realpath` follows the same way.
  */
 
 import fs from 'node:fs/promises';
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveInsideRoots } from '../../../../src/adapters/arduino/paths.js';
 import { isEmbeddedError } from '../../../../src/core/errors.js';
+import { makeDirLink } from '../../../helpers/dir-link.js';
 import { tempDir } from './helpers.js';
 
 let root: string;
@@ -27,7 +29,7 @@ beforeAll(async () => {
   await fs.writeFile(path.join(outside, 'secret.txt'), 'private\n');
 
   escapeLink = path.join(root, 'escape');
-  await fs.symlink(outside, escapeLink);
+  await makeDirLink(outside, escapeLink);
 });
 
 afterAll(async () => {

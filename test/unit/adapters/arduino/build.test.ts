@@ -9,6 +9,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeDirLink } from '../../../helpers/dir-link.js';
 import type { Harness } from './helpers.js';
 import {
   argsMatching,
@@ -143,7 +144,7 @@ describe('arduino_compile', () => {
   it('refuses a symlink inside a root that points outside it', async () => {
     const link = path.join(root, 'linked-sketch');
     await fs.rm(link, { force: true });
-    await fs.symlink(path.join(outside, 'Elsewhere'), link);
+    await makeDirLink(path.join(outside, 'Elsewhere'), link);
 
     const h = harness((r) => r.on('arduino-cli', ['compile']).reply({ stdout: '{}' }));
     const { envelope } = await call(h, 'arduino_compile', {

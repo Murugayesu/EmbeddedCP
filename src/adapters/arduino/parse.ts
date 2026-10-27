@@ -13,12 +13,15 @@
  * enough to carry a code and a concrete next step rather than a wall of gcc.
  *
  * Shapes verified against arduino-cli 1.5.1 output recorded in
- * fixtures/arduino-cli/1.5.1/darwin.
+ * fixtures/arduino-cli/1.5.1/darwin. The `used_libraries` fields read for the
+ * Windows long-path case were seen in a 1.5.1 run on Windows 11.
  */
 
+import type { OsInfo } from '../../core/os/platform.js';
 import type { Diagnostic } from '../types.js';
 import type { CompileEnvelope } from './cli.js';
-import type { RawCompileResult, RawDiagnostic } from './wire.js';
+import { longIncludePath, WINDOWS_MAX_PATH_CHARS } from './long-paths.js';
+import type { RawCompileResult, RawDiagnostic, RawUsedLibrary } from './wire.js';
 
 export interface SectionSize {
   name: string;
@@ -47,9 +50,21 @@ export const COMPILE_CODES = {
   missingPlatform: 'PLATFORM_NOT_INSTALLED',
   sizeOverflow: 'SIZE_OVERFLOW',
   linkFailed: 'LINK_FAILED',
+  pathTooLong: 'PATH_TOO_LONG',
 } as const;
 
-export function parseCompileEnvelope(envelope: CompileEnvelope): CompileOutcome {
+export interface ParseOptions {
+  /**
+   * The platform the build ran on. Without it nothing platform-specific is
+   * recognised, which is the right answer for output recorded elsewhere.
+   */
+  os?: OsInfo;
+}
+
+export function parseCompileEnvelope(
+  envelope: CompileEnvelope,
+  options: ParseOptions = {},
+): CompileOutcome {
   const raw: RawCompileResult = envelope.raw ?? {};
   const builder = raw.builder_result ?? undefined;
   const compilerOut = raw.compiler_out ?? '';
@@ -66,6 +81,8 @@ export function parseCompileEnvelope(envelope: CompileEnvelope): CompileOutcome 
 
   const missingPlatform = raw.error === undefined ? undefined : missingPlatformFrom(raw.error);
   if (missingPlatform) diagnostics.push(missingPlatform);
+
+  if (options.os) markLongIncludePaths(diagnostics, builder?.used_libraries ?? [], options.os);
 
   // A failure the CLI reported but nothing above recognised must still surface,
   // or the caller sees "the build failed" with an empty diagnostics list.
@@ -271,6 +288,31 @@ function missingPlatformFrom(error: string): Diagnostic | undefined {
   };
 }
 
+/** Reclassifies a "missing" header that is really a header Windows could not open. */
+function markLongIncludePaths(
+  diagnostics: Diagnostic[],
+  libraries: readonly RawUsedLibrary[],
+  os: OsInfo,
+): void {
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.code !== COMPILE_CODES.missingLibrary) continue;
+    const header = MISSING_HEADER.exec(diagnostic.message)?.[1];
+    if (!header) continue;
+    const found = longIncludePath(header, libraries, os);
+    if (!found) continue;
+    diagnostic.code = COMPILE_CODES.pathTooLong;
+    diagnostic.context = [
+      ...(diagnostic.context ?? []),
+      {
+        file: found.path,
+        message:
+          `${found.library} provides ${header} here, but this path is ${found.length} characters ` +
+          `and the compiler cannot open a path longer than ${WINDOWS_MAX_PATH_CHARS} on Windows.`,
+      },
+    ];
+  }
+}
+
 function remediationFor(diagnostics: Diagnostic[]): string[] {
   const steps = new Set<string>();
   for (const diagnostic of diagnostics) {
@@ -295,6 +337,17 @@ function remediationFor(diagnostics: Diagnostic[]): string[] {
         );
         break;
       }
+      case COMPILE_CODES.pathTooLong:
+        steps.add(
+          'The library is installed, but its folder is too deep for the compiler on Windows ' +
+            '(the path is in the diagnostic context). Move the library to a folder with a short ' +
+            'path inside a project directory, and pass that folder in `libraries`.',
+        );
+        steps.add(
+          'Reinstalling the library or changing buildPath will not help: library headers are ' +
+            'read from where the library lives, not from the build directory.',
+        );
+        break;
       case COMPILE_CODES.sizeOverflow:
         steps.add('Remove code or data from the sketch, or pick a board with more flash.');
         steps.add('Moving constant tables into PROGMEM frees RAM but not program storage.');

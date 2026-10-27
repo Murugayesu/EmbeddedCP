@@ -86,6 +86,19 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     steps:
+      # Exported for every later step so the install, the doctor and the server
+      # spawned by the integration tests all resolve the same arduino-cli
+      # directories. Set only on the install step, the server's arduino-cli
+      # would look in its default data directory and find no AVR core. Done via
+      # GITHUB_ENV because `runner.temp` is not available in a job-level `env:`.
+      - name: Point arduino-cli at the cached directories
+        shell: bash
+        run: |
+          {
+            echo "ARDUINO_DIRECTORIES_DATA=${{ runner.temp }}/arduino15"
+            echo "ARDUINO_DIRECTORIES_USER=${{ runner.temp }}/arduino-user"
+            echo "ARDUINO_DIRECTORIES_DOWNLOADS=${{ runner.temp }}/arduino-staging"
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
@@ -102,14 +115,15 @@ jobs:
           path: ${{ runner.temp }}/arduino15
           key: ${{ runner.os }}-arduino15-avr-v1
       - name: Install the AVR core
-        env:
-          ARDUINO_DIRECTORIES_DATA: ${{ runner.temp }}/arduino15
-          ARDUINO_DIRECTORIES_USER: ${{ runner.temp }}/arduino-user
-          ARDUINO_DIRECTORIES_DOWNLOADS: ${{ runner.temp }}/arduino-staging
         run: |
           arduino-cli core update-index
           arduino-cli core install arduino:avr
       - name: Doctor finds arduino-cli
-        env:
-          ARDUINO_DIRECTORIES_DATA: ${{ runner.temp }}/arduino15
         run: node dist/index.js --doctor --json
+      # Compiles Blink and CompileError for real and dry-runs an upload. Locally
+      # the suite skips without a toolchain; here the toolchain was just
+      # installed, so a skip would hide a broken install and is made a failure.
+      - name: Arduino integration tests
+        env:
+          EMBEDDED_MCP_INTEGRATION_REQUIRE_TOOLCHAIN: '1'
+        run: npm run test:integration

@@ -24,6 +24,8 @@
     "test": "vitest run --project unit --project package",
     "test:unit": "vitest run --project unit",
     "test:mcp": "npm run build && vitest run --project mcp",
+    "test:integration": "npm run build && vitest run --project integration",
+    "test:hil": "npm run build && vitest run --project hil --passWithNoTests",
     "test:watch": "vitest",
     "dev": "tsx src/index.ts",
     "doctor": "node dist/index.js --doctor",

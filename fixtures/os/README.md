@@ -22,14 +22,23 @@ came from, and a bug in the latter looks exactly like a passing test.
 
 ## `win32/`
 
-Every file here is **hand-written from documented output shapes** — no Windows
-machine was available. They follow the projection the probe asks for:
+One file here is a **real capture**; the rest are **hand-written from
+documented output shapes**, written before a Windows machine was available.
+All follow the projection the probe asks for:
 
 ```
 Get-CimInstance -ClassName Win32_PnPEntity
   | Where-Object { $_.DeviceID -like 'USB\VID_*' }
   | Select-Object Name, DeviceID, PNPClass, Status, ConfigManagerErrorCode, Service, Manufacturer
 ```
+
+### Real captures
+
+| File | Origin | What it represents |
+| --- | --- | --- |
+| `pnp-real-no-board.json` | **Real capture**, 2026-10-27, Windows 11 Pro 22621, Windows PowerShell 5.1. Command: `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` with exactly `powershellArgs()` from `src/core/serial/probes/windows-pnp.ts` (`-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command <PNP_QUERY_SCRIPT>`), stdout saved byte for byte. Three instance-id serial numbers (Wi-Fi dongle, webcam, and the Bluetooth dongle's, which is its MAC address) replaced with `REDACTED0001`–`REDACTED0003`; nothing else changed, including the `\u0026` escapes and the trailing CRLF. | Ten entities and no development board: a Genesys USB hub, a Logitech C310 webcam (composite parent plus `MI_00` video and `MI_02` audio), TP-Link Wi-Fi and Bluetooth dongles, a Logitech receiver, and a `1a2c` HID receiver (composite parent plus `MI_00`/`MI_01`). None is from a known development vendor, so the doctor must report none of them, and the webcam's `(C310 HD WebCam)` friendly name must not be read as a COM port. It also confirms three shape assumptions the hand-written files made: one compressed line, `&` emitted as `\u0026`, and synthesised `&`-containing instance ids for devices without a serial number. |
+
+### Hand-written
 
 | File | What it represents |
 | --- | --- |
@@ -39,6 +48,8 @@ Get-CimInstance -ClassName Win32_PnPEntity
 | `pnp-empty.json` | Nothing attached. A success, not a failure. |
 | `pnp-ftdi-cannot-start-compressed.json` | Two things at once: `ConfigManagerErrorCode: 10`, where the driver is present and the device still will not start (a different fix from code 28), and the single-line, single-object output Windows PowerShell 5.1 produces when `ConvertTo-Json -Compress` receives exactly one result. |
 
-The real command emits compressed JSON on one line. The fixtures other than the
-last are pretty-printed for readability; `JSON.parse` does not care, and the
-compressed one proves the single-object shape is handled.
+The real command emits compressed JSON on one line, as `pnp-real-no-board.json`
+shows. The hand-written fixtures other than the last are pretty-printed for
+readability; `JSON.parse` does not care, and the compressed one proves the
+single-object shape is handled. Those still need replacing with real captures
+of a CH340, a CP210x and an ST-Link (HANDOFF §5.1).

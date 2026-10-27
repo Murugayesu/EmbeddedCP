@@ -9,11 +9,18 @@
  *
  * `dryRun` returns the resolved plan (port, FQBN and the exact argument vector)
  * without executing, which is what the model should show a user before asking
- * them to confirm.
+ * them to confirm. It takes no port lease, so a dry run never pauses a monitor.
+ *
+ * A real upload runs under a 'flash' lease from the port coordinator. An open
+ * serial session of ours on the same port is suspended for the upload and
+ * resumed afterwards, because avrdude and esptool fail on a port someone else
+ * has open with a message that names neither the monitor nor the port.
  */
 
 import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
+import { toCliPath } from '../../../core/os/ports.js';
+import type { RunResult } from '../../../core/process/runner.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { UploadRequest } from '../argv.js';
@@ -26,6 +33,20 @@ import { callOptions } from './deps.js';
 const UPLOAD_TIMEOUT_MS = 180_000;
 const PORT_LIST_TIMEOUT_MS = 30_000;
 const MAX_PORT_LENGTH = 256;
+/**
+ * How long to queue behind another flash or probe of this server on the same
+ * port. A monitor never makes us wait, it is suspended, and a holder in another
+ * process fails at once with PORT_BUSY_EXTERNAL. The coordinator's own default
+ * of two minutes would outlast many clients' request timeouts, so a busy port
+ * comes back as a retryable PORT_BUSY well before that.
+ */
+export const UPLOAD_PORT_WAIT_MS = 30_000;
+
+interface SuspendedSession {
+  sessionId: string;
+  /** Where the session stood once the upload had finished and the lease was released. */
+  stateAfter: string;
+}
 
 interface UploadData {
   executed: boolean;
@@ -38,6 +59,8 @@ interface UploadData {
   display: string;
   durationMs?: number;
   output?: string;
+  /** Our serial sessions on this port that were paused for the upload. */
+  suspendedSessions?: SuspendedSession[];
 }
 
 export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): void {
@@ -79,7 +102,9 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
             source: 'detected' as const,
           };
 
-      const request: UploadRequest = { sketch, fqbn: args.fqbn, port: resolved.port };
+      // arduino-cli reports and accepts `COM23`; the `\\.\COM23` device-namespace
+      // form a native open needs is not something to hand a CLI's flag parser.
+      const request: UploadRequest = { sketch, fqbn: args.fqbn, port: toCliPath(resolved.port) };
       if (args.programmer) request.programmer = args.programmer;
       if (args.verify) request.verify = true;
       if (args.buildPath) {
@@ -104,23 +129,52 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       const dryRun = (args as { dryRun?: boolean }).dryRun === true;
       if (dryRun) return plan;
 
-      // TODO(port-coordinator): take an exclusive 'flash' lease on `resolved.port`
-      // around this call once the coordinator lands, so an open monitor is
-      // suspended and resumed instead of making avrdude fail on a busy device.
-      //
+      // The coordinator keys the lease by `portKey`, the same identity serial
+      // sessions carry, so `COM23`, `\\.\COM23` and `com23` all find a monitor
+      // opened under any of those spellings.
+      const lease = await deps.ctx.ports.acquire(resolved.port, 'flash', {
+        timeoutMs: UPLOAD_PORT_WAIT_MS,
+        suspendSessions: true,
+      });
+
       // [R] The argument vector was verified to parse against arduino-cli 1.5.1,
       // but no upload has ever been run: the capture machine had no board.
       const started = Date.now();
-      const result = await cli.upload(request, callOptions(tool, UPLOAD_TIMEOUT_MS));
+      let result: RunResult;
+      try {
+        result = await cli.upload(request, callOptions(tool, UPLOAD_TIMEOUT_MS));
+      } finally {
+        // Released on failure and timeout too: a failed flash is when the user
+        // most wants the monitor back to read the boot log.
+        await lease.release();
+      }
 
-      return {
+      const data: UploadData = {
         ...plan,
         executed: true,
         durationMs: Date.now() - started,
         output: `${result.stdout}\n${result.stderr}`.trim().slice(0, 2000),
       };
+      if (lease.suspendedSessions.length > 0) {
+        data.suspendedSessions = stateAfterRelease(deps, lease.suspendedSessions);
+      }
+      return data;
     },
   });
+}
+
+/**
+ * The coordinator logs, rather than throws, when a session cannot be resumed,
+ * so that a board slow to re-enumerate does not turn a good flash into a failed
+ * call. That makes the session's state the only place a failed resume shows up,
+ * and the model needs to see it to know whether its monitor is still reading.
+ */
+function stateAfterRelease(deps: ArduinoToolDeps, sessionIds: string[]): SuspendedSession[] {
+  const sessions = deps.ctx.serial.list();
+  return sessionIds.map((sessionId) => ({
+    sessionId,
+    stateAfter: sessions.find((s) => s.sessionId === sessionId)?.state ?? 'closed',
+  }));
 }
 
 /**
@@ -214,8 +268,30 @@ function summarizeUpload(data: UploadData): string {
   }
   return [
     `Uploaded ${data.sketch} to ${data.port} in ${Math.round((data.durationMs ?? 0) / 1000)}s.`,
+    ...summarizeSessions(data),
     data.output ? data.output.split('\n').slice(-3).join('\n') : '',
   ]
     .filter((line) => line.length > 0)
     .join('\n');
+}
+
+function summarizeSessions(data: UploadData): string[] {
+  const suspended = data.suspendedSessions ?? [];
+  if (suspended.length === 0) return [];
+  const resumed = suspended.filter((s) => s.stateAfter === 'open');
+  const lost = suspended.filter((s) => s.stateAfter !== 'open');
+  const lines: string[] = [];
+  if (resumed.length > 0) {
+    lines.push(
+      `Paused serial session(s) ${resumed.map((s) => s.sessionId).join(', ')} on ${data.port} ` +
+        'for the upload, then resumed them; read one to see the board boot.',
+    );
+  }
+  for (const s of lost) {
+    lines.push(
+      `Serial session ${s.sessionId} on ${data.port} was paused for the upload but is now ` +
+        `${s.stateAfter}; read it for the reason, or open the port again.`,
+    );
+  }
+  return lines;
 }

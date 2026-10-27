@@ -17,7 +17,7 @@ import type { Config } from '../../../../src/core/config/schema.js';
 import { ConfigSchema } from '../../../../src/core/config/schema.js';
 import { silentLogger } from '../../../../src/core/logging.js';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
-import type { PortCoordinator } from '../../../../src/core/ports/types.js';
+import { PortCoordinator } from '../../../../src/core/ports/coordinator.js';
 import { SerialPortEnumerator } from '../../../../src/core/serial/enumerator.js';
 import type { SerialSessionManager } from '../../../../src/core/serial/types.js';
 import { ToolchainLocator } from '../../../../src/core/toolchain/locator.js';
@@ -86,7 +86,9 @@ export function createHarness(options: HarnessOptions): Harness {
     locator: new ToolchainLocator({ os: osInfo, runner, logger }),
     enumerator: new SerialPortEnumerator(logger),
     serial: unusedSerialManager(),
-    ports: unusedPortCoordinator(),
+    // Upload takes a real flash lease; with no sessions and no lock files it
+    // only provides in-process mutual exclusion, which is all these tests need.
+    ports: new PortCoordinator({ logger, os: osInfo }),
     cacheDir: path.join(os.tmpdir(), 'embedded-mcp-test-cache'),
   };
 
@@ -143,9 +145,9 @@ const notUsed = (method: string) => (): never => {
 };
 
 /**
- * The adapter contract carries the serial and port layers, which no Arduino tool
- * touches yet. These stubs make that explicit instead of silently returning
- * undefined if one ever does.
+ * The adapter contract carries the serial layer, which no Arduino tool reads
+ * unless an upload had to suspend a session. This stub makes that explicit
+ * instead of silently returning undefined if one ever does.
  */
 function unusedSerialManager(): SerialSessionManager {
   return {
@@ -159,14 +161,5 @@ function unusedSerialManager(): SerialSessionManager {
     suspend: notUsed('serial.suspend'),
     resume: notUsed('serial.resume'),
     closeAll: notUsed('serial.closeAll'),
-  };
-}
-
-function unusedPortCoordinator(): PortCoordinator {
-  return {
-    acquire: notUsed('ports.acquire'),
-    withPort: notUsed('ports.withPort'),
-    status: notUsed('ports.status'),
-    releaseAll: notUsed('ports.releaseAll'),
   };
 }

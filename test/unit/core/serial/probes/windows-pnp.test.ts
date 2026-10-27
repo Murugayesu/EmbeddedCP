@@ -1,19 +1,20 @@
 /**
- * The whole Windows path, exercised from macOS.
+ * The whole Windows path, exercised from any host.
  *
- * PowerShell cannot run here, so the probe is driven by a scripted
- * `ProcessRunner` returning recorded output and an `OsInfo` for `win32`. That
- * covers everything except the shape of the recording itself, which is why the
- * fixtures are documented in `fixtures/os/README.md` as hand-written.
+ * The probe is driven by a scripted `ProcessRunner` returning recorded output
+ * and an `OsInfo` for `win32`, so these run on macOS and Linux too. Most of the
+ * recordings are hand-written; `pnp-real-no-board.json` is the one real capture,
+ * and `fixtures/os/README.md` says which is which.
  */
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isEmbeddedError } from '../../../../../src/core/errors.js';
 import { silentLogger } from '../../../../../src/core/logging.js';
 import { buildOsInfo } from '../../../../../src/core/os/platform.js';
+import { SerialPortEnumerator } from '../../../../../src/core/serial/enumerator.js';
 import {
   explainErrorCode,
   PNP_QUERY_SCRIPT,
@@ -24,7 +25,14 @@ import {
   toProbeResult,
   WindowsPnpProbe,
 } from '../../../../../src/core/serial/probes/windows-pnp.js';
+import { isKnownDevVendor } from '../../../../../src/core/serial/usb-ids.js';
 import { FakeProcessRunner } from '../../../../helpers/fake-runner.js';
+
+// The enumerator tests below describe the captured machine, so the native
+// binding must not report whatever is plugged into the machine running them.
+vi.mock('serialport', () => ({
+  SerialPort: { list: async () => [] },
+}));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.resolve(here, '../../../../../fixtures/os/win32');
@@ -153,6 +161,93 @@ describe('parsing recorded PowerShell output', () => {
       expect(isEmbeddedError(err, 'TOOL_FAILED')).toBe(true);
       if (isEmbeddedError(err)) expect(err.remediation?.length).toBeGreaterThan(0);
     }
+  });
+});
+
+/**
+ * The one real capture: Windows 11 Pro with a hub, a webcam, Wi-Fi and
+ * Bluetooth dongles and an HID receiver attached, and no development board.
+ * It is the evidence that the hand-written fixtures above guessed the shape
+ * right, and the guard against the doctor calling a webcam a board.
+ */
+describe('a real Windows 11 capture with no board attached', () => {
+  const REAL = 'pnp-real-no-board.json';
+
+  it('parses every device PowerShell 5.1 actually emitted', async () => {
+    const raw = await load(REAL);
+    // These are properties of the real output the hand-written fixtures could
+    // only assume: `&` arrives escaped as &, the line ends in CRLF, and
+    // an array of several results comes out on one compressed line.
+    expect(raw).toContain('\\u0026');
+    expect(raw.endsWith('\r\n')).toBe(true);
+    expect(raw.trimEnd().split('\n')).toHaveLength(1);
+
+    const devices = parsePnpDevices(raw);
+    expect(devices).toHaveLength(10);
+    for (const device of devices) {
+      expect(device.vendorId, device.deviceId).toMatch(/^[0-9a-f]{4}$/);
+      expect(device.productId, device.deviceId).toMatch(/^[0-9a-f]{4}$/);
+      expect(device.errorCode, device.deviceId).toBe(0);
+    }
+    expect(devices.map((d) => d.vendorId)).toEqual(
+      expect.arrayContaining(['05e3', '2357', '046d', '1a2c']),
+    );
+    expect(toProbeResult(devices).devices.every((d) => d.problem === undefined)).toBe(true);
+  });
+
+  it('reads the interface number of real composite children and not of their parent', async () => {
+    const devices = parsePnpDevices(await load(REAL));
+
+    const webcam = devices.filter((d) => d.vendorId === '046d' && d.productId === '081b');
+    expect(webcam.map((d) => d.interfaceNumber ?? 'parent').sort()).toEqual(['00', '02', 'parent']);
+
+    const receiver = devices.filter((d) => d.vendorId === '1a2c' && d.productId === '95f4');
+    expect(receiver.map((d) => d.interfaceNumber ?? 'parent').sort()).toEqual([
+      '00',
+      '01',
+      'parent',
+    ]);
+    expect(receiver.find((d) => d.interfaceNumber === undefined)?.name).toBe(
+      'USB Composite Device',
+    );
+  });
+
+  it('takes a real serial number but not a synthesised instance id', async () => {
+    const devices = parsePnpDevices(await load(REAL));
+    const byId = (fragment: string) => devices.find((d) => d.deviceId.includes(fragment));
+
+    // The hub and the composite children have no USB serial, so Windows made
+    // up an id containing `&`; only the redacted ones were real serials.
+    expect(byId('VID_05E3&PID_0608')?.serialNumber).toBeUndefined();
+    expect(byId('VID_046D&PID_081B&MI_00')?.serialNumber).toBeUndefined();
+    expect(byId('VID_2357&PID_0604')?.serialNumber).toBe('REDACTED0003');
+    expect(byId('VID_046D&PID_081B\\')?.serialNumber).toBe('REDACTED0002');
+  });
+
+  it('does not read a parenthesised model name as a COM port', async () => {
+    // The webcam's friendly name is "Logi USB Camera (C310 HD WebCam)". Only a
+    // `(COMn)` suffix means Windows assigned a port.
+    const result = toProbeResult(parsePnpDevices(await load(REAL)));
+    expect(result.ports).toEqual([]);
+    expect(result.devices.every((d) => d.portPath === undefined)).toBe(true);
+  });
+
+  it('recognises none of these vendors as a maker of development hardware', async () => {
+    const devices = parsePnpDevices(await load(REAL));
+    for (const device of devices) {
+      expect(isKnownDevVendor(device.vendorId), `${device.name} (${device.vendorId})`).toBe(false);
+    }
+  });
+
+  it('lets the doctor report neither a missing driver nor a port for a webcam or a dongle', async () => {
+    // `devicesWithoutPorts` is what embedded_doctor calls. A false positive
+    // here would tell a user with no board attached to install a driver.
+    const { probe } = probeReturning(await load(REAL));
+    const logger = silentLogger();
+    const enumerator = new SerialPortEnumerator(logger, { os: windows, probe });
+
+    await expect(enumerator.devicesWithoutPorts()).resolves.toEqual([]);
+    await expect(enumerator.list({ includeAll: true })).resolves.toEqual([]);
   });
 });
 
