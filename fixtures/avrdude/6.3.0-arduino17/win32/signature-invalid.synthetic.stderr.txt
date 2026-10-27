@@ -1,0 +1,26 @@
+
+avrdude.exe: Version 6.3-20190619
+             Using Port                    : COM22
+             Using Programmer              : arduino
+             Overriding Baud Rate          : 115200
+
+avrdude.exe: AVR device initialized and ready to accept instructions
+
+Reading | ################################################## | 100% 0.00s
+
+avrdude.exe: Device signature = 0x000000 (retrying)
+
+Reading | ################################################## | 100% 0.00s
+
+avrdude.exe: Device signature = 0x000000 (retrying)
+
+Reading | ################################################## | 100% 0.00s
+
+avrdude.exe: Device signature = 0x000000
+avrdude.exe: Yikes!  Invalid device signature.
+             Double check connections and try again, or use -F to override
+             this check.
+
+
+avrdude.exe done.  Thank you.
+

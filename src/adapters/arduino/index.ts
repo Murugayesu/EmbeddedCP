@@ -18,6 +18,7 @@ import { BuildLedger } from './build-guard.js';
 import { arduinoDoctor } from './doctor.js';
 import { ArduinoRuntime, discoverArduino } from './locate.js';
 import { registerBoardTools } from './tools/boards.js';
+import { registerChipInfoTool } from './tools/chip-info.js';
 import { registerCompileTool } from './tools/compile.js';
 import { registerCoreTools } from './tools/cores.js';
 import type { ArduinoToolDeps } from './tools/deps.js';
@@ -56,6 +57,7 @@ export const arduinoAdapter: ToolchainAdapter = {
     registerLibraryTools(reg, deps);
     registerCompileTool(reg, deps);
     registerUploadTool(reg, deps);
+    registerChipInfoTool(reg, deps);
     registerArduinoDoctorTool(reg, deps);
     registerIdeTools(reg, deps);
   },

@@ -1,0 +1,18 @@
+
+avrdude.exe: Version 6.3-20190619
+             Using Port                    : COM22
+             Using Programmer              : arduino
+             Overriding Baud Rate          : 115200
+             Hardware Version: 3
+             Firmware Version: 4.4
+
+avrdude.exe: AVR device initialized and ready to accept instructions
+
+Reading | ################################################## | 100% 0.00s
+
+avrdude.exe: Device signature = 0x1e9514 (probably m328)
+avrdude.exe: Expected signature for ATmega328P is 1E 95 0F
+             Double check chip, or use -F to override this check.
+
+avrdude.exe done.  Thank you.
+

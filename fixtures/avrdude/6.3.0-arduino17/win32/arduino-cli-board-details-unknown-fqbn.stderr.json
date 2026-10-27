@@ -1,0 +1,3 @@
+{
+  "error": "Error getting board details: Unknown FQBN: board arduino:avr:nosuchboard not found"
+}
