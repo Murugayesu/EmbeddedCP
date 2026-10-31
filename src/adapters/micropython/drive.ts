@@ -314,6 +314,13 @@ async function landingPath(os: OsInfo, copy: DriveCopy, options: DriveOptions): 
   return intoExisting ? os.path.join(target, copy.name) : target;
 }
 
+/**
+ * Accepted race: between this `lstat` and the `mkdir` or open that follows, a component
+ * could be swapped for a symlink. That takes a local attacker racing a USB write on the
+ * same machine, who could already write as this user; the final component is closed
+ * again by `O_NOFOLLOW` on POSIX, and the intermediate ones are not. Windows has no
+ * `O_NOFOLLOW`, so there the check is all there is.
+ */
 async function refuseSymlinks(
   os: OsInfo,
   io: DriveIo,
