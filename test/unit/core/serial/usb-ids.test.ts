@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { USB_ENTRIES } from '../../../../src/core/boards/usb/index.js';
+import { NATIVE_USB_NOTE } from '../../../../src/core/boards/usb/types.js';
+import { openResetRisk } from '../../../../src/core/serial/open-reset.js';
 import {
   describeDevice,
   driverFor,
@@ -7,6 +9,7 @@ import {
   isKnownDevVendor,
   lookupUsb,
   normalizeId,
+  usbLink,
 } from '../../../../src/core/serial/usb-ids.js';
 
 describe('identifier normalisation', () => {
@@ -282,5 +285,90 @@ describe('driver hints', () => {
   it('marks the drivers recent operating systems already ship', () => {
     expect(driverFor('darwin', '0403', '6001')?.bundled).toBe('always');
     expect(driverFor('darwin', '10c4', 'ea60')?.bundled).toBe('recent');
+  });
+});
+
+describe('how a port is linked to its board', () => {
+  it('treats 303a:1001 as USB-Serial-JTAG, not merely native USB', () => {
+    expect(usbLink('303a', '1001')).toBe('usb-serial-jtag');
+    expect(usbLink('0x303A', '0x1001')).toBe('usb-serial-jtag');
+  });
+
+  it('classifies every native-USB row as native-USB unless it is the JTAG id', () => {
+    for (const [vid, pid, info] of USB_ENTRIES) {
+      if (info.macNote !== NATIVE_USB_NOTE || `${vid}:${pid}` === '303a:1001') continue;
+      expect(usbLink(vid, pid), `${vid}:${pid}`).toBe('native-usb');
+    }
+  });
+
+  it('never marks a row as both a UART bridge and native USB', () => {
+    for (const [vid, pid, info] of USB_ENTRIES) {
+      if (info.link === undefined) continue;
+      expect(info.macNote, `${vid}:${pid}`).toBeUndefined();
+      expect(usbLink(vid, pid), `${vid}:${pid}`).toBe('uart-bridge');
+    }
+  });
+
+  it('classifies the common converters and the Uno R3 as UART bridges', () => {
+    for (const [vid, pid] of [
+      ['10c4', 'ea60'],
+      ['1a86', '7523'],
+      ['1a86', '55d4'],
+      ['0403', '6001'],
+      ['067b', '2303'],
+      ['2341', '0043'],
+    ] as const) {
+      expect(usbLink(vid, pid), `${vid}:${pid}`).toBe('uart-bridge');
+    }
+  });
+
+  it('classifies native-USB boards from several vendors', () => {
+    expect(usbLink('2341', '8036')).toBe('native-usb');
+    expect(usbLink('2e8a', '0005')).toBe('native-usb');
+  });
+
+  it('classifies an unlisted product by vendors that make only one kind of chip', () => {
+    expect(usbLink('303a', '9999')).toBe('native-usb');
+    expect(usbLink('1a86', '9999')).toBe('uart-bridge');
+    expect(usbLink('10c4', '9999')).toBe('uart-bridge');
+  });
+
+  it('lets a listed row override its vendor default', () => {
+    expect(usbLink('303a', '1002')).toBe('unknown');
+  });
+
+  it('is unknown without a vendor id or for a vendor that sells both kinds', () => {
+    expect(usbLink()).toBe('unknown');
+    expect(usbLink(undefined, '1001')).toBe('unknown');
+    expect(usbLink('2341', 'ffff')).toBe('unknown');
+  });
+});
+
+describe('open reset risk', () => {
+  it.each([true, false, undefined])('is certain on USB-Serial-JTAG with dtr %s', (dtr) => {
+    const risk = openResetRisk('usb-serial-jtag', dtr);
+    expect(risk.resetLikely).toBe(true);
+    expect(risk.reason).toContain('even with dtr:false');
+  });
+
+  it.each([true, false, undefined])('is unknown on native USB with dtr %s', (dtr) => {
+    const risk = openResetRisk('native-usb', dtr);
+    expect(risk.resetLikely).toBe('unknown');
+    expect(risk.reason).toContain('regardless of DTR');
+  });
+
+  it('follows DTR behind a UART bridge', () => {
+    expect(openResetRisk('uart-bridge', undefined).resetLikely).toBe(true);
+    expect(openResetRisk('uart-bridge', true).resetLikely).toBe(true);
+    const low = openResetRisk('uart-bridge', false);
+    expect(low.resetLikely).toBe(false);
+    expect(low.reason).toContain('DTR stayed low');
+  });
+
+  it('cannot know with an unreadable identity and dtr:false, and assumes a reset otherwise', () => {
+    const low = openResetRisk('unknown', false);
+    expect(low.resetLikely).toBe('unknown');
+    expect(low.reason).toContain('could not be read');
+    expect(openResetRisk('unknown', undefined).resetLikely).toBe(true);
   });
 });

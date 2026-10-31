@@ -11,12 +11,16 @@
 import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
 import { EmbeddedError } from '../core/errors.js';
+import { portKey } from '../core/os/ports.js';
+import type { SerialPortEnumerator } from '../core/serial/enumerator.js';
+import { openResetRisk } from '../core/serial/open-reset.js';
 import type {
   SerialOpenOptions,
   SerialReadResult,
   SerialSessionManager,
   SessionInfo,
 } from '../core/serial/types.js';
+import { type UsbLink, usbLink } from '../core/serial/usb-ids.js';
 import type { TelemetryHub } from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 
@@ -24,13 +28,28 @@ export interface SerialToolDeps {
   sessions: SerialSessionManager;
   config: Config;
   telemetry?: TelemetryHub;
+  /** Used to read the port's USB identity, which decides whether opening resets the board. */
+  enumerator?: Pick<SerialPortEnumerator, 'list'>;
 }
+
+/** A hung platform probe must not hang serial_open. */
+const LOOKUP_TIMEOUT_MS = 1500;
 
 interface OpenData {
   session?: SessionInfo;
-  /** False only when the caller asked for DTR to stay low, which avoids the reset. */
-  resetLikely?: boolean;
-  dryRun?: { port: string; baud: number; dtr?: boolean; rts?: boolean; telemetry?: boolean };
+  /** Whether opening resets the board: true, false, or 'unknown' when it cannot be told. */
+  resetLikely?: boolean | 'unknown';
+  /** A sentence explaining resetLikely, written to be quoted to a person. */
+  resetReason?: string;
+  dryRun?: {
+    port: string;
+    baud: number;
+    dtr?: boolean;
+    rts?: boolean;
+    telemetry?: boolean;
+    resetLikely: boolean | 'unknown';
+    resetReason: string;
+  };
   telemetry?: boolean;
 }
 
@@ -58,8 +77,10 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
     description:
       'Opens a buffered serial session on a port and returns its id. Output is retained from ' +
       'this moment, so read it afterwards with serial_read. Opening a port asserts DTR, which ' +
-      'resets most Arduino and ESP32 boards: expect the log to start at a fresh boot. Pass ' +
-      'dtr: false to open without resetting the board.',
+      'resets most Arduino and ESP32 boards: expect the log to start at a fresh boot. dtr: false ' +
+      'only helps on boards behind a USB-to-UART bridge. It does not avoid a reset on ' +
+      'USB-Serial-JTAG (ESP32-C3/S3/C6/H2) or native USB CDC boards. The result says whether a ' +
+      'reset is likely.',
     destructive: 'normal',
     input: z.object({
       port: z
@@ -67,7 +88,13 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         .optional()
         .describe('Port path from port_list, e.g. /dev/cu.usbmodem1101 or COM7.'),
       baud: z.number().int().min(300).max(4_000_000).optional().describe('Defaults to 115200.'),
-      dtr: z.boolean().optional().describe('Assert DTR on open. False avoids resetting the board.'),
+      dtr: z
+        .boolean()
+        .optional()
+        .describe(
+          'Assert DTR on open. False stops a USB-to-UART bridge resetting the board, but not a ' +
+            'USB-Serial-JTAG or native USB board.',
+        ),
       rts: z.boolean().optional().describe('Assert RTS on open. Drives EN on many ESP32 boards.'),
       newline: NEWLINE.optional().describe('Line ending appended by serial_write. Defaults to lf.'),
       encoding: z.enum(['utf8', 'latin1', 'hex']).optional(),
@@ -82,7 +109,11 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
     }),
     summarize: (data: OpenData) => {
       if (data.dryRun) {
-        return `Would open ${data.dryRun.port} at ${data.dryRun.baud} baud. Nothing was opened.`;
+        const plan = data.dryRun;
+        return [
+          `Would open ${plan.port} at ${plan.baud} baud. Nothing was opened.`,
+          ...(plan.resetLikely === false ? [] : [plan.resetReason]),
+        ].join('\n');
       }
       const session = data.session;
       if (!session) return 'No session was opened.';
@@ -92,11 +123,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         ...(data.telemetry
           ? ['Telemetry is running. Read samples with telemetry_read using the same sessionId.']
           : []),
-        ...(data.resetLikely
-          ? [
-              'Opening the port usually resets a board with a USB-serial chip; native USB boards keep running.',
-            ]
-          : []),
+        ...(data.resetLikely !== false && data.resetReason ? [data.resetReason] : []),
       ].join('\n');
     },
     handler: async (args): Promise<OpenData> => {
@@ -117,8 +144,16 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         });
       }
       const baud = args.baud ?? deps.config.defaults.baud;
+      // Before the open: a native USB board can leave the bus when it resets, and
+      // a lookup afterwards would then miss it.
+      const risk = openResetRisk(await lookupLink(deps.enumerator, port), args.dtr);
       if (isDryRun(args)) {
-        const plan: NonNullable<OpenData['dryRun']> = { port, baud };
+        const plan: NonNullable<OpenData['dryRun']> = {
+          port,
+          baud,
+          resetLikely: risk.resetLikely,
+          resetReason: risk.reason,
+        };
         if (args.dtr !== undefined) plan.dtr = args.dtr;
         if (args.rts !== undefined) plan.rts = args.rts;
         if (args.telemetry === true) plan.telemetry = true;
@@ -138,9 +173,8 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       return {
         session,
         ...(args.telemetry === true ? { telemetry: true } : {}),
-        // DTR is asserted on open unless asked otherwise, and on most boards it
-        // is wired to reset, so the caller should expect a fresh boot log.
-        resetLikely: args.dtr !== false,
+        resetLikely: risk.resetLikely,
+        resetReason: risk.reason,
       };
     },
   });
@@ -272,6 +306,33 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
     },
     handler: async (): Promise<ListData> => ({ sessions: deps.sessions.list() }),
   });
+}
+
+/**
+ * Never throws and never waits past the timeout: failing to identify a port only
+ * costs precision in the reset warning, and must not stop the open.
+ */
+async function lookupLink(
+  enumerator: SerialToolDeps['enumerator'],
+  port: string,
+): Promise<UsbLink> {
+  if (!enumerator) return 'unknown';
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const timeout = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), LOOKUP_TIMEOUT_MS);
+    });
+    const entries = await Promise.race([enumerator.list({ includeAll: true }), timeout]);
+    const wanted = portKey(port);
+    const entry = entries?.find(
+      (e) => e.key === wanted || (e.aliases ?? []).some((alias) => portKey(alias) === wanted),
+    );
+    return entry ? usbLink(entry.vendorId, entry.productId) : 'unknown';
+  } catch {
+    return 'unknown';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

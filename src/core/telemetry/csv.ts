@@ -15,17 +15,24 @@ const RATE_WINDOW = 100;
 const RATE_SCAN_RECORDS = 1000;
 const FORMULA_LEADERS = new Set(['=', '+', '-', '@', '\t', '\r']);
 
-function headerCell(name: string): string {
-  const first = name.charAt(0);
-  const safe = FORMULA_LEADERS.has(first) ? `'${name}` : name;
+function headerCell(text: string): string {
+  const first = text.charAt(0);
+  const safe = FORMULA_LEADERS.has(first) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export function samplesToCsv(
   samples: readonly TelemetrySample[],
   channels: readonly string[],
+  units?: Record<string, string>,
 ): string {
-  const rows = [['t_ms', ...channels].map(headerCell).join(',')];
+  // The guard runs on the final text, so a unit cannot smuggle in a leading formula character.
+  const labelled = channels.map((channel) =>
+    units && Object.hasOwn(units, channel) && units[channel]
+      ? `${channel} (${units[channel]})`
+      : channel,
+  );
+  const rows = [['t_ms', ...labelled].map(headerCell).join(',')];
   for (const sample of samples) {
     const cells = channels.map((channel) => {
       const value = Object.hasOwn(sample.values, channel) ? sample.values[channel] : undefined;

@@ -16,25 +16,49 @@ import type { UsbDeviceInfo, UsbEntry } from './types.js';
 const wch = (pid: string, chip: string, commonBoards?: string[]): UsbEntry => [
   '1a86',
   pid,
-  { chip, vendor: 'WCH', drivers: WCH, ...(commonBoards ? { commonBoards } : {}) },
+  {
+    chip,
+    vendor: 'WCH',
+    link: 'uart-bridge',
+    drivers: WCH,
+    ...(commonBoards ? { commonBoards } : {}),
+  },
 ];
 
 const wchCdc = (pid: string, chip: string, commonBoards?: string[]): UsbEntry => [
   '1a86',
   pid,
-  { chip, vendor: 'WCH', drivers: WCH_CDC, ...(commonBoards ? { commonBoards } : {}) },
+  {
+    chip,
+    vendor: 'WCH',
+    link: 'uart-bridge',
+    drivers: WCH_CDC,
+    ...(commonBoards ? { commonBoards } : {}),
+  },
 ];
 
 const silabs = (pid: string, chip: string, commonBoards?: string[]): UsbEntry => [
   '10c4',
   pid,
-  { chip, vendor: 'Silicon Labs', drivers: SILABS, ...(commonBoards ? { commonBoards } : {}) },
+  {
+    chip,
+    vendor: 'Silicon Labs',
+    link: 'uart-bridge',
+    drivers: SILABS,
+    ...(commonBoards ? { commonBoards } : {}),
+  },
 ];
 
 const ftdi = (pid: string, chip: string, commonBoards?: string[]): UsbEntry => [
   '0403',
   pid,
-  { chip, vendor: 'FTDI', drivers: FTDI, ...(commonBoards ? { commonBoards } : {}) },
+  {
+    chip,
+    vendor: 'FTDI',
+    link: 'uart-bridge',
+    drivers: FTDI,
+    ...(commonBoards ? { commonBoards } : {}),
+  },
 ];
 
 // Prolific carries no driver reference: Windows Update delivers one, and the
@@ -42,7 +66,7 @@ const ftdi = (pid: string, chip: string, commonBoards?: string[]): UsbEntry => [
 const prolific = (pid: string, chip: string): UsbEntry => [
   '067b',
   pid,
-  { chip, vendor: 'Prolific' } satisfies UsbDeviceInfo,
+  { chip, vendor: 'Prolific', link: 'uart-bridge' } satisfies UsbDeviceInfo,
 ];
 
 const ESP_DEV = 'ESP32 dev board';

@@ -33,9 +33,11 @@ async function setup(opts: { capacity?: number; encoding?: 'hex' } = {}) {
     now: () => clock,
     sleep: async () => {},
   });
+  const warnings: string[] = [];
+  const logger = { ...silentLogger(), warn: (message: string) => warnings.push(message) };
   const hub = new TelemetryHub({
     sessions,
-    logger: silentLogger(),
+    logger,
     now: () => clock,
     ...(opts.capacity !== undefined ? { capacity: opts.capacity } : {}),
   });
@@ -49,6 +51,7 @@ async function setup(opts: { capacity?: number; encoding?: 'hex' } = {}) {
     sessions,
     hub,
     id,
+    warnings,
     emit: (chunk: string | Buffer) => backend.latest().emit(chunk),
     setClock: (t: number) => {
       clock = t;
@@ -511,5 +514,92 @@ describe('retirement', () => {
     await pending;
     expect(hub.list()).toEqual([]);
     expect(updates.map((u) => u.state)).toEqual(['closed']);
+  });
+});
+
+describe('units', () => {
+  const MS: TelemetryOptions = { parser: 'csv', channelNames: ['dt'] };
+
+  it('forgets units across a reflash, because the new sketch may print none', async () => {
+    const { hub, id, emit, sessions } = await setup();
+    hub.start(id, MS);
+    emit('12.5 ms\n');
+    expect(hub.read(id).units).toEqual({ dt: 'ms' });
+    await sessions.suspend(id);
+    await sessions.resume(id);
+    emit('7\n');
+    expect(hub.read(id).units).toBeUndefined();
+  });
+
+  it('exposes units on read, retained and updates once a unit has been printed', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, MS);
+    const updates: TelemetryUpdate[] = [];
+    hub.subscribe(id, (u) => updates.push(u));
+    emit('12.5 ms\n');
+    expect(hub.read(id).units).toEqual({ dt: 'ms' });
+    expect(hub.retained(id).units).toEqual({ dt: 'ms' });
+    expect((await hub.readWait(id)).units).toEqual({ dt: 'ms' });
+    expect(updates.at(-1)?.units).toEqual({ dt: 'ms' });
+  });
+
+  it('omits units from every result when no unit was printed', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, AB);
+    const updates: TelemetryUpdate[] = [];
+    hub.subscribe(id, (u) => updates.push(u));
+    emit('1,2\n');
+    expect(hub.read(id)).not.toHaveProperty('units');
+    expect(hub.retained(id)).not.toHaveProperty('units');
+    expect(await hub.readWait(id)).not.toHaveProperty('units');
+    expect(updates.at(-1)).not.toHaveProperty('units');
+  });
+
+  it('has exactly the same read keys as before when no unit was printed', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, AB);
+    emit('1,2\n');
+    expect(Object.keys(hub.read(id)).sort()).toEqual(
+      ['channels', 'cursor', 'dropped', 'parser', 'samples', 'sessionId', 'state'].sort(),
+    );
+  });
+
+  it('lets the latest unit win and warns once per pipeline', async () => {
+    const { hub, id, emit, warnings } = await setup();
+    hub.start(id, MS);
+    emit('950 ms\n1.2 s\n3 ms\n4 s\n');
+    expect(hub.read(id).units).toEqual({ dt: 's' });
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('keeps a channel own property called __proto__ in the units map', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, { parser: 'labelled' });
+    emit('__proto__:1V\n');
+    const units = hub.read(id).units;
+    expect(Object.hasOwn(units ?? {}, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(units)).toBe(Object.prototype);
+  });
+
+  it('records no unit for a channel the cap rejected', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, { parser: 'labelled' });
+    const full = Array.from({ length: MAX_CHANNELS }, (_, i) => `c${i}:1`).join(' ');
+    emit(`${full} extra:1V\n`);
+    const read = hub.read(id);
+    expect(read.channels).not.toContain('extra');
+    expect(read).not.toHaveProperty('units');
+  });
+
+  it('counts the units map against the budget', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, { parser: 'labelled' });
+    const wide = Array.from({ length: 40 }, (_, i) => `channel_${i}:${i}mAh`).join(' ');
+    for (let i = 0; i < 50; i++) emit(`${wide}\n`);
+    const maxChars = 4000;
+    const result = await hub.readWait(id, { sinceSample: 0, maxChars });
+    expect(result.units).toBeDefined();
+    expect(result.cursor).toBeLessThan(50);
+    expect(JSON.stringify(result).length).toBeLessThanOrEqual(maxChars);
   });
 });

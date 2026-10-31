@@ -45,6 +45,8 @@ export interface TelemetryReadResult {
   sampleRateHz?: number;
   /** The non-numeric lines in this record range, in order. Absent when there are none. */
   lines?: string[];
+  /** Channel name to the unit the board printed after its values. Absent when none did. */
+  units?: Record<string, string>;
 }
 
 /** One delivery to a subscriber, sent after its samples are already readable. */
@@ -56,6 +58,8 @@ export interface TelemetryUpdate {
   lines: string[];
   parser: TelemetryParserKind;
   state: SessionState;
+  /** Same meaning and omit-when-empty rule as on a read result. */
+  units?: Record<string, string>;
 }
 
 /** What the dashboard consumes in-process. `sessionId` is the serial session id. */
@@ -101,7 +105,12 @@ export interface TelemetryStatus {
 
 /** What one line became. A held numeric line resolves later, keeping its arrival time. */
 export type ParsedLine =
-  | { kind: 'sample'; t: number; values: Record<string, number | null> }
+  | {
+      kind: 'sample';
+      t: number;
+      values: Record<string, number | null>;
+      units?: Record<string, string>;
+    }
   | { kind: 'log'; t: number; line: string };
 
 export interface TelemetryWaitOptions {

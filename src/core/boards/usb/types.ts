@@ -25,6 +25,11 @@ export interface UsbDeviceInfo {
   drivers?: DriverSet;
   macNote?: string;
   /**
+   * Set only when the USB identity is a separate USB-to-UART converter chip, so
+   * the host's open reaches the target MCU only through the DTR and RTS lines.
+   */
+  link?: 'uart-bridge';
+  /**
    * False for endpoints that are not serial devices: a debug-only probe
    * interface, a DFU endpoint, a bootloader that presents as mass storage.
    */

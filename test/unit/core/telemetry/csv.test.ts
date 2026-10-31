@@ -34,6 +34,27 @@ describe('samplesToCsv', () => {
     expect(samplesToCsv([], ['\rx'])).toBe('t_ms,"\'\rx"\n');
   });
 
+  it('appends the unit to the header cell and leaves channels without one alone', () => {
+    const csv = samplesToCsv([{ t: 1, values: { temp: 21.5, n: 2 } }], ['temp', 'n'], {
+      temp: 'C',
+    });
+    expect(csv).toBe('t_ms,temp (C),n\n1,21.5,2\n');
+  });
+
+  it('is unchanged when units is empty or absent', () => {
+    expect(samplesToCsv([], ['a'], {})).toBe(samplesToCsv([], ['a']));
+  });
+
+  it('defuses and quotes the final header text including its unit', () => {
+    expect(samplesToCsv([], ['=a', 'x,y'], { '=a': 'V', 'x,y': 'C' })).toBe(
+      't_ms,\'=a (V),"x,y (C)"\n',
+    );
+  });
+
+  it('ignores a unit keyed by an inherited property name', () => {
+    expect(samplesToCsv([], ['constructor'], {})).toBe('t_ms,constructor\n');
+  });
+
   it('leaves negative numeric data cells untouched', () => {
     const csv = samplesToCsv([{ t: 5, values: { a: -1.5, b: 1e21 } }], ['a', 'b']);
     expect(csv).toBe(`t_ms,a,b\n5,-1.5,${String(1e21)}\n`);
