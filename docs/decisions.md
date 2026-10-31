@@ -331,8 +331,8 @@ first, because starting again with default options would discard a parser the us
 
 **Verified:** the page ran in headless Chrome 156 and Edge 148 on macOS against the real session
 manager, `TelemetryHub` and server, with a scripted serial backend, from live to session closed,
-with no console or CSP errors. It has not run on a real board. Safari and opening a browser on
-Windows and Linux are `[R]`.
+with no console or CSP errors. It then ran on a XIAO ESP32-C3 and an UNO on macOS. Safari and
+opening a browser on Windows and Linux are `[R]`.
 
 ## 18. Recordings stream to a file, and panels replace a second axis
 
@@ -385,8 +385,9 @@ reader chose to start late has lost it nothing.
 
 **Verified:** a real recording through the session manager and hub, with scripted serial bytes, gave
 a report that matched its CSV and opened from `file://` in headless Chrome 156 and Edge 148 with no
-console or CSP errors. Panels, units and Split channels ran on the live page in Chrome. No part of
-this has run on a real board, and Safari, Windows file behaviour and runs past 250,000 rows are
-`[R]`. The chip stuck on Reconnecting came from a real-board capture under virtual time. It was not
+console or CSP errors. Panels, units and Split channels ran on the live page in Chrome. On macOS,
+recordings ran on a XIAO ESP32-C3 and an UNO for 40 seconds, and on the XIAO unattended for 11
+minutes, 6,597 samples, past the idle window. Safari, Windows file behaviour and runs past 250,000
+rows are `[R]`. The chip stuck on Reconnecting came from a real-board capture under virtual time. It was not
 reproduced, and the fix was shown only by simulating that state.
 

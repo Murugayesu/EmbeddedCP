@@ -356,17 +356,18 @@ running the `AnalogTelemetry` sketch at 10 Hz.
 - Labelled detection, and the dashboard charting two sessions from one server.
 - `recordTo` for 40 seconds on each board, giving 400 and 393 samples. Both HTML reports showed the
   right details, chart, table and log in headless Chrome.
+- `recordTo` for 11 minutes on the XIAO with nobody reading, giving 6,597 samples. The session was
+  still open past the ten-minute idle window, and `telemetry_stop` wrote the CSV and the report.
 
 **With scripted serial bytes through the real session manager, parser and server:** everything else
 in this guide. That includes reports opened from `file://` in headless Chrome 156 and Edge 148 with
 no console or content security policy errors, panels, units and Split channels on the live page in
-Chrome, a recording that keeps its session open past ten minutes on a simulated clock, and a
+Chrome, a board going quiet ending its recording, and a
 250,000-sample run.
 
 **`[R]`, read but not run:**
 
-- A recording longer than 40 seconds on a real board. Past ten minutes it has been run only on a
-  simulated clock.
+- A recording longer than 11 minutes on a real board.
 - Safari, and any browser other than Chrome and Edge. Chrome and Edge ran headless only.
 - `openBrowser` launching a real browser on any system. Only the command it builds is tested, and
   the single-use link was tested by opening it directly.
