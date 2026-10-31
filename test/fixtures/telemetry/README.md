@@ -10,12 +10,12 @@ copied from one of them. Lines end in CRLF, as `Serial.println` produces, and
 `uno-reset-noise.txt` is an Arduino UNO R3 running the `AnalogTelemetry` sketch, read as
 raw bytes at 115200 baud after a DTR reset on 2026-11-01. It opens with 263 bytes of
 noise, then `a0:381 a1:326 up:0.1` with no terminator between them, then
-`a0:339 a1:328 up:0.2`. The stream went on, and nothing has been added. The noise holds
+`a0:339 a1:328 up:0.2` and `a0:327 a1:323 up:0.3`, each CRLF-terminated, all three taken as
+bytes from the capture. The stream went on, and nothing has been added. The noise holds
 no CR or LF and is not valid UTF-8. It repeats exactly every 128 bytes, because it is
 the sketch's own output framed at the wrong rate while the UART settles after the reset.
-The first reading therefore shares a line with the noise and is lost to the log. The
-CRLF after the second reading is assumed from `Serial.println`: that line was given as
-text, not bytes.
+The first reading therefore shares a line with the noise and is lost to the log, and the
+parser locks on the second and third.
 
 `esp32c3-boot-analog-telemetry.txt` is a Seeed XIAO ESP32-C3 running the
 `AnalogTelemetry` sketch, read over serial at 115200 baud after a DTR/RTS reset on

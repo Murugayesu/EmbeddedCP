@@ -167,19 +167,16 @@ describe('fixtures', () => {
       const r = runFixture('uno-reset-noise.txt');
       expect(r.logs).toHaveLength(1);
       expect(r.logs[0]?.endsWith('a0:381 a1:326 up:0.1')).toBe(true);
-      expect(r.samples).toEqual([]);
-      expect(r.parser.parser).toBeUndefined();
+      // The lost reading is never a sample; the two lines after it are (next test).
+      expect(r.samples.map((s) => s.values.a0)).not.toContain(381);
     });
 
-    it('locks on the two lines after it', () => {
+    it('locks on the two real lines after it', () => {
       const r = runFixture('uno-reset-noise.txt');
-      // The capture ends at the second reading, so this third line is not from the
-      // board. The second reading is already held, waiting for a line to match it.
-      const out = r.parser.feed('a0:340 a1:327 up:0.3', 99);
       expect(r.parser.parser).toBe('labelled');
-      expect(samplesOf(out).map((s) => s.values)).toEqual([
+      expect(r.samples.map((s) => s.values)).toEqual([
         { a0: 339, a1: 328, up: 0.2 },
-        { a0: 340, a1: 327, up: 0.3 },
+        { a0: 327, a1: 323, up: 0.3 },
       ]);
     });
 
@@ -199,7 +196,7 @@ describe('fixtures', () => {
       expect(noise.includes(0x3d)).toBe(true);
       expect(noise.subarray(0, 135).equals(noise.subarray(128, 263))).toBe(true);
       expect(bytes.subarray(NOISE_BYTES).toString('latin1')).toBe(
-        'a0:381 a1:326 up:0.1\r\na0:339 a1:328 up:0.2\r\n',
+        'a0:381 a1:326 up:0.1\r\na0:339 a1:328 up:0.2\r\na0:327 a1:323 up:0.3\r\n',
       );
     });
   });
