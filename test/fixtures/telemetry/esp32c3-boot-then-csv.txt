@@ -1,0 +1,13 @@
+ESP-ROM:esp32c3-api1-20210207
+Build:Feb  7 2021
+rst:0x1 (POWERON),boot:0xd (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fcd5810,len:0x438
+load:0x403cc710,len:0x918
+entry 0x403c8aec
+Free heap: 12345
+adc,volts
+512,3.3
+498,3.3
+505,3.29
