@@ -13,9 +13,18 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
   `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
   scripted serial backend, never on a board. 57 tools.
+- Telemetry reads trailing units such as `temp:21.5C`, `v=3.3V` and `12.5 ms`, and reports them
+  per channel in `units`. Units come from a fixed list, so `12345 bytes` stays a log line.
+
+### Changed
+
+- The allowed-root check moved from the Arduino adapter to `src/core/paths.ts`.
 
 ### Fixed
 
+- `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
+  ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
+  port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.
 - macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even
   with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
   named after a one-digit location, and can identify a board with no native serial binding.
