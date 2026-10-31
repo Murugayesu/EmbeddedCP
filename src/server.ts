@@ -11,6 +11,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { enabledAdapters } from './adapters/registry.js';
 import type { AdapterContext, ToolchainAdapter } from './adapters/types.js';
 import type { Config } from './core/config/schema.js';
+import { DashboardServer } from './core/dashboard/server.js';
 import type { Logger } from './core/logging.js';
 import type { OsInfo } from './core/os/platform.js';
 import { PortCoordinator } from './core/ports/coordinator.js';
@@ -21,10 +22,12 @@ import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
 import { NativeSerialBackend } from './core/serial/backends/native.js';
 import { SerialPortEnumerator } from './core/serial/enumerator.js';
 import { SerialSessionManager } from './core/serial/manager.js';
+import type { TelemetrySource } from './core/telemetry/types.js';
 import { ARDUINO_CLI } from './core/toolchain/candidates.js';
 import { ToolchainLocator } from './core/toolchain/locator.js';
 import { createRegistrar } from './mcp/registrar.js';
 import { registerBoardTools } from './tools/boards.js';
+import { registerDashboardTools } from './tools/dashboard.js';
 import { registerDoctorTools } from './tools/doctor.js';
 import { registerPortTools } from './tools/ports.js';
 import { registerSerialTools } from './tools/serial.js';
@@ -37,6 +40,7 @@ export interface ServerDeps {
   logger: Logger;
   version: string;
   runner?: ProcessRunner & { spawnLongLived?: unknown };
+  telemetry?: TelemetrySource;
 }
 
 export interface ServerContext {
@@ -50,6 +54,7 @@ export interface ServerContext {
   sessions: SerialSessionManager;
   ports: PortCoordinator;
   nativeSerial: NativeSerialBackend;
+  dashboard: DashboardServer;
   adapters: readonly ToolchainAdapter[];
   adapterContext: AdapterContext;
   shutdown(): Promise<void>;
@@ -92,6 +97,8 @@ export function createContext(deps: ServerDeps): ServerContext {
     locks,
   });
 
+  const dashboard = new DashboardServer({ source: deps.telemetry, logger: deps.logger });
+
   const adapters = enabledAdapters(deps.config);
   const adapterContext: AdapterContext = {
     os: deps.os,
@@ -116,13 +123,16 @@ export function createContext(deps: ServerDeps): ServerContext {
     sessions,
     ports,
     nativeSerial,
+    dashboard,
     adapters,
     adapterContext,
     /**
      * Ordered so nothing is left holding a port: sessions close first, then any
-     * lease and lock they were covered by is released.
+     * lease and lock they were covered by is released. The dashboard goes before
+     * either, so a page sees a clean end rather than its session vanishing.
      */
     async shutdown() {
+      await dashboard.stop().catch(() => undefined);
       for (const adapter of adapters) {
         await adapter.shutdown?.().catch(() => undefined);
       }
@@ -156,7 +166,8 @@ export function createServer(ctx: ServerContext): McpServer {
         'marked destructive and accept dryRun to preview the exact command before running it. ' +
         'Every result carries both a short text summary and a structured payload, so the text ' +
         'alone is enough when structured output is unavailable. Serial monitoring is polled, not ' +
-        'streamed: open a session, then read from the cursor the previous read returned. Call ' +
+        'streamed: open a session, then read from the cursor the previous read returned. To show ' +
+        'the user a live chart of a session, call telemetry_dashboard and give them its URL. Call ' +
         'port_list before any device action and pass the port or probe you mean: never assume which ' +
         'board is attached, because tools that reach a device refuse to choose one for you.',
     },
@@ -174,6 +185,12 @@ export function createServer(ctx: ServerContext): McpServer {
   registerPortTools(reg, { enumerator: ctx.enumerator });
   registerBoardTools(reg, { os: ctx.os });
   registerSerialTools(reg, { sessions: ctx.sessions, config: ctx.config });
+  registerDashboardTools(reg, {
+    dashboard: ctx.dashboard,
+    os: ctx.os,
+    runner: ctx.runner,
+    locate: (spec) => ctx.locator.locate(spec),
+  });
 
   for (const adapter of ctx.adapters) {
     // Each adapter gets a registrar locked to its own namespace, so a bug in one

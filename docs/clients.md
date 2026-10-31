@@ -240,7 +240,7 @@ same file through "View raw config".
 }
 ```
 
-Windsurf allows a hundred tools in total across all servers. This server's 53 count
+Windsurf allows a hundred tools in total across all servers. This server's 54 count
 toward that.
 
 ## Zed

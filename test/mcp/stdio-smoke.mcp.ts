@@ -96,6 +96,24 @@ describe('MCP stdio surface', () => {
     expect(Array.isArray(structured.data.ports)).toBe(true);
   });
 
+  it('gates only the dashboard action that opens a socket', async () => {
+    const status = await client.callTool({
+      name: 'telemetry_dashboard',
+      arguments: { action: 'status' },
+    });
+    const reported = status.structuredContent as { ok: boolean; data: { status: unknown } };
+    expect(reported.ok).toBe(true);
+    expect(reported.data.status).toMatchObject({ running: false, clients: 0 });
+
+    const start = await client.callTool({
+      name: 'telemetry_dashboard',
+      arguments: { action: 'start', sessionId: 'session-1' },
+    });
+    const refused = start.structuredContent as { ok: boolean; error: { code: string } };
+    expect(refused.ok).toBe(false);
+    expect(refused.error.code).toBe('CONFIRMATION_REQUIRED');
+  });
+
   it('rejects an unknown tool without crashing the server', async () => {
     await expect(client.callTool({ name: 'no_such_tool', arguments: {} })).rejects.toThrow();
     // The connection must survive a bad call.

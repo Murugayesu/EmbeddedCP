@@ -53,7 +53,7 @@ level reached so far. [docs/boards.md](docs/boards.md) has the full matrix and i
 A board missing from the catalog is not necessarily unsupported. `arduino_search_boards`
 and `pio_boards` read the live lists, which are much longer.
 
-The server has 53 tools. [docs/tools.md](docs/tools.md) lists each one.
+The server has 54 tools. [docs/tools.md](docs/tools.md) lists each one.
 
 ## Quick start
 
@@ -124,7 +124,7 @@ macOS and Linux notes. None of those blocks is recorded as tested on that client
 ChatGPT on the web cannot use this server, because its connectors need a remote HTTPS
 endpoint. The ChatGPT desktop app can.
 
-**Too many tools.** 53 tools is more than the roughly 40 that some clients allow across
+**Too many tools.** 54 tools is more than the roughly 40 that some clients allow across
 all servers, and the extra tools are dropped without warning. Enable only what you use
 with `EMBEDDED_MCP_ADAPTERS`:
 
@@ -341,6 +341,25 @@ What the server does guarantee:
   nothing. With `compile: false` it refuses binaries that do not match the sources.
 - A device write takes a port lease, so an open serial session on that port is suspended
   and resumed.
+
+### The telemetry dashboard
+
+`telemetry_dashboard` serves a live chart of a serial session from a small web server inside
+this process. The page and its data stay on your computer:
+
+- It listens on `127.0.0.1` only, so nothing else on your network can reach it. It never binds
+  another address, and the port is chosen at random.
+- Each start makes a new random token, and the URL needs it. A request with a wrong token gets
+  an empty 404. Starting again after a stop makes old links stop working.
+- The page loads nothing from the internet: no CDN, no fonts, no analytics. No data leaves the
+  machine. A strict content security policy blocks anything else, and text from the board is
+  shown only as text, so a board cannot run script in the page.
+- It starts only when asked, stops after ten minutes with no page connected, and stops with the
+  server. Starting it needs `confirm: true`, because it opens a socket. `status` and `stop` do
+  not.
+- Treat the URL as a password while the dashboard runs, because anyone holding it can read the
+  data. `openBrowser` passes it to the browser on the command line, where another user on a
+  shared computer could read it in the process list. On a shared computer, open the link by hand.
 
 ## Troubleshooting
 

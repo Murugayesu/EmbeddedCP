@@ -7,6 +7,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `telemetry_dashboard`: a live chart of a serial session, served to the browser from
+  `127.0.0.1` behind a per-start token, with no external assets. The confirmation gate can now
+  differ per call, so `start` needs `confirm: true` while `stop` and `status` do not.
+
 ## [0.1.0] - 2026-10-31
 
 
