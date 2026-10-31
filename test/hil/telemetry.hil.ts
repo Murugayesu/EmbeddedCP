@@ -2,8 +2,10 @@
  * Hardware in the loop: telemetry from a real board, through the whole path a user
  * takes. Auto-detection, reading, export, recording, and the dashboard's own checks.
  *
- * Written from what was run by hand on a XIAO ESP32-C3 and an UNO R3 on 2026-11-01.
- * This file has not itself been run yet, so nothing below is verified behaviour.
+ * Written from what was run by hand on a XIAO ESP32-C3 and an UNO R3. Run on macOS
+ * on 2026-11-01 with the UNO as first board and again with the XIAO as first board,
+ * each with the other as second: all 10 steps passed both times (logs 11 and 12 in
+ * private-notes/hardware-runs/2026-11-01).
  *
  * The board runs `AnalogTelemetry`: `a0:861 a1:491 up:0.1` ten times a second at
  * 115200 baud, from `test/fixtures/sketches`.
@@ -36,7 +38,6 @@
  */
 
 import fs from 'node:fs/promises';
-import http from 'node:http';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RecordingStatus } from '../../src/core/telemetry/recorder.js';
@@ -45,10 +46,13 @@ import type { ServerHarness, ToolOutcome } from '../integration/server-harness.j
 import type { Bench, SessionOpen } from './support.js';
 import {
   boardGate,
+  DASHBOARD_URL,
+  dashboardRequest,
   identityForFqbn,
   openBench,
   pause,
   readHilEnv,
+  recordingName,
   recordingSampleRows,
   requireBoard,
   requireEspTarget,
@@ -78,10 +82,6 @@ const SETTLE_MS = 2_000;
 const LOCK_TIMEOUT_MS = 15_000;
 const UPLOAD_CALL_TIMEOUT_MS = 400_000;
 const UPLOAD_STEP_TIMEOUT_MS = 450_000;
-const REQUEST_TIMEOUT_MS = 5_000;
-const DASHBOARD_URL = /^http:\/\/127\.0\.0\.1:(\d+)\/([0-9a-f]+)\/s\/([^/]+)\/$/;
-/** `<label>-<stamp>`, where the stamp has no colons because Windows forbids them. */
-const RECORDING_NAME = (label: string) => new RegExp(`^${label}-\\d{8}T\\d{6}Z(-\\d+)?\\.csv$`);
 
 interface ExportData {
   format: string;
@@ -107,45 +107,7 @@ interface DashboardData {
   status: { running: boolean };
 }
 
-interface Reply {
-  status: number;
-  body: string;
-}
-
 const log = (message: string) => console.error(`[hil] ${message}`);
-
-/**
- * A request with a Host header of our choosing.
- *
- * Not fetch: it forbids setting Host, so a test of the rebinding check through it
- * would send the real one and pass for the wrong reason. No shared agent either, so
- * a kept-alive socket cannot make a stopped server look as if it still answers.
- */
-function request(port: number, pathname: string, host?: string): Promise<Reply> {
-  return new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port,
-        path: pathname,
-        agent: false,
-        timeout: REQUEST_TIMEOUT_MS,
-        ...(host === undefined ? {} : { headers: { Host: host } }),
-      },
-      (res) => {
-        let body = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk: string) => {
-          body += chunk;
-        });
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
-      },
-    );
-    req.on('timeout', () => req.destroy(new Error(`${pathname} did not answer in time`)));
-    req.on('error', reject);
-    req.end();
-  });
-}
 
 const env = readHilEnv();
 const gate = boardGate(env, [XIAO_FQBN, UNO_FQBN]);
@@ -205,7 +167,7 @@ describe.skipIf(gate)(
       expect(recording.state).toBe('finished');
       expect(recording.dropped).toBe(0);
       expect(recording.warnings).toEqual([]);
-      expect(path.basename(recording.csv)).toMatch(RECORDING_NAME(label));
+      expect(path.basename(recording.csv)).toMatch(recordingName(label));
       expect(recording.report).toBe(recording.csv.replace(/\.csv$/, '.html'));
       const report = await fs.readFile(recording.report ?? '', 'utf8');
       expect(report.startsWith('<!doctype html>')).toBe(true);
@@ -436,24 +398,24 @@ describe.skipIf(gate)(
             expect(id).toBe(sessionId);
             const page = `/${token}/s/${id}/`;
 
-            const snapshot = await request(port, `${page}snapshot`);
+            const snapshot = await dashboardRequest(port, `${page}snapshot`);
             expect(snapshot.status, snapshot.body).toBe(200);
             const data = JSON.parse(snapshot.body) as { channels: string[] };
             expect(data.channels).toEqual(CHANNELS);
 
             // The token is checked first, so this has the right Host and a wrong token.
             const wrong = `/${'0'.repeat(token.length)}/s/${id}/snapshot`;
-            expect((await request(port, wrong)).status).toBe(404);
+            expect((await dashboardRequest(port, wrong)).status).toBe(404);
 
             // And this has the right token, so only the Host can be what refuses it.
-            const foreign = await request(port, `${page}snapshot`, 'evil.example');
+            const foreign = await dashboardRequest(port, `${page}snapshot`, 'evil.example');
             expect(foreign.status).toBe(403);
 
             const stopped = await server.callOk<DashboardData>('telemetry_dashboard', {
               action: 'stop',
             });
             expect(stopped.status.running).toBe(false);
-            await expect(request(port, `${page}snapshot`)).rejects.toThrow();
+            await expect(dashboardRequest(port, `${page}snapshot`)).rejects.toThrow();
           } finally {
             await server.call('telemetry_dashboard', { action: 'stop' });
           }
