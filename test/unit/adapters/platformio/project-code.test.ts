@@ -139,6 +139,20 @@ describe('classifying a project', () => {
     expect(await scan(uno({ lib_deps: [lib] }))).toEqual([]);
   });
 
+  it('treats a slashless lib_deps name as local when a project folder has that name', async () => {
+    const dir = path.join(root, 'slashless');
+    await fs.mkdir(path.join(dir, 'Foo'), { recursive: true });
+    const stdout = uno({ lib_deps: ['Foo', 'Bar'] });
+    expect(pairs(await scan(stdout, { dir }))).toEqual([['lib_deps', 'Foo']]);
+    expect(await scan(stdout)).toEqual([]);
+  });
+
+  it('still needs a slash before a platform name counts as a path', async () => {
+    const dir = path.join(root, 'slashless-platform');
+    await fs.mkdir(path.join(dir, 'atmelavr'), { recursive: true });
+    expect(await scan(uno({ platform: 'atmelavr' }), { dir })).toEqual([]);
+  });
+
   it('treats a registry-looking name as local when that folder exists', async () => {
     const dir = path.join(root, 'shadow');
     await fs.mkdir(path.join(dir, 'platformio', 'atmelavr'), { recursive: true });

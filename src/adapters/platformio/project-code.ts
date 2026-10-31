@@ -152,12 +152,23 @@ const PACKAGE_KINDS = new Map<string, CodeKind>([
 ]);
 
 /**
+ * [R] For `lib_deps` a name with no slash is checked as a path too: `Foo` beside a
+ * project folder `Foo` reads as the local package, because PlatformIO's library
+ * dependency resolution tries a path before the registry (read in
+ * `platformio/package/meta.py` and `package/manager/library.py`, 6.2.0; not run here).
+ * For platforms the slash is still required, as `_parse_local_file` below does.
+ *
  * `_parse_local_file` is PackageSpec's first step: any spec with a slash that exists
  * as a path is local. So `platformio/foo` beside a `platformio/foo` folder is
  * project code, whatever the name looks like.
  */
-async function isLocalPath(os: OsInfo, project: string, spec: string): Promise<boolean> {
-  if (!/[\\/]/.test(spec)) return false;
+async function isLocalPath(
+  os: OsInfo,
+  project: string,
+  spec: string,
+  options: { slashless?: boolean } = {},
+): Promise<boolean> {
+  if (!options.slashless && !/[\\/]/.test(spec)) return false;
   try {
     await fs.stat(os.path.resolve(project, spec));
     return true;
@@ -179,7 +190,7 @@ async function classifyValue(
   }
   if (
     option === 'lib_deps' &&
-    (!REGISTRY_LIBRARY.test(value) || (await isLocalPath(os, project, value)))
+    (!REGISTRY_LIBRARY.test(value) || (await isLocalPath(os, project, value, { slashless: true })))
   ) {
     return 'custom-package';
   }

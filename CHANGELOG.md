@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- PlatformIO: `lib_deps = Foo` beside a project folder `Foo` is a local package, but only
+  names with a slash were checked as paths, so it was not gated. Slashless `lib_deps` names are
+  checked too (the resolution order is read from PlatformIO's source, not run).
 - Raspberry Pi and MicroPython: directory names were never checked, so an empty `.git/` or a
   folder named with a newline reached `scp -r` and `mpremote`. Every directory is now recorded
   and held to the same hidden-name and control-character checks, which also refuse line
