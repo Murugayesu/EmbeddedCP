@@ -739,3 +739,29 @@ describe('the single-use launch link', () => {
     expect((await request(first)).status).toBe(404);
   });
 });
+
+describe('the stream cap', () => {
+  it('refuses a seventeenth stream with 503 and leaves the idle stop working', async () => {
+    const { server, base } = await started({ idleStopMs: 150 });
+    const open = Array.from({ length: 16 }, () => stream(`${base}events`));
+    await until(() => server.status().clients === 16);
+
+    const refused = await request(`${base}events`);
+    expect(refused.status).toBe(503);
+    expect(refused.body).toBe('');
+    expect(server.status().clients).toBe(16);
+
+    for (const s of open) s.close();
+    await until(() => !server.status().running);
+  });
+
+  it('admits a stream again once one has left', async () => {
+    const { server, base } = await started();
+    const open = Array.from({ length: 16 }, () => stream(`${base}events`));
+    await until(() => server.status().clients === 16);
+    open[0]?.close();
+    await until(() => server.status().clients === 15);
+    stream(`${base}events`);
+    await until(() => server.status().clients === 16);
+  });
+});

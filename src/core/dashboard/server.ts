@@ -52,6 +52,8 @@ const RETRY_MS = 2000;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Each openBrowser mints one, so only a loop could reach this; the map stays bounded.
 const MAX_LAUNCHES = 16;
+// Each stream costs a socket and timers, and a browser holds only six per host.
+const MAX_STREAMS = 16;
 
 export interface DashboardServerDeps {
   source: TelemetrySource;
@@ -383,6 +385,11 @@ export class DashboardServer implements DashboardControl {
     res: ServerResponse,
     url: URL,
   ): void {
+    // Before anything else: a refused stream must not disarm the idle stop.
+    if (this.streams.size >= MAX_STREAMS) {
+      respond(res, 503);
+      return;
+    }
     const header = req.headers['last-event-id'];
     const resume = parseEventId(typeof header === 'string' ? header : undefined);
     let cursor = resume?.cursor ?? parseCursor(url.searchParams.get('since') ?? undefined);
