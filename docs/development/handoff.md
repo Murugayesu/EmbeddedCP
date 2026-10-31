@@ -116,11 +116,23 @@ line when a drop split a CRLF.
 Found and still open (assigned): the ROM loader cannot `erase_flash` ("ESP32-C3 ROM does not
 support function erase_flash"), so the erase tool needs a clear refusal on that path;
 `probe_reset` failed through the tool while `probe-rs reset --chip esp32c3 --protocol jtag`
-by hand exits 0, and the tool's error carried no detail; auto-detect never locks on a sketch
-that alternates `temp:21` / `hum:40` line by line (forcing `parser: "labelled"` works).
+by hand exits 0, and the tool's error carried no detail; (fixed 2 Nov) auto-detect now locks a repeating cycle of labelled lines such as
+`temp:21` / `hum:40`; a sketch printing one label twice per pass still needs `parser: "labelled"`.
 
-Not yet done on hardware: the live dashboard against a real board; `telemetry_*` on a real
-board beyond `mpy_run` output; ESP-IDF `esp_build` (ESP-IDF is not installed here);
+Done 2 Nov 04:00: the three gated suites ran on the boards from the merged tree: `xiao-c3.hil.ts`
+21/21; `xiao-c3-adapters.hil.ts` 21 passed, 1 skipped, 1 failed (the restore step called
+`esp_erase_flash` while MicroPython ran, and the new fail-fast refused correctly: this chip
+cannot be erased from that state, so the suite will restore with `esp_flash` + `noStub` instead);
+`uno-r3.hil.ts` 19 passed, 1 skipped (after the XIAO was restored; a first run failed step 11
+because the XIAO still ran MicroPython, which arduino-cli's own esptool cannot reset). Logs in
+`private-notes/hardware-runs/2026-11-01/07-hil-*.txt` and `08-hil-uno-r3-rerun.txt`.
+
+Done 2 Nov 03:39: both boards opened with `telemetry: true`; auto-detect locked `labelled` at
+10 Hz on each; two dashboards served from one loopback server; snapshots answered; CSVs
+exported (691 and 675 samples); headless Chrome screenshots and SVG charts kept under
+`private-notes/hardware-runs/2026-11-01/telemetry-dashboard-run/`.
+
+Not yet done on hardware: ESP-IDF `esp_build` (ESP-IDF is not installed here);
 STM32, nRF, RP2350 and any Linux host.
 
 ## Security reviews before merge
@@ -136,7 +148,11 @@ findings are listed here with what was done about them.
 | 2 Nov | `fix/esp-probe-round2` (c2c93af, 8883c9a) | 0 critical/high, 1 medium (probe-rs stderr into `error.message` unbounded and unsanitised), 2 low (retry trigger by substring; raw port echoed before resolution), 1 info (plausible real ST-Link serial in a test helper). All fixed in 07cb0be before merge. Retry stays a strict subset of the first argv inside the same lease; erase never spawns esptool with `noStub`. |
 | 2 Nov | `compat/cross-os` round 3 (a93ad65) | 0 high/medium, 2 low (owner regex accepts homoglyphs; server.json only checked on `name`), 2 info. Every action SHA pin verified against GitHub; permissions least-privilege; no `pull_request_target`; no event context in `run:`. Lows folded into Nala round 4. Merged. |
 | 2 Nov | `feat/telemetry-dashboard` fixes (11ea43f, 08c782a, c1ec083) | the four findings above fixed with tests; one-shot `/go` link verified in headless Chrome; merged at 51eb285, 4,216 tests, 12 MCP. Remaining, documented: on a shared computer the launch link is readable in the process list until the browser loads it (60 s at most). |
-| 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | review running |
+| 2 Nov | `fix/telemetry-cycle-detect` (Timon round 5) | 2 medium (a one-key "cycle" dropped every other reading; an unlink-by-path after a failed containment proof), 2 low, 2 info; reviewer fuzzed 200k adversarial lines. All fixed in 649f272 and 8defeac; merged at c543fe7, 4,304 tests. |
+| 2 Nov | `fix/arduino-upload-esp-stub-hint` (091f9a7) | clean; merged at 690c351. |
+| 2 Nov | `fix/adapter-security-review` (ten fixes for M1-M3, M8-M10, L1, L7-L9) | 3 medium (Windows UF2 path has no symlink refusal since O_NOFOLLOW is undefined there; macOS `mount` parse spoofable by a newline in a volume name; `code.py` missing from the autorun gate), 4 low. Sent back; merge waits. |
+| 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | 0 critical. **1 high**: `packaging/linux/99-embedded-mcp.rules` grants seat users `hidraw` access on vendor-only matches (keystroke-capture surface). **10 medium**: Pico UF2 and CircuitPython volume copies follow symlinks on non-FAT volumes (M1, M2); `mpy_run` arbitrary code at tier `normal` (M3); shared 1777 `/tmp` lock dir allows a local DoS and symlink tricks (M4); `github-release` and `mcp-registry` jobs lack `environment: release` (M5); `npx` mcpb tree unlocked in the release job (M6); secret/history scanner fails open (M7); deploy trees copy symlink targets past the dotfile check (M8); `rpi_deploy` can plant `~/bin` executables (M9); PlatformIO `lib_deps` git specs run host code at tier `none` (M10). 10 low, 6 info. **No argv injection anywhere**; the ProcessRunner/argv rule holds in every adapter. Fixes assigned 2 Nov: H1, M4-M7, L3-L6, L10 to Nala (round 5); M1-M3, M8-M10, L1, L7-L9 to the adapter agent (round 4); L2 to Timon (round 5). Nothing ships before these land. |
+| 2 Nov | `test/hil-campaigns` (Timon round 4, 200df2f) | 0 high. 2 medium: a non-XIAO second board got a real upload after only a port-exists check; `303a:1001` is every native-USB Espressif chip, so the erase suite never confirmed a C3. 1 medium pre-existing: the echo suite had no FQBN gate. 4 low. All fixed in bac6748 and fce241a (identity map for FQBN2, `esp_chip_info` target check before any XIAO write, echo suite identity-gated, bridge vendors need an AVR named by arduino-cli, probe bound to the port's serial, per-suite unit guards). Merged at fa8b82d; 4,257 tests, 12 MCP. |
 
 ## Next steps, in order
 

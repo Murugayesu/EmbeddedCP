@@ -128,8 +128,9 @@ export type CreateIo = Pick<typeof fs, 'mkdir' | 'open'>;
  * checked is the file itself, so what is checked is what gets written.
  *
  * A swap can still leave a trace, never content: an empty directory from the
- * `mkdir`, or an empty file where the swap moved it to. A file proved to be ours
- * is removed, and one that has moved out of sight cannot be.
+ * `mkdir`, or an empty file where the swap moved it to. That trace stays. Removing
+ * it would be an unlink by path outside the roots, which someone able to swap the
+ * directory once could swap again and aim at another file.
  *
  * Refuses an existing file with INVALID_ARGUMENT, whatever it is.
  */
@@ -184,19 +185,13 @@ async function proveInsideRoots(
   let same: boolean;
   try {
     real = await fs.realpath(file);
-    const onDisk = await fs.stat(real, { bigint: true });
+    const onDisk = await fs.lstat(real, { bigint: true });
     same = onDisk.ino === opened.ino && onDisk.dev === opened.dev;
   } catch {
     throw moved();
   }
   if (!same) throw moved();
-  try {
-    await resolveInsideRoots(real, roots, { label });
-  } catch (err) {
-    // Created exclusively a moment ago and proved to be this handle, so it is ours.
-    await fs.rm(real, { force: true });
-    throw err;
-  }
+  await resolveInsideRoots(real, roots, { label });
 }
 
 interface ResolvedRoot {

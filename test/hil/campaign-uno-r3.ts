@@ -6,7 +6,12 @@
  * on one host (the server must never touch the other one), the library
  * dependency flow, the error paths a user hits most (wrong board, broken
  * sketch, missing library), a multi-baud firehose up to the UART's limit, and
- * PlatformIO on AVR. Not a test file. Run with:
+ * PlatformIO on AVR.
+ *
+ * Exploratory, not run by CI. The maintained version is `uno-r3.hil.ts`; this
+ * stays for free-form runs that want a step log rather than a pass or fail.
+ *
+ * Not a test file. Run with:
  *
  *   npx tsx test/hil/campaign-uno-r3.ts <uno-port> <xiao-port> <log.json>
  *
