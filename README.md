@@ -53,7 +53,7 @@ level reached so far. [docs/boards.md](docs/boards.md) has the full matrix and i
 A board missing from the catalog is not necessarily unsupported. `arduino_search_boards`
 and `pio_boards` read the live lists, which are much longer.
 
-The server has 53 tools. [docs/tools.md](docs/tools.md) lists each one.
+The server has 57 tools. [docs/tools.md](docs/tools.md) lists each one.
 
 ## Quick start
 
@@ -124,24 +124,25 @@ macOS and Linux notes. None of those blocks is recorded as tested on that client
 ChatGPT on the web cannot use this server, because its connectors need a remote HTTPS
 endpoint. The ChatGPT desktop app can.
 
-**Too many tools.** 53 tools is more than the roughly 40 that some clients allow across
+**Too many tools.** 57 tools is more than the roughly 40 that some clients allow across
 all servers, and the extra tools are dropped without warning. Enable only what you use
 with `EMBEDDED_MCP_ADAPTERS`:
 
 | Value | Tools |
 | --- | --- |
-| `arduino` | 22 |
-| `arduino,espidf` | 29 |
-| `arduino,platformio` | 26 |
-| `espidf` | 15 |
-| `stm32,probe` | 18 |
-| `pico,micropython` | 16 |
-| `platformio` | 12 |
+| `arduino` | 26 |
+| `arduino,espidf` | 33 |
+| `arduino,platformio` | 30 |
+| `espidf` | 19 |
+| `stm32,probe` | 22 |
+| `pico,micropython` | 20 |
+| `platformio` | 16 |
 
-Eight tools are always on: `embedded_doctor`, `port_list`, `board_find` and the five
-`serial_*` tools. The ids are `arduino`, `espidf`, `stm32`, `platformio`, `pico`,
-`micropython`, `probe` and `rpi`. An unknown id is ignored, and if no id is valid every
-adapter is enabled, so check the spelling. `auto` or `all` also enables everything.
+Twelve tools are always on: `embedded_doctor`, `port_list`, `board_find`, the five
+`serial_*` tools and the four `telemetry_*` tools. The ids are `arduino`, `espidf`, `stm32`,
+`platformio`, `pico`, `micropython`, `probe` and `rpi`. An unknown id is ignored, and if no
+id is valid every adapter is enabled, so check the spelling. `auto` or `all` also enables
+everything.
 
 ## What each toolchain needs
 
