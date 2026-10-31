@@ -15,7 +15,10 @@
 import os from 'node:os';
 import { EmbeddedError } from '../errors.js';
 import type { Logger } from '../logging.js';
+import type { HostFs } from '../os/host-fs.js';
+import { realHostFs } from '../os/host-fs.js';
 import type { OsInfo } from '../os/platform.js';
+import { resolvedPortKey } from '../os/port-identity.js';
 import { portKey } from '../os/ports.js';
 import type { SerialSessionManager } from '../serial/types.js';
 import type { HeldPortLock, PortLockFiles } from './lockfile.js';
@@ -50,6 +53,8 @@ export interface PortCoordinatorDeps {
   sessions?: SerialSessionManager;
   /** Absent when cross-process locking is not wanted. */
   locks?: PortLockFiles;
+  /** Follows device symlinks, so `/dev/serial/by-id/...` and `/dev/ttyUSB0` share a lease. */
+  fs?: Pick<HostFs, 'realpath'>;
   now?: () => number;
   pid?: number;
   host?: string;
@@ -60,6 +65,7 @@ export class PortCoordinator implements PortCoordinatorApi {
   private readonly leases = new Set<Lease>();
   /** Last known holders in other processes, so `status()` can name them. */
   private readonly externals = new Map<string, LockHolder>();
+  private resolving: Promise<void> = Promise.resolve();
   private readonly now: () => number;
   private readonly pid: number;
   private readonly host: string;
@@ -75,8 +81,15 @@ export class PortCoordinator implements PortCoordinatorApi {
     // connection, so flashing through the probe disturbs the port; both keys
     // have to be held. Sorting them means two overlapping acquisitions can never
     // take the same pair in opposite orders and deadlock.
-    const primary = portKey(port);
-    const keys = [...new Set([primary, ...(options.relatedKeys ?? []).map(portKey)])].sort();
+    const names = [port, ...(options.relatedKeys ?? [])];
+    // Only a `/dev` path can be a link. Staying synchronous otherwise means a
+    // caller joins the queue in the turn it asked, which is what keeps first come,
+    // first served true for everything that does not need the filesystem.
+    const resolved = names.some(isDevicePath)
+      ? await this.resolveInOrder(names)
+      : names.map((name) => portKey(name));
+    const [primary = portKey(port), ...related] = resolved;
+    const keys = [...new Set([primary, ...related])].sort();
     const deadline = this.now() + (options.timeoutMs ?? DEFAULT_ACQUIRE_TIMEOUT_MS);
 
     const taken: string[] = [];
@@ -145,6 +158,19 @@ export class PortCoordinator implements PortCoordinatorApi {
 
   async releaseAll(): Promise<void> {
     await Promise.all([...this.leases].map((lease) => lease.release()));
+  }
+
+  /**
+   * Lookups finish in whatever order the filesystem likes, so they are chained:
+   * otherwise a later caller could overtake an earlier one on the way to the queue.
+   */
+  private resolveInOrder(names: string[]): Promise<string[]> {
+    const identity = { os: this.deps.os, fs: this.deps.fs ?? realHostFs };
+    const run = this.resolving.then(() =>
+      Promise.all(names.map((name) => resolvedPortKey(name, identity))),
+    );
+    this.resolving = run.then(() => undefined);
+    return run;
   }
 
   private makeLease(
@@ -297,6 +323,10 @@ export class PortCoordinator implements PortCoordinatorApi {
       },
     );
   }
+}
+
+function isDevicePath(port: string): boolean {
+  return port.trim().startsWith('/dev/');
 }
 
 function noHolder(purpose: PortPurpose): LockHolder {

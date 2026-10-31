@@ -1,0 +1,11 @@
+@mpy:name=micropython
+@mpy:version=1.24.1
+@mpy:machine=Raspberry Pi Pico with RP2040
+@mpy:platform=rp2
+@mpy:sysname=rp2
+@mpy:release=1.24.1
+@mpy:uname_machine=Raspberry Pi Pico with RP2040
+@mpy:mem_free=182000
+@mpy:mem_alloc=5000
+@mpy:fs_total=1441792
+@mpy:fs_free=1400832

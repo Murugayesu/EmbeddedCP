@@ -1,0 +1,30 @@
+
+@@model
+Raspberry Pi Zero 2 W Rev 1.0
+@@os
+PRETTY_NAME="Raspbian GNU/Linux 11 (bullseye)"
+ID=raspbian
+VERSION_ID="11"
+VERSION_CODENAME=bullseye
+@@kernel
+6.1.21-v8+
+@@arch
+aarch64
+@@temp
+temp=61.2'C
+@@throttled
+throttled=0x50005
+@@mem
+MemTotal:         426564 kB
+MemAvailable:     210044 kB
+@@disk
+Filesystem     1024-blocks    Used Available Capacity Mounted on
+/dev/mmcblk0p2    14384060 3120044  10664016      23% /
+@@devices
+/dev/spidev0.0
+/dev/spidev0.1
+@@config
+file=/boot/config.txt
+dtparam=spi=on
+dtparam=i2c_arm=on
+@@end

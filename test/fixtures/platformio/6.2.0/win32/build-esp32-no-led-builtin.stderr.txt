@@ -1,0 +1,10 @@
+src\main.cpp: In function 'void setup()':
+src\main.cpp:2:24: error: 'LED_BUILTIN' was not declared in this scope
+    2 | void setup() { pinMode(LED_BUILTIN, OUTPUT); }
+      |                        ^~~~~~~~~~~
+src\main.cpp: In function 'void loop()':
+src\main.cpp:3:28: error: 'LED_BUILTIN' was not declared in this scope
+    3 | void loop() { digitalWrite(LED_BUILTIN, HIGH); delay(500); digitalWrite(LED_BUILTIN, LOW); delay(500); }
+      |                            ^~~~~~~~~~~
+*** [C:\pio-fixture\b\esp32dev\src\main.cpp.o] Error 1
+========================== [FAILED] Took 8.47 seconds ==========================

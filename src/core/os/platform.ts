@@ -116,7 +116,19 @@ export function cacheDir(os: OsInfo): string {
     : os.path.join(os.homeDir, '.cache', 'embedded-mcp');
 }
 
-/** Directory holding cross-process port lock files. */
+/**
+ * Directory holding cross-process port lock files.
+ *
+ * Every process must arrive at the same directory or the locks exclude nothing.
+ * `TMPDIR` can differ between two hosts on one Linux machine (pam_tmpdir sets it
+ * per user, and a host can set its own), so Linux uses `/tmp` by name. macOS
+ * keeps `tmpDir`: that is a per-user directory every process of the user shares,
+ * and `/tmp` there would add nothing. A process with a private `/tmp`, such as a
+ * strict snap or a systemd `PrivateTmp` unit, still cannot see other processes'
+ * locks; only `EMBEDDED_MCP_LOCK_DIR` can bridge that.
+ */
 export function lockDir(os: OsInfo): string {
-  return os.env.EMBEDDED_MCP_LOCK_DIR ?? os.path.join(os.tmpDir, 'embedded-mcp', 'locks');
+  if (os.env.EMBEDDED_MCP_LOCK_DIR) return os.env.EMBEDDED_MCP_LOCK_DIR;
+  const base = os.platform === 'linux' ? '/tmp' : os.tmpDir;
+  return os.path.join(base, 'embedded-mcp', 'locks');
 }

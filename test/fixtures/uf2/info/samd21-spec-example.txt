@@ -1,0 +1,3 @@
+UF2 Bootloader v1.1.3 SFA
+Model: Arduino Zero
+Board-ID: SAMD21G18A-Zero-v0

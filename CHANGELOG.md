@@ -1,0 +1,91 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-10-31
+
+
+Only two boards have been flashed on real hardware, both on Windows: an Arduino UNO R3
+through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`.
+Everything else below is covered by tests, or by real builds on Windows for the targets in
+`docs/boards.md`. The current code has never run on Linux or macOS, and the GitHub workflows
+have never run.
+
+### Added
+
+- MCP server over stdio, serving both current and older protocol revisions. 53 tools.
+- Arduino adapter on `arduino-cli`: board and library discovery, compile, upload,
+  and companion tools for the Arduino IDE.
+- ESP-IDF adapter: build, flash, whole-flash erase, chip identification, target
+  management and panic decoding, with esptool 4 and 5.
+- STM32 adapter on STM32CubeProgrammer and the STM32CubeIDE headless build, over an
+  ST-Link or the ROM bootloader.
+- PlatformIO adapter: board search, project creation, build and firmware upload.
+- Raspberry Pi Pico and UF2 adapter: flashing through a UF2 drive or picotool, and
+  rebooting between the application and BOOTSEL. Also covers other UF2 bootloaders.
+- MicroPython and CircuitPython adapter: board information, file listing, copying files
+  and running Python, through `mpremote` or a CIRCUITPY drive.
+- Debug-probe adapter on probe-rs, with OpenOCD as a flashing fallback from a fixed
+  template.
+- Raspberry Pi computer adapter: reading facts and copying a project over OpenSSH.
+- `board_find` and a catalog of 150 boards, with USB identification and a verification
+  level per family.
+- `EMBEDDED_MCP_ADAPTERS`, to limit the tool list for clients that cap the total.
+- `arduino_chip_info`, which reads what an AVR board's bootloader reports and writes
+  nothing. It cannot identify the physical chip, and opening the port resets the board.
+- Serial monitoring with a native backend, and an `arduino-cli` fallback.
+- Automatic discovery of toolchains in their real install locations on Windows,
+  macOS and Linux, including for GUI-launched hosts that do not see the shell
+  `PATH`.
+- `--doctor`, which reports what is installed, with per-OS install steps for
+  anything missing.
+- Linux support in the doctor: USB probing through sysfs, and checks for serial group
+  membership, udev rules, `brltty`, ModemManager, snaps and WSL.
+- Stable `/dev/serial/by-id` and `/dev/serial/by-path` port names on Linux.
+- udev rules for Linux in `packaging/linux`, included in the npm package.
+- Server-enforced gates on tools that change a device, installed software or project
+  files, with dry-run support and port leases that suspend and resume an open serial
+  monitor.
+- One-click MCPB bundle for desktop MCP hosts, with serial bindings for Windows,
+  macOS and Linux on x64 and ARM64.
+- MCP Registry metadata in `server.json`.
+- Release tooling: a preflight check for leaks and version drift, and a tarball
+  smoke test that installs the package into an empty directory.
+- Documentation: setup guides for Windows, macOS, Linux and Raspberry Pi, a tool
+  reference, a board matrix and a troubleshooting guide.
+
+### Changed
+
+- `arduino_upload` needs an explicit `port`, or `noPort: true` for a board that has none.
+  It no longer takes the one matching board. A dry run may suggest a port.
+- `esp_flash`, `esp_erase_flash` and `esp_chip_info` no longer open a port they detected
+  by themselves. They need `port` or a configured default.
+- `stm32_*` and `probe_*` tools that reach a device, and `arduino_chip_info`, need the probe
+  or port named on a real run. A dry run may suggest one.
+- `arduino_upload` compiles the current sources by default, and refuses stale binaries.
+- CI is configured to cover Linux for the MCP and Arduino integration jobs, and adds ARM64
+  Linux, ARM64 Windows and Intel macOS runners.
+- Recorded tool output moved from `fixtures/` to `test/fixtures/`.
+
+### Security
+
+- Tools that write to a device or open its port refuse to pick a target by themselves. The
+  exceptions are listed in the README's Safety section.
+- `stm32_flash` and `probe_flash` refuse a firmware file that would write option bytes, OTP,
+  UICR or FICR, on a dry run too.
+- `pio_upload` refuses a project whose `targets` or upload settings reach fuses, erase or
+  the bootloader.
+- Port names must pass one strict whole-string check in every adapter, because some uploaders
+  re-split or re-parse the port through a shell.
+- `pio_build` and `pio_upload` need `confirm: true` when a project supplies its own code, such
+  as `extra_scripts`, `!` values, `upload_command` or `upload_flags`.
+- `arduino_upload` refuses the board options that erase the chip.
+- OpenOCD runs from its scripts folder, so a config file planted in a project cannot be
+  loaded in place of the real one.
+- `rpi_deploy` refuses dotfiles, and `/home` or `/home/<user>` as a destination.
+- Vulnerability reporting moved to `SECURITY.md`, through GitHub private advisories.

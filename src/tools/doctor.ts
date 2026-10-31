@@ -13,6 +13,11 @@ import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
 import type { DoctorCheck, DoctorReport } from '../core/diagnostics.js';
 import { check, summarize, timedCheck } from '../core/diagnostics.js';
+import type { HostBoard } from '../core/os/host-board.js';
+import { detectHostBoard } from '../core/os/host-board.js';
+import type { HostFs, ProcessIdentity } from '../core/os/host-fs.js';
+import { currentIdentity, realHostFs } from '../core/os/host-fs.js';
+import { linuxHostReport } from '../core/os/linux-doctor.js';
 import type { OsInfo } from '../core/os/platform.js';
 import type { SerialPortEnumerator } from '../core/serial/enumerator.js';
 import { ALL_TOOL_SPECS } from '../core/toolchain/candidates.js';
@@ -25,10 +30,20 @@ export interface DoctorDeps {
   locator: ToolchainLocator;
   enumerator: SerialPortEnumerator;
   version: string;
+  /** Replaces the real `/sys`, `/proc` and `/dev` for tests. */
+  hostFs?: HostFs;
+  identity?: ProcessIdentity;
 }
 
 export interface DoctorData {
-  server: { version: string; node: string; platform: string; arch: string };
+  server: {
+    version: string;
+    node: string;
+    platform: string;
+    arch: string;
+    /** Set on a single-board computer, such as a Raspberry Pi running this server. */
+    hostBoard?: HostBoard;
+  };
   reports: DoctorReport[];
   toolchains: Array<{
     id: string;
@@ -64,16 +79,42 @@ export async function runDoctor(deps: DoctorDeps, refresh: boolean): Promise<Doc
     toolchainChecks(deps, refresh),
   ]);
 
+  const hostFs = deps.hostFs ?? realHostFs;
+  const hostBoard = await detectHostBoard(deps.os, hostFs);
+  const reports = [coreReport, toolchainResult.report];
+  if (deps.os.platform === 'linux') {
+    reports.push(await linuxReport(deps, hostFs, hostBoard, toolchainResult.summary));
+  }
+
   return {
     server: {
       version: deps.version,
       node: process.version,
       platform: deps.os.platform,
       arch: deps.os.arch,
+      ...(hostBoard ? { hostBoard } : {}),
     },
-    reports: [coreReport, toolchainResult.report],
+    reports,
     toolchains: toolchainResult.summary,
   };
+}
+
+async function linuxReport(
+  deps: DoctorDeps,
+  hostFs: HostFs,
+  board: HostBoard | undefined,
+  tools: DoctorData['toolchains'],
+): Promise<DoctorReport> {
+  const ports = await deps.enumerator.list({ includeAll: true });
+  return linuxHostReport({
+    os: deps.os,
+    fs: hostFs,
+    identity: deps.identity ?? currentIdentity(deps.os),
+    board,
+    ports: ports.map((p) => p.path),
+    devices: await deps.enumerator.usbDevices(),
+    programs: [process.execPath, ...tools.map((t) => t.path)],
+  });
 }
 
 async function coreChecks(deps: DoctorDeps): Promise<DoctorReport> {
@@ -182,9 +223,7 @@ async function coreChecks(deps: DoctorDeps): Promise<DoctorReport> {
         summary: 'No development board is currently connected.',
         remediation: [
           'Connect the board over USB with a data-capable cable (charge-only cables carry no data).',
-          deps.os.platform === 'win32'
-            ? 'If the board is connected, check Device Manager for a device with a warning icon: that means a missing USB-to-serial driver.'
-            : 'If the board is connected, check that macOS has not blocked the accessory under Privacy and Security.',
+          noBoardAdvice(deps.os),
         ],
       };
     }),
@@ -249,14 +288,28 @@ async function toolchainChecks(
   return { report: { scope: 'toolchains', status, checks }, summary: summaryRows };
 }
 
+function noBoardAdvice(os: OsInfo): string {
+  switch (os.platform) {
+    case 'win32':
+      return 'If the board is connected, check Device Manager for a device with a warning icon: that means a missing USB-to-serial driver.';
+    case 'darwin':
+      return 'If the board is connected, check that macOS has not blocked the accessory under Privacy and Security.';
+    default:
+      return 'If the board is connected, run `dmesg | tail -n 30` straight after plugging it in: the kernel says what it found. The checks under `linux` below cover the usual causes.';
+  }
+}
+
 function installAdvice(id: string, os: OsInfo): string[] {
   const win = os.platform === 'win32';
+  const linux = os.platform === 'linux';
   switch (id) {
     case 'arduino-cli':
       return [
         win
           ? 'Install it with: winget install ArduinoSA.CLI'
-          : 'Install it with: brew install arduino-cli',
+          : linux
+            ? 'Install it from https://arduino.github.io/arduino-cli/latest/installation/ (Arch and Nix also package it).'
+            : 'Install it with: brew install arduino-cli',
         'Installing the Arduino IDE 2.x also provides it; this server finds the bundled copy.',
         'If it is installed somewhere unusual, set ARDUINO_CLI_PATH to its full path.',
       ];
@@ -267,7 +320,11 @@ function installAdvice(id: string, os: OsInfo): string[] {
       ];
     case 'openocd':
       return [
-        win ? 'Install the xPack build of OpenOCD.' : 'Install it with: brew install open-ocd',
+        win
+          ? 'Install the xPack build of OpenOCD.'
+          : linux
+            ? 'Install it with your package manager, for example: sudo apt install openocd'
+            : 'Install it with: brew install open-ocd',
         'STM32CubeIDE also bundles a copy.',
       ];
     default:
@@ -288,8 +345,9 @@ function macosPermissionAdvice(os: OsInfo): string[] {
 
 /** Renders the report as the short text block the model reads out. */
 export function renderDoctor(data: DoctorData): string {
+  const host = data.server.hostBoard ? ` (${data.server.hostBoard.model})` : '';
   const lines: string[] = [
-    `embedded-mcp ${data.server.version} on ${data.server.platform}/${data.server.arch}, Node ${data.server.node}`,
+    `embedded-mcp ${data.server.version} on ${data.server.platform}/${data.server.arch}${host}, Node ${data.server.node}`,
   ];
 
   for (const report of data.reports) {

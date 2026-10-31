@@ -1,0 +1,69 @@
+name: Bug report
+description: Something did not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please check the doctor output below for anything private before posting,
+        such as your username in a path. To report a security problem, use the
+        Security tab instead of this form.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Paste the output of `npx embedded-mcp --doctor --json`.
+      render: json
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version and architecture
+      placeholder: Windows 11 x64, macOS 26 arm64, Ubuntu 24.04 arm64
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      description: The exact board, and the USB-serial chip if you know it.
+      placeholder: ESP32-S3-DevKitC-1, Arduino Uno R3 clone with a CH340
+    validations:
+      required: true
+  - type: input
+    id: toolchain
+    attributes:
+      label: Toolchain and version
+      placeholder: arduino-cli 1.5.1, ESP-IDF 5.5.5, STM32CubeProgrammer 2.22.0
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Desktop, Claude Code, Cursor
+  - type: textarea
+    id: logs
+    attributes:
+      label: Tool output or logs
+      description: Anything else relevant. Setting `EMBEDDED_MCP_LOG_LEVEL=debug` adds detail.
+      render: text

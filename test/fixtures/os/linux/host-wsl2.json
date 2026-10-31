@@ -1,0 +1,8 @@
+{
+  "_origin": "HAND-WRITTEN from Microsoft's WSL documentation. Kernel release in the documented form, and no USB devices attached. Not a capture.",
+  "files": {
+    "/proc/sys/kernel/osrelease": "5.15.167.4-microsoft-standard-WSL2\n",
+    "/etc/group": "root:x:0:\ndialout:x:20:\n"
+  },
+  "links": {}
+}

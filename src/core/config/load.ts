@@ -19,7 +19,7 @@ import {
   lockDir as defaultLockDir,
 } from '../os/platform.js';
 import type { AdapterId, Config, ConfirmPolicy, SerialBackendId } from './schema.js';
-import { ADAPTER_IDS, CONFIRM_POLICIES, ConfigSchema, SERIAL_BACKENDS } from './schema.js';
+import { CONFIRM_POLICIES, ConfigSchema, SERIAL_BACKENDS } from './schema.js';
 
 export interface CliOverrides {
   projectRoots?: string[];
@@ -89,6 +89,12 @@ export async function loadConfig(os: OsInfo, cli: CliOverrides = {}): Promise<Lo
     ['openocd', 'OPENOCD_PATH'],
     ['stm32-programmer-cli', 'STM32_PROGRAMMER_CLI_PATH'],
     ['nrfutil', 'NRFUTIL_PATH'],
+    ['pio', 'PIO_PATH'],
+    ['picotool', 'PICOTOOL_PATH'],
+    ['mpremote', 'MPREMOTE_PATH'],
+    ['probe-rs', 'PROBE_RS_PATH'],
+    ['ssh', 'SSH_PATH'],
+    ['scp', 'SCP_PATH'],
   ];
   for (const [id, key] of toolPathEnv) {
     const v = envValue(env, key);
@@ -211,10 +217,9 @@ function parseAdapters(raw: string | undefined): AdapterId[] | undefined {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const valid = ids.filter((id): id is AdapterId =>
-    (ADAPTER_IDS as readonly string[]).includes(id),
-  );
-  return valid.length > 0 ? valid : undefined;
+  // Left unfiltered so the schema rejects a typo. Dropping it quietly would turn
+  // a setting meant to narrow the tool list into one that widens it.
+  return ids.length > 0 ? (ids as AdapterId[]) : undefined;
 }
 
 function enumValue<T extends readonly string[]>(

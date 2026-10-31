@@ -24,8 +24,8 @@ function code(fn: () => unknown): string | undefined {
 }
 
 describe('connect and info', () => {
-  it('lists only the ST-Link interface', () => {
-    expect(listProbesArgv()).toEqual(['-l', 'st-link']);
+  it('lists ST-Links with the form that does not attach to the target', () => {
+    expect(listProbesArgv()).toEqual(['-l', 'st-link-only']);
   });
 
   it('pins the probe by serial and maps the connect mode to the CLI spelling', () => {
@@ -139,7 +139,7 @@ describe('erase', () => {
     expect(code(() => normalizeSectors([]))).toBe('INVALID_ARGUMENT');
     expect(code(() => normalizeSectors([-1]))).toBe('INVALID_ARGUMENT');
     expect(code(() => normalizeSectors([1.5]))).toBe('INVALID_ARGUMENT');
-    expect(code(() => normalizeSectors(Array.from({ length: 300 }, (_, i) => i)))).toBe(
+    expect(code(() => normalizeSectors(Array.from({ length: 3000 }, (_, i) => i)))).toBe(
       'INVALID_ARGUMENT',
     );
   });

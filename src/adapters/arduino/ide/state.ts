@@ -19,8 +19,9 @@
  * the IDE's, not ours, and a missing or half-written one is normal.
  *
  * File layouts were read from Arduino IDE 2.3.10 on Windows 11; see
- * fixtures/arduino-ide/2.3.10/win32. The macOS location is the same relative
- * to the home directory per Theia's default config dir [R].
+ * test/fixtures/arduino-ide/2.3.10/win32. The macOS and Linux locations are the same
+ * relative to the home directory per Theia's default config dir [R]. Paths compare
+ * case-sensitively only on Linux, matching the default filesystems.
  */
 
 import fs from 'node:fs/promises';

@@ -14,9 +14,11 @@
  */
 
 import { EmbeddedError } from '../../core/errors.js';
+import type { OsInfo } from '../../core/os/platform.js';
 import { ARDUINO_CLI } from '../../core/toolchain/candidates.js';
 import type { LocatedTool } from '../../core/toolchain/locator.js';
 import type { AdapterContext, DiscoveryReport } from '../types.js';
+import { BoardIndexes } from './board-manager.js';
 import { ArduinoCli } from './cli.js';
 import type { ArduinoDirectories } from './wire.js';
 
@@ -27,8 +29,21 @@ export interface ArduinoInstall {
   tool: LocatedTool;
   cli: ArduinoCli;
   directories: ArduinoDirectories;
+  /** Configured Board Manager URLs, plus any this server has been given since. */
+  indexes: BoardIndexes;
   /** Set when the binary was found but `config dump` failed. */
   configError?: string;
+}
+
+/** One command per OS, because `brew` is not how most Linux machines get software. */
+export function arduinoCliInstallStep(os: OsInfo): string {
+  if (os.platform === 'win32') return 'Install it with: winget install ArduinoSA.CLI';
+  if (os.platform === 'darwin') return 'Install it with: brew install arduino-cli';
+  return (
+    'Install it with the official script: curl -fsSL ' +
+    'https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh ' +
+    '(it installs into ./bin, so move the binary onto PATH or set ARDUINO_CLI_PATH).'
+  );
 }
 
 /**
@@ -62,14 +77,16 @@ export class ArduinoRuntime {
 
     const cli = new ArduinoCli(tool.path, this.ctx.runner, this.ctx.logger);
     try {
-      const directories = await cli.configDump({ timeoutMs: CONFIG_TIMEOUT_MS });
-      return { tool, cli, directories };
+      const { directories, additionalUrls } = await cli.configDump({
+        timeoutMs: CONFIG_TIMEOUT_MS,
+      });
+      return { tool, cli, directories, indexes: new BoardIndexes(additionalUrls) };
     } catch (err) {
       // A broken config file makes `config dump` fail while the CLI still
       // compiles fine, so this degrades rather than hiding the whole toolchain.
       const configError = err instanceof Error ? err.message : String(err);
       this.ctx.logger.warn('arduino-cli config dump failed', { error: configError });
-      return { tool, cli, directories: {}, configError };
+      return { tool, cli, directories: {}, indexes: new BoardIndexes([]), configError };
     }
   }
 }
@@ -109,13 +126,10 @@ export async function discoverArduino(
 }
 
 export function notFound(ctx: AdapterContext): EmbeddedError {
-  const windows = ctx.os.platform === 'win32';
   return new EmbeddedError('TOOLCHAIN_NOT_FOUND', 'arduino-cli was not found on this machine.', {
     hint: 'Every Arduino tool in this server shells out to arduino-cli.',
     remediation: [
-      windows
-        ? 'Install it with: winget install ArduinoSA.CLI'
-        : 'Install it with: brew install arduino-cli',
+      arduinoCliInstallStep(ctx.os),
       'Installing the Arduino IDE 2.x also provides it; this server finds the bundled copy.',
       'If it is installed somewhere unusual, set ARDUINO_CLI_PATH to its full path and restart the MCP host.',
       'Run arduino_doctor to see every location that was tried.',

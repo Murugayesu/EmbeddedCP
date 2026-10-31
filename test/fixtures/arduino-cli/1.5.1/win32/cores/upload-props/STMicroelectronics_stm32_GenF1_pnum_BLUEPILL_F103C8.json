@@ -1,0 +1,24 @@
+{
+  "fqbn": "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8",
+  "build_properties": [
+    "tools.stm32CubeProg.upload.params.quiet=",
+    "tools.stm32CubeProg.upload.params.verbose=",
+    "tools.stm32CubeProg.upload.pattern=\"<ARDUINO15>\\packages\\STMicroelectronics\\tools\\STM32Tools\\2.5.0/win/busybox.exe\" sh \"{path}/{cmd}\" -i swd -b \"{build.path}/{build.project_name}.bin\" -o 0x0 -a 0x8000000 -m UR -s 0x8000000 -f 0 -n 0",
+    "upload.address=0x8000000",
+    "upload.freq=0",
+    "upload.maximum_data_size=20480",
+    "upload.maximum_size=65536",
+    "upload.mode=UR",
+    "upload.options=-a 0x8000000 -m UR -s 0x8000000 -f 0 -n 0",
+    "upload.parity=even",
+    "upload.pid.0=0x0003",
+    "upload.pid=0x0003",
+    "upload.protocol=swd",
+    "upload.start=0x8000000",
+    "upload.stlink_sn=0",
+    "upload.tool.default=stm32CubeProg",
+    "upload.tool=stm32CubeProg",
+    "upload.vid.0=0x1eaf",
+    "upload.vid=0x1eaf"
+  ]
+}

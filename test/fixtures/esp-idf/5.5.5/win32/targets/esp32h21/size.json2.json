@@ -1,0 +1,53 @@
+{
+    "version": "1.1",
+    "layout": [
+        {
+            "name": "Flash",
+            "total": 0,
+            "used": 63456,
+            "free": 0,
+            "parts": {
+                ".text": {
+                    "size": 43172
+                },
+                ".rodata": {
+                    "size": 19876
+                },
+                ".appdesc": {
+                    "size": 256
+                },
+                ".init_array": {
+                    "size": 152
+                }
+            }
+        },
+        {
+            "name": "DIRAM",
+            "total": 244344,
+            "used": 40592,
+            "free": 203752,
+            "parts": {
+                ".text": {
+                    "size": 33128
+                },
+                ".data": {
+                    "size": 3752
+                },
+                ".bss": {
+                    "size": 3712
+                }
+            }
+        },
+        {
+            "name": "LP SRAM",
+            "total": 4096,
+            "used": 24,
+            "free": 4072,
+            "parts": {
+                ".rtc_reserved": {
+                    "size": 24
+                }
+            }
+        }
+    ]
+}

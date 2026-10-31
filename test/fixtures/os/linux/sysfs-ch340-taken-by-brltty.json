@@ -1,0 +1,15 @@
+{
+  "_origin": "HAND-WRITTEN. sysfs shape from Documentation/ABI/stable/sysfs-bus-usb; the rule text follows Debian's 85-brltty.rules as described in public bug reports. Not a capture.",
+  "files": {
+    "/sys/bus/usb/devices/1-3/idVendor": "1a86\n",
+    "/sys/bus/usb/devices/1-3/idProduct": "7523\n",
+    "/sys/bus/usb/devices/1-3/product": "USB2.0-Serial\n",
+    "/sys/bus/usb/devices/1-3/busnum": "1\n",
+    "/sys/bus/usb/devices/1-3/devnum": "7\n",
+    "/sys/bus/usb/devices/1-3:1.0/bInterfaceClass": "ff\n",
+    "/usr/lib/udev/rules.d/85-brltty.rules": "# Device: 1A86:7523\nENV{PRODUCT}==\"1a86/7523/*\", ENV{BRLTTY_BRAILLE_DRIVER}=\"bm\", GOTO=\"brltty_usb_run\"\n# Device: 10C4:EA60\nENV{PRODUCT}==\"10c4/ea60/*\", ENV{BRLTTY_BRAILLE_DRIVER}=\"sk\", GOTO=\"brltty_usb_run\"\n"
+  },
+  "links": {
+    "/sys/bus/usb/devices/1-3:1.0/driver": "../../../../../../bus/usb/drivers/usbfs"
+  }
+}

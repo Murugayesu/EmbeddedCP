@@ -11,8 +11,14 @@
  *
  * Verified on Windows 11 with IDE 2.3.10 (machine-wide, `C:\Program Files`)
  * and 2.3.6 (per-user, `%LOCALAPPDATA%\Programs`) installed side by side. The
- * macOS bundle layout is taken from the IDE's packaging, not seen on a test
- * machine [R].
+ * macOS bundle layout and everything on Linux are taken from the IDE's packaging,
+ * not seen on a test machine [R].
+ *
+ * Linux is the awkward one: Arduino ships a zip, unpacked wherever the user likes,
+ * and an AppImage, which is one file with no `resources/` beside it. The zip is
+ * looked for where people and the AUR package put it. An AppImage is recognised
+ * by its release name in the folders such a download usually lands in, and its
+ * version comes from that name, because reading the real one would mean running it.
  */
 
 import fs from 'node:fs/promises';
@@ -23,7 +29,10 @@ import { compareVersionDesc } from '../../../core/toolchain/versioned.js';
 export const ARDUINO_IDE_ID = 'arduino-ide';
 const PACKAGE_NAME = 'arduino-ide';
 
-/** Executables, most likely first. Linux ships an AppImage with no fixed path. */
+/** `arduino-ide_2.3.6_Linux_64bit.AppImage`, as Arduino names its releases. */
+const APPIMAGE_NAME = /^arduino[-_ ]ide[-_ ]v?(\d+\.\d+\.\d+)[^/]*\.appimage$/i;
+
+/** Executables, most likely first. A Linux AppImage has no fixed path; see `linuxAppImages`. */
 export function arduinoIdeCandidates(os: OsInfo): string[] {
   const j = (...parts: string[]) => os.path.join(...parts);
   if (os.platform === 'win32') {
@@ -39,7 +48,26 @@ export function arduinoIdeCandidates(os: OsInfo): string[] {
       j(root, 'Arduino IDE.app', 'Contents', 'MacOS', 'Arduino IDE'),
     );
   }
-  return [];
+  return [
+    '/opt/arduino-ide/arduino-ide',
+    '/usr/lib/arduino-ide/arduino-ide',
+    j(os.homeDir, '.local', 'share', 'arduino-ide', 'arduino-ide'),
+    j(os.homeDir, 'arduino-ide', 'arduino-ide'),
+    j(os.homeDir, 'Applications', 'arduino-ide', 'arduino-ide'),
+  ];
+}
+
+/** AppImages by release name, in the folders a downloaded one tends to live in. */
+async function linuxAppImages(os: OsInfo): Promise<string[]> {
+  const folders = ['Applications', 'Downloads', 'bin', os.path.join('.local', 'bin')];
+  const found: string[] = [];
+  for (const folder of [...folders.map((f) => os.path.join(os.homeDir, f)), '/opt']) {
+    const entries = await fs.readdir(folder).catch(() => [] as string[]);
+    for (const entry of entries) {
+      if (APPIMAGE_NAME.test(entry)) found.push(os.path.join(folder, entry));
+    }
+  }
+  return found;
 }
 
 /** `<install>/resources/app/package.json`, or the bundle's equivalent on macOS. */
@@ -54,6 +82,9 @@ export function idePackageJsonPath(executable: string, os: OsInfo): string {
 
 /** Rejects unless the package.json beside `executable` is the Arduino IDE's. */
 export async function readIdeVersion(executable: string, os: OsInfo): Promise<string | undefined> {
+  const appImage = APPIMAGE_NAME.exec(os.path.basename(executable));
+  if (appImage) return appImage[1];
+
   const file = idePackageJsonPath(executable, os);
   let text: string;
   try {
@@ -89,7 +120,8 @@ export interface IdeInstall {
  */
 export async function listIdeInstalls(os: OsInfo): Promise<IdeInstall[]> {
   const found: IdeInstall[] = [];
-  for (const candidate of arduinoIdeCandidates(os)) {
+  const appImages = os.platform === 'linux' ? await linuxAppImages(os) : [];
+  for (const candidate of [...arduinoIdeCandidates(os), ...appImages]) {
     try {
       await fs.access(candidate);
       const version = await readIdeVersion(candidate, os);

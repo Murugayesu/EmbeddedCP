@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -33,6 +33,17 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  # Needs no install: leaks and version drift should fail fast and cheaply.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/preflight-release.mjs --ci
+
   unit:
     name: unit (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
@@ -40,11 +51,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The ARM and Intel labels are standard runners, free on public
+        # repositories. macos-latest is Apple Silicon, and macos-13 has been
+        # retired, so macos-26-intel is what keeps Intel Macs covered.
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-26-intel
+          - windows-latest
+          - windows-11-arm
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -53,21 +73,30 @@ jobs:
       # platform rather than silently falling back everywhere.
       - name: Verify the native serial binding loads
         run: node -e "import('serialport').then(m=>m.SerialPort.list()).then(p=>console.error('ports:',p.length)).catch(e=>{console.error('serialport failed:',e.message);process.exit(1)})"
+      # The package tests read dist/, which only exists after a build.
+      - run: npm run build
       - run: npm run test
 
   mcp-smoke:
-    name: mcp-smoke (${{ matrix.os }})
+    name: mcp-smoke (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-26-intel
+          - windows-latest
+          - windows-11-arm
+        node: [22, 24]
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm run build
@@ -77,14 +106,46 @@ jobs:
       - name: MCP protocol smoke test
         run: npx vitest run --project mcp
 
+  # Everything above runs inside the repository, where node_modules hides a file
+  # the package forgot to ship. This installs the packed tarball into an empty
+  # directory and runs it from another one.
+  package-install:
+    name: package-install (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-26-intel
+          - windows-latest
+          - windows-11-arm
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Pack, install into an empty directory and run
+        run: node scripts/smoke-tarball.mjs
+
   integration-arduino:
-    name: integration-arduino (${{ matrix.os }})
+    name: integration-arduino (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # windows-11-arm is left out because arduino-cli publishes no Windows
+        # ARM64 build. The Arduino AVR toolchain has aarch64-linux-gnu builds,
+        # so Linux ARM is a real test rather than an emulated one.
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        node: [22, 24]
     steps:
       # Exported for every later step so the install, the doctor and the server
       # spawned by the integration tests all resolve the same arduino-cli
@@ -99,21 +160,24 @@ jobs:
             echo "ARDUINO_DIRECTORIES_USER=${{ runner.temp }}/arduino-user"
             echo "ARDUINO_DIRECTORIES_DOWNLOADS=${{ runner.temp }}/arduino-staging"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm run build
+      # This action has no v2 tag: `v2` is a branch, and it resolves the same.
       - uses: arduino/setup-arduino-cli@v2
         with:
           version: '1.x'
       - name: Cache Arduino cores
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/arduino15
-          key: ${{ runner.os }}-arduino15-avr-v1
+          # runner.arch matters: x64 and ARM Linux share a runner.os, and the
+          # cache holds native compilers that only run on one of them.
+          key: ${{ runner.os }}-${{ runner.arch }}-arduino15-avr-v2
       - name: Install the AVR core
         run: |
           arduino-cli core update-index

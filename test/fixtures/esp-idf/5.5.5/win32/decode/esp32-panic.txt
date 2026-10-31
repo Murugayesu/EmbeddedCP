@@ -1,0 +1,8 @@
+Guru Meditation Error: Core  0 panic'ed (LoadProhibited). Exception was unhandled.
+
+Core  0 register dump:
+PC      : 0x400d365c  PS      : 0x00060030  A0      : 0x800d1234  A1      : 0x3ffb5f00
+
+Backtrace: 0x400d365c:0x3ffb5f00 0x400db220:0x3ffb5f20 |<-CORRUPTED
+
+ELF file SHA256: 28e43b4d0c3bc370

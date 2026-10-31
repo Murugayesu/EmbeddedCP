@@ -1,0 +1,13 @@
+Usage: pio project init [OPTIONS]
+
+Options:
+  -d, --project-dir DIRECTORY
+  -b, --board ID
+  --ide [clion|codeblocks|eclipse|emacs|netbeans|qtcreator|sublimetext|vim|visualstudio|vscode]
+  -e, --environment TEXT          Update existing environment
+  -O, --project-option TEXT       A `name=value` pair
+  --sample-code
+  --no-install-dependencies
+  --env-prefix TEXT
+  -s, --silent
+  -h, --help                      Show this message and exit.

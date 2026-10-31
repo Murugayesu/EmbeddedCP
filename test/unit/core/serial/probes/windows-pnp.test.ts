@@ -4,7 +4,7 @@
  * The probe is driven by a scripted `ProcessRunner` returning recorded output
  * and an `OsInfo` for `win32`, so these run on macOS and Linux too. Most of the
  * recordings are hand-written; `pnp-real-no-board.json` is the one real capture,
- * and `fixtures/os/README.md` says which is which.
+ * and `test/fixtures/os/README.md` says which is which.
  */
 
 import fs from 'node:fs/promises';
@@ -35,7 +35,7 @@ vi.mock('serialport', () => ({
 }));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const fixtures = path.resolve(here, '../../../../../fixtures/os/win32');
+const fixtures = path.resolve(here, '../../../../fixtures/os/win32');
 const load = (name: string) => fs.readFile(path.join(fixtures, name), 'utf8');
 
 const windows = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });

@@ -1,0 +1,31 @@
+# Everything text is LF in the repository and in every working tree, on every
+# OS, so a Windows checkout cannot put CRLF into the bin shebang or the shipped
+# bundle. An eol= value wins over a contributor's core.autocrlf.
+* text=auto eol=lf
+
+# cmd.exe misparses labels and line continuations in LF batch files.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.7z binary
+*.bin binary
+*.elf binary
+*.gif binary
+*.gz binary
+*.ico binary
+*.jpeg binary
+*.jpg binary
+*.mcpb binary
+*.node binary
+*.pdf binary
+*.png binary
+*.tgz binary
+*.uf2 binary
+*.zip binary
+
+# Captured tool output has to stay byte-exact. Windows captures hold real CRLF
+# and some hold a mix of CRLF and LF, and the parsers are tested on exactly that,
+# so normalising them would quietly remove the case they exist to prove. This
+# stays last: for each attribute the last matching line wins, which also keeps a
+# captured .bat out of the rule above.
+test/fixtures/** -text

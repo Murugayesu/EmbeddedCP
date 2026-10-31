@@ -1,0 +1,35 @@
+
+@@model
+Raspberry Pi 4 Model B Rev 1.4
+@@os
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+VERSION="12 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=debian
+HOME_URL="https://www.debian.org/"
+
+@@kernel
+6.6.31+rpt-rpi-v8
+@@arch
+aarch64
+@@temp
+temp=42.8'C
+@@throttled
+throttled=0x0
+@@mem
+MemTotal:        3884492 kB
+MemAvailable:    3201412 kB
+@@disk
+Filesystem     1024-blocks    Used Available Capacity Mounted on
+/dev/mmcblk0p2    29140280 4520012  23110532      17% /
+@@devices
+/dev/i2c-1
+/dev/serial0
+@@config
+file=/boot/firmware/config.txt
+dtparam=i2c_arm=on
+#dtparam=spi=on
+enable_uart=1
+@@end

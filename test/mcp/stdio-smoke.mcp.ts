@@ -31,7 +31,7 @@ beforeAll(async () => {
       PATH: process.env.PATH ?? '',
       HOME: process.env.HOME ?? '',
       EMBEDDED_MCP_LOG_LEVEL: 'debug',
-      EMBEDDED_MCP_PROJECT_ROOTS: path.join(repoRoot, 'fixtures'),
+      EMBEDDED_MCP_PROJECT_ROOTS: path.join(repoRoot, 'test', 'fixtures'),
     },
   });
   transport.stderr?.on('data', (chunk: Buffer) => {

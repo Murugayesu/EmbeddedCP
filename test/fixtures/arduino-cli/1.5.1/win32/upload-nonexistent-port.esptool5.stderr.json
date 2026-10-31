@@ -1,0 +1,7 @@
+{
+  "error": "Failed uploading: uploading error: exit status 2",
+  "output": {
+    "stdout": "esptool v5.3.1\r\nSerial port COM250:\r\n",
+    "stderr": "\r\nA fatal error occurred: Could not open COM250, the port is busy or doesn't exist.\r\n(could not open port 'COM250': FileNotFoundError(2, 'The system cannot find the file specified.', None, 2))\r\n\r\nHint: Check if the port is correct and ESP connected\r\n\r\n"
+  }
+}

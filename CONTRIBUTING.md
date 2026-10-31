@@ -21,17 +21,17 @@ rollup, the TypeScript compiler and the serial bindings all fail to load at once
 ## The shape of the codebase
 
 ```
-src/mcp/        the only code that imports the MCP SDK
-src/core/       process, discovery, serial, ports, config, errors, OS
+src/mcp/        the tool registrar and result types
+src/core/       process, discovery, serial, ports, boards, firmware, config, errors, OS
 src/adapters/   one directory per toolchain family
 src/tools/      MCP tools that belong to no single toolchain
 ```
 
 Two boundaries matter, and reviews will enforce them.
 
-**Nothing outside `src/mcp/` imports the SDK.** Adapters register through our own
-`ToolRegistrar` and receive our own `ToolContext`. This is what keeps an SDK
-upgrade to four files.
+**Only `src/mcp/`, `src/server.ts` and `src/index.ts` import the SDK.** Adapters
+register through our own `ToolRegistrar` and receive our own `ToolContext`. This is
+what keeps an SDK upgrade to four files.
 
 **Every subprocess goes through `ProcessRunner`.** It never uses a shell, and its
 executable parameter is a branded type that only the toolchain locator or
@@ -45,11 +45,11 @@ Implement `ToolchainAdapter` from `src/adapters/types.ts` in a new directory
 under `src/adapters/`. In practice that means five pieces.
 
 **Discovery.** Add a `ToolSpec` with the locations the tool actually installs
-itself on macOS and Windows. Searching `PATH` is not enough: desktop MCP hosts
-launch servers from the GUI session, which never sources a shell profile, so a
-Homebrew or ESP-IDF path from a `.zshrc` is invisible. A candidate is accepted
-only once its version probe exits cleanly, because a broken shim fails later and
-further from the cause than a missing binary.
+itself on Windows, macOS and Linux. Searching `PATH` is not enough: desktop MCP
+hosts launch servers from the GUI session, which never sources a shell profile,
+so a Homebrew or ESP-IDF path from a `.zshrc` is invisible. A candidate is
+accepted only once its version probe exits cleanly, because a broken shim fails
+later and further from the cause than a missing binary.
 
 **Argument building.** One function per subcommand, returning an argv array.
 Prefer a machine-readable output flag over parsing human text.
@@ -66,36 +66,92 @@ is verified to act on the `destructiveHint` annotation.
 **Tests.** Use `FakeProcessRunner` and fixtures. A contributor without an ESP32
 on their desk must still be able to run and extend your tests.
 
+Then connect it, so users can reach it:
+
+1. Add your id to `ADAPTER_IDS` in `src/core/config/schema.ts`. If the adapter
+   brings a new executable, add a `toolPaths` entry there and its environment
+   override in `src/core/config/load.ts`.
+2. Add the adapter to `ALL` in `src/adapters/registry.ts`.
+3. Add the id to the `adapters` description in `packaging/mcpb/manifest.json`. A
+   packaging test fails until you do, because that text is the only list desktop
+   users see.
+4. Add a line to `CHANGELOG.md` under `[Unreleased]`.
+
+Keep an eye on the total. Some clients cap the tools across every server a user
+has installed and drop the excess silently, so aim for fewer, broader tools.
+
+## Adding a board
+
+Most boards need no code, because the toolchain already knows them. Arduino boards
+are addressed by FQBN, and everything else about them is read from `arduino-cli
+board details`, so a new core works as soon as it is installed. ESP-IDF targets
+come from the installed IDF in the same way.
+
+`board_find` reads the catalog in `src/core/boards/catalog-*.ts`.
+[Adding a board](docs/boards.md#adding-a-board) says how to extend it.
+
+USB IDs live in `src/core/boards/usb/`, one file per vendor group, and
+`src/core/serial/usb-ids.ts` looks them up. A row maps a USB vendor and product ID
+to what a person would recognise, and it is how the server turns a bare `COM7` into
+"CP2102, probably an ESP32 board", or works out that a driver is missing. To add a
+USB ID:
+
+1. Get its IDs from `node dist/index.js --doctor --json` with the board plugged in.
+2. Add a `[vid, pid, info]` row to the matching file, giving `chip` and `vendor`,
+   plus `commonBoards` if the same bridge appears on several boards.
+3. Add `drivers` for each platform where the OS does not bind the device by
+   itself.
+4. Set `serialPort: false` for an endpoint that never exposes a serial port, such
+   as a debug probe or a DFU bootloader. Its absence from the port list is then
+   reported as correct behaviour rather than a fault.
+5. Cover it in `test/unit/core/serial/usb-ids.test.ts`.
+
+UF2 boards also need their family ID in `src/adapters/pico/families.ts`, if it is
+not there already.
+
+In your pull request, say whether you tried it on the real board. If the IDs came
+from a datasheet, mark them `[R]`, which means read but not run.
+
 ## Fixtures
 
-Recorded CLI output lives under `fixtures/<tool>/<version>/<os>/`. Record from
+Recorded CLI output lives under `test/fixtures/<tool>/<version>/<os>/`. Record from
 the real tool where you can, and redact `$HOME`, usernames, serial numbers and
 MAC addresses. Note the exact command and tool version alongside each fixture.
 Where the tool is not installed on your machine, take the sample from its
 official documentation and say so in a README in that directory, so a later
 reader knows which fixtures have been seen in the wild.
 
+Fixtures stay byte-exact. `.gitattributes` marks them `-text`, because Windows
+captures hold real CRLF line endings and the parsers are tested on exactly that.
+Everything else in the repository is LF on every OS.
+
 ## Tests
 
 | Command | What it covers |
 | --- | --- |
-| `npm test` | Unit and packaging. No hardware, no toolchain. |
+| `npm test` | Unit and packaging, after `npm run build`. No hardware, no toolchain. |
 | `npm run test:mcp` | Spawns the built server and speaks the protocol to it. |
+| `npm run smoke:tarball` | Packs the package, installs it into an empty directory and runs it. |
+| `npm run test:integration` | Real toolchain builds. Skips what is not installed. |
 | `npm run test:hil` | Hardware in the loop. Opt-in, see below. |
 
 A test name should state the guarantee. Not `it('works')` but
 `it('kills the whole process tree on timeout, not just the direct child')`.
 
-Windows behaviour is tested from any host by injecting an `OsInfo` for `win32`
-and using `path.win32`. Please do not skip a test off-Windows when it could be
-written this way instead.
+The behaviour of each OS is tested from any host by injecting an `OsInfo` for
+`win32`, `darwin` or `linux`, with `path.win32` or `path.posix` to match. Please
+do not skip a test by host OS when it could be written this way instead.
 
-Hardware tests are opt-in and need a board attached:
+Hardware tests are opt-in and need a board attached. They write to it, so name
+the port of a board whose firmware you are happy to lose, and unplug any others:
 
 ```bash
-EMBEDDED_MCP_HIL=1 EMBEDDED_MCP_HIL_PORT=/dev/cu.usbserial-0001 \
+EMBEDDED_MCP_HIL=1 EMBEDDED_MCP_HIL_PORT=<port> \
   EMBEDDED_MCP_HIL_FQBN=arduino:avr:uno npm run test:hil
 ```
+
+`<port>` looks like `COM7` on Windows, `/dev/cu.usbserial-0001` on macOS and
+`/dev/ttyUSB0` on Linux.
 
 ## Style
 
@@ -135,14 +191,16 @@ loudly in all of them.
 npm run lint && npm run typecheck && npm run build && npm test && npm run test:mcp
 ```
 
-CI runs the same on macOS, Windows and Linux. If your change touches upload,
-flash or serial code, please run the hardware tests too and say in the pull
+CI is configured to run lint and typecheck on Linux, and the tests on Windows, macOS
+and Linux, on both x64 and ARM64. No workflow has run yet. If your change touches
+upload, flash or serial code, please run the hardware tests too and say in the pull
 request which board you used.
 
 ## Security
 
-Please report vulnerabilities privately through GitHub Security Advisories
-rather than a public issue. In scope: command injection, escaping the configured
-project directories, performing a destructive device operation without
-confirmation, and anything that writes to stdout and corrupts the protocol
-stream.
+Please do not report a vulnerability in a public issue. [SECURITY.md](SECURITY.md)
+explains how to report one privately, and what is in scope.
+
+## Releasing
+
+Maintainers: see [.github/RELEASING.md](.github/RELEASING.md).

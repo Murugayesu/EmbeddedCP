@@ -12,7 +12,7 @@
  * changes this module and nothing else.
  *
  * Every shape below was read off recorded 1.5.1 output in
- * fixtures/arduino-cli/1.5.1/darwin.
+ * test/fixtures/arduino-cli/1.5.1/darwin.
  */
 
 export interface ArduinoDirectories {
@@ -137,7 +137,7 @@ export interface RawUploadResult {
 /**
  * What a failing `upload --json`, or `compile --upload`, prints on stderr. The
  * uploader's own streams are in `output`; `error` alone only ever says "exit
- * status 1". Recorded in fixtures/arduino-cli/1.5.1/win32.
+ * status 1". Recorded in test/fixtures/arduino-cli/1.5.1/win32.
  */
 export interface RawFailureEnvelope {
   error?: string;
@@ -170,8 +170,12 @@ export interface RawVersion {
   Date?: string;
 }
 
+/** `board_manager` is absent when nothing is configured; recorded on 1.5.1. */
 export interface RawConfigDump {
-  config?: { directories?: ArduinoDirectories };
+  config?: {
+    directories?: ArduinoDirectories;
+    board_manager?: { additional_urls?: string[] | null } | null;
+  };
 }
 
 export interface RawBoardList {

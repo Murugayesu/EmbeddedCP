@@ -1,16 +1,21 @@
 /**
  * The ESP-IDF toolchain adapter.
  *
- * Builds ESP-IDF projects with `idf.py` and drives ESP chips with esptool. Six
+ * Builds ESP-IDF projects with `idf.py` and drives ESP chips with esptool. Seven
  * tools, kept few because some clients cap the total tool count across every
  * server a user has installed:
  *
- *   esp_build        none   idf.py build -> diagnostics, sizes, memory, images
- *   esp_set_target   local  idf.py set-target (replaces sdkconfig)
- *   esp_flash        normal write a built project, or raw images (+confirm)
- *   esp_chip_info    none   chip, revision, MAC, flash size (resets the chip)
- *   esp_erase_flash  high   erase the whole flash
- *   esp_doctor       none   why any of the above does not work
+ *   esp_build             none   idf.py build -> diagnostics, sizes, memory, images
+ *   esp_set_target        local  idf.py set-target (replaces sdkconfig)
+ *   esp_flash             normal write a built project, or raw images (+confirm)
+ *   esp_chip_info         none   chip, revision, MAC, flash size (resets the chip)
+ *   esp_erase_flash       high   erase the whole flash
+ *   esp_decode_backtrace  none   panic text + ELF -> function, file and line
+ *   esp_doctor            none   why any of the above does not work
+ *
+ * The ESP8266 is a device-only citizen: esptool drives it, ESP-IDF cannot build
+ * for it, so esp_build and esp_set_target send the caller to arduino_compile or
+ * pio_build.
  *
  * Serial monitoring is the core `serial_*` tools' job. eFuse burning, secure
  * boot and flash encryption are never exposed.
@@ -29,6 +34,7 @@ import { IdfRuntime } from './runtime.js';
 import { IDF_PYTHON } from './specs.js';
 import { registerBuildTool } from './tools/build.js';
 import { registerChipInfoTool } from './tools/chip-info.js';
+import { registerDecodeBacktraceTool } from './tools/decode-backtrace.js';
 import type { EspToolDeps } from './tools/deps.js';
 import { registerEspDoctorTool } from './tools/doctor.js';
 import { registerEraseTool } from './tools/erase.js';
@@ -92,6 +98,7 @@ export function registerEspTools(reg: ToolRegistrar, deps: EspToolDeps): void {
   registerFlashTool(reg, deps);
   registerChipInfoTool(reg, deps);
   registerEraseTool(reg, deps);
+  registerDecodeBacktraceTool(reg, deps);
   registerEspDoctorTool(reg, deps);
 }
 

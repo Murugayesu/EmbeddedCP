@@ -1,0 +1,14 @@
+Processing uno (platform: atmelavr; board: uno; framework: arduino)
+--------------------------------------------------------------------------------
+Building in release mode
+Checking size .pio\build\uno\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [          ]   0.4% (used 9 bytes from 2048 bytes)
+Flash: [          ]   2.9% (used 924 bytes from 32256 bytes)
+Configuring upload protocol...
+AVAILABLE: arduino
+CURRENT: upload_protocol = arduino
+Looking for upload port...
+Using manually specified: COM250
+Uploading .pio\build\uno\firmware.hex
+========================= [SUCCESS] Took 6.19 seconds =========================

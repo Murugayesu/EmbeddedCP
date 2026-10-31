@@ -1,0 +1,152 @@
+# Tools
+
+The server has 53 tools. Eight are always on. The rest belong to an adapter, and
+`EMBEDDED_MCP_ADAPTERS` chooses which adapters load. Every adapter's tools are registered
+whether or not its toolchain is installed: a tool with a missing toolchain returns install
+steps rather than disappearing.
+
+Listing a tool here does not mean it has been proven. Only `arduino_upload` and `pico_flash`
+have written to real hardware. See [Verification status](../README.md#verification-status).
+
+## Tiers
+
+The tier decides which gates apply. The server enforces them, not the client.
+
+| Tier | Meaning | Gate |
+| --- | --- | --- |
+| `none` | Reads, and builds that stay in the project | Runs freely |
+| `local` | Writes files or installs software, touches no hardware | Needs `confirm: true` |
+| `normal` | Writes to or resets a device | Accepts `dryRun: true` |
+| `high` | Erases a device | Needs `confirm: true`, and accepts `dryRun: true` |
+
+`none` does not always mean harmless to a running board. The tools below marked
+**resets** or **stops the program** write nothing, but they disturb whatever is running.
+
+Tools that write to or open a device need their target named on a real run, and a dry run
+can only suggest one. The
+[Safety section](../README.md#tools-must-be-told-which-device-to-use) gives the rule per
+tool, and the exceptions.
+
+## Always on
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `embedded_doctor` | `none` | Checks which toolchains the server can find, whether ports can be listed and whether the project folders are usable. |
+| `port_list` | `none` | Lists serial ports with the USB chip and likely board, without opening them. |
+| `board_find` | `none` | Looks up a board by name or USB id and returns how to build and flash it. Reads a built-in table only. |
+
+## Serial
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `serial_open` | `normal` | Opens a buffered session on a port and returns its id. Opening asserts DTR, which resets most Arduino and ESP32 boards. Pass `dtr: false` to avoid that. |
+| `serial_read` | `none` | Returns output since a cursor. Can wait, or stop when a line matches a pattern. |
+| `serial_write` | `normal` | Sends text or hex bytes to an open session. |
+| `serial_close` | `none` | Closes a session and frees the port. Buffered output stays readable for a while. |
+| `serial_list` | `none` | Lists the sessions this server holds. |
+
+## Arduino
+
+Adapter id `arduino`. Needs arduino-cli.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `arduino_list_boards` | `none` | Lists the ports arduino-cli sees and which it identified as a board. |
+| `arduino_board_details` | `none` | Describes a board by FQBN. |
+| `arduino_search_boards` | `none` | Searches known boards, including ones with no core installed. |
+| `arduino_list_cores` | `none` | Lists installed cores. |
+| `arduino_install_core` | `local` | Installs a core. |
+| `arduino_lib_search` | `none` | Searches the library index. |
+| `arduino_lib_list` | `none` | Lists installed libraries. |
+| `arduino_lib_install` | `local` | Installs a library. |
+| `arduino_compile` | `none` | Builds a sketch and returns diagnostics, section sizes and binary paths. Writes a build folder. |
+| `arduino_upload` | `normal` | Compiles the current sources and uploads that build. Needs `port`, or `noPort: true` for a board that has none. |
+| `arduino_chip_info` | `none` | **Resets.** Reads the signature an AVR bootloader reports and, by default, the whole flash, and compares the bootloader with the stock one. This does not identify the physical chip. Writes nothing. Needs `port`. Has its own `dryRun`, which can suggest one. |
+| `arduino_doctor` | `none` | Checks arduino-cli, cores, the sketchbook and what is connected. |
+| `arduino_ide_status` | `none` | Reports the Arduino IDE 2.x install, what it has open, whether its Serial Monitor is running, and a sketch's files. |
+| `arduino_sketch_write` | `local` | Creates or updates source files in a sketch folder, with backups, and can open the sketch in the IDE. |
+
+## ESP
+
+Adapter id `espidf`. Needs ESP-IDF for builds, and esptool for device work.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `esp_build` | `none` | Runs `idf.py build` and returns diagnostics, sizes, memory use and images. Writes a build folder. |
+| `esp_set_target` | `local` | Runs `idf.py set-target`, which replaces `sdkconfig`. The old file is copied first. |
+| `esp_flash` | `normal` | Writes a built project, or raw images at offsets. Raw images also need `confirm: true`. |
+| `esp_chip_info` | `none` | **Resets.** Reports chip model, revision, MAC and flash size. Writes nothing. Has no dry run. |
+| `esp_erase_flash` | `high` | Erases the whole flash, including the bootloader and stored data. |
+| `esp_decode_backtrace` | `none` | Turns panic text and an ELF into function, file and line. Touches no hardware. |
+| `esp_doctor` | `none` | Explains why the ESP tools do or do not work. |
+
+## STM32
+
+Adapter id `stm32`. Needs STM32CubeProgrammer, and STM32CubeIDE for `stm32_build`. Tools
+that reach a chip need `probe`, or `port` for the ROM bootloader.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `stm32_list_probes` | `none` | Lists ST-Link probes, their serial ports and any chip in USB DFU mode. |
+| `stm32_info` | `none` | Attaches without resetting the chip and reports its name, flash, voltage and readout-protection level. |
+| `stm32_build` | `none` | Builds an STM32CubeIDE project headlessly and returns diagnostics and memory use. Writes a build folder. |
+| `stm32_flash` | `normal` | Writes `.elf`, `.hex`, `.srec` or `.bin` through an ST-Link or the ROM bootloader, and verifies it. |
+| `stm32_erase` | `high` | Erases sectors or pages by number. Whole-chip erase also needs `EMBEDDED_MCP_ALLOW_MASS_ERASE`. |
+| `stm32_reset` | `normal` | Resets the chip without touching flash, or leaves the ROM bootloader. |
+
+## PlatformIO
+
+Adapter id `platformio`. Needs PlatformIO Core.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `pio_boards` | `none` | Searches the boards PlatformIO supports. |
+| `pio_init` | `local` | Creates a project for a board, or adds the board to one. Can download a toolchain. |
+| `pio_build` | `none` | Builds a project and returns diagnostics, memory use and the firmware path. Refuses a project whose `targets` names fuses, erase or similar. Writes a build folder. |
+| `pio_upload` | `normal` | Builds, then uploads firmware only. Needs `port`, or a stated debug probe. |
+
+## Raspberry Pi Pico and UF2 boards
+
+Adapter id `pico`. A `.uf2` on a UF2 drive needs no tools. picotool adds `.elf`, `.bin` and
+resets.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `pico_list` | `none` | Finds UF2 drives, boards in BOOTSEL and running boards with USB serial. |
+| `pico_info` | `none` | Identifies a firmware file, a UF2 drive or a board in BOOTSEL. Never resets a board. |
+| `pico_flash` | `normal` | Copies a `.uf2` to a drive, or loads a file with picotool, after checking its family against the target. |
+| `pico_reboot` | `normal` | Moves a board between its application and BOOTSEL, with picotool or a 1200-baud touch. |
+
+## MicroPython and CircuitPython
+
+Adapter id `micropython`. MicroPython boards need mpremote. CircuitPython boards use their
+CIRCUITPY drive.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `mpy_info` | `none` | **Stops the program** on the board named by `port`, and does not restart it. Reports firmware, board and free memory. With no `port` it opens nothing and lists candidates. |
+| `mpy_ls` | `none` | **Stops the program** over a serial port, and does not restart it. Lists a directory. Reading a CIRCUITPY drive disturbs nothing. |
+| `mpy_put` | `normal` | Copies a file or folder to the board, overwriting files of the same name. It cannot delete. |
+| `mpy_run` | `normal` | Runs a local `.py` file or a short snippet without saving it, and returns output and tracebacks. Not for CircuitPython. |
+
+## Debug probes
+
+Adapter id `probe`. Needs probe-rs. OpenOCD is a fallback for `probe_flash` only. Tools that
+reach a chip need `probe`.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `probe_list` | `none` | Lists attached debug probes of any vendor. Without probe-rs it says it cannot tell. |
+| `probe_info` | `none` | Attaches through a probe and reports the chip it detects. Needs probe-rs. |
+| `probe_flash` | `normal` | Writes `.elf`, `.hex` or `.bin` through a probe, with probe-rs or fixed OpenOCD templates. |
+| `probe_reset` | `normal` | Resets the target without touching flash. Needs probe-rs. |
+
+## Raspberry Pi computers
+
+Adapter id `rpi`. Needs OpenSSH and key-based login. These are Linux computers, so nothing
+is flashed.
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `rpi_info` | `none` | Reports model, OS, temperature, throttling, memory, disk and enabled interfaces, locally or by one fixed script over SSH. |
+| `rpi_deploy` | `normal` | Copies a file or folder to a Pi with `scp`. Runs and restarts nothing. |

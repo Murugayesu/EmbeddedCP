@@ -1,0 +1,26 @@
+
+avrdude: AVR device initialized and ready to accept instructions
+
+Reading | ################################################## | 100% 0.00s
+
+avrdude: Device signature = 0x1e950f (probably m328p)
+avrdude: reading input file ".pio\build\uno\firmware.hex"
+avrdude: writing flash (924 bytes):
+
+Writing | ################################################## | 100% 0.14s
+
+avrdude: 924 bytes of flash written
+avrdude: verifying flash memory against .pio\build\uno\firmware.hex:
+avrdude: load data flash data from input file .pio\build\uno\firmware.hex:
+avrdude: input file .pio\build\uno\firmware.hex contains 924 bytes
+avrdude: reading on-chip flash data:
+
+Reading | ################################################## | 100% 0.12s
+
+avrdude: verifying ...
+avrdude: 924 bytes of flash verified
+
+avrdude: safemode: Fuses OK (E:00, H:00, L:00)
+
+avrdude done.  Thank you.
+

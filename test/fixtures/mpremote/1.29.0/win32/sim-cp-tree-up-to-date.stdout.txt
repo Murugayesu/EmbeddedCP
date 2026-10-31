@@ -1,0 +1,3 @@
+cp C:/project/app :
+Up to date: ./app/main.py
+Up to date: ./app/sub/mod.py

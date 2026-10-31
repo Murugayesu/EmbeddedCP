@@ -1,0 +1,28 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<SKETCHES>\\SyntaxErr\\SyntaxErr.ino: In function 'void setup()':\n<SKETCHES>\\SyntaxErr\\SyntaxErr.ino:3:3: error: expected ',' or ';' before 'x'\n    3 |   x++;\n      |   ^\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp8266:esp8266",
+      "version": "3.1.2"
+    },
+    "diagnostics": [
+      {
+        "severity": "ERROR",
+        "message": "expected ',' or ';' before 'x'\n    3 |   x++;\n      |   ^",
+        "file": "<SKETCHES>\\SyntaxErr\\SyntaxErr.ino",
+        "line": 3,
+        "column": 3,
+        "context": [
+          {
+            "message": "In function 'void setup()':",
+            "file": "<SKETCHES>\\SyntaxErr\\SyntaxErr.ino"
+          }
+        ]
+      }
+    ]
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

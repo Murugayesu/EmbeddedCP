@@ -1,0 +1,27 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 003A00123456789012345678
+ST-LINK FW  : V3J13M4
+Board       : NUCLEO-U575ZI-Q
+Voltage     : 3.29V
+SWD freq    : 8000 KHz
+Connect mode: Hot Plug
+Reset mode  : Software reset
+Device ID   : 0x482
+Revision ID : Rev X
+Device name : STM32U575/STM32U585
+Flash size  : 2 MBytes
+Device type : MCU
+Device CPU  : Cortex-M33
+BL Version  : 0x92
+
+UPLOADING OPTION BYTES DATA ...
+
+OPTION BYTES BANK: 0
+
+   Read Out Protection:
+
+     RDP          : 0x55 (Level 0.5, read protection not active, only non-secure debug access is possible. Only available when TrustZone is active (TZEN=1))
+

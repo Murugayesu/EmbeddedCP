@@ -1,0 +1,52 @@
+# udev rules for embedded-mcp: access to debug probes, bootloaders and boards.
+#
+# Install: sudo install -m 0644 99-embedded-mcp.rules /etc/udev/rules.d/
+#          sudo udevadm control --reload-rules && sudo udevadm trigger
+# Then unplug and re-plug the device. See README.md beside this file.
+#
+# Written from vendor documentation and existing rule sets (OpenOCD, PJRC,
+# probe-rs). None of this has been loaded on a real Linux machine yet. [R]
+
+ACTION=="remove", GOTO="embedded_mcp_end"
+SUBSYSTEM!="usb|tty|hidraw", GOTO="embedded_mcp_end"
+
+# ST-Link V1, V2, V2-1 and V3 (Nucleo, Discovery and standalone probes)
+ATTRS{idVendor}=="0483", ATTRS{idProduct}=="3744|3748|374a|374b|374d|374e|374f|3752|3753|3754|3757", ENV{EMBEDDED_MCP}="1"
+# STM32 system bootloader in DFU mode
+ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", ENV{EMBEDDED_MCP}="1"
+# SEGGER J-Link, every product id, including J-Link OB on Nordic kits
+ATTRS{idVendor}=="1366", ENV{EMBEDDED_MCP}="1"
+# DAPLink, and any other probe that names itself CMSIS-DAP in its product string
+ATTRS{idVendor}=="0d28", ATTRS{idProduct}=="0204", ENV{EMBEDDED_MCP}="1"
+ATTRS{product}=="*CMSIS-DAP*", ENV{EMBEDDED_MCP}="1"
+# Raspberry Pi: Pico BOOTSEL for RP2040 and RP2350, picoprobe, Debug Probe, USB serial
+ATTRS{idVendor}=="2e8a", ENV{EMBEDDED_MCP}="1"
+# Espressif built-in USB-JTAG and USB-Serial-JTAG
+ATTRS{idVendor}=="303a", ENV{EMBEDDED_MCP}="1"
+# Nordic DFU bootloaders and the nRF52840 Dongle
+ATTRS{idVendor}=="1915", ENV{EMBEDDED_MCP}="1"
+# Teensy. 16c0 is a shared vendor id, so only PJRC's own product range is matched.
+ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="04[789ab]?", ENV{EMBEDDED_MCP}="1"
+
+ENV{EMBEDDED_MCP}!="1", GOTO="embedded_mcp_end"
+
+# ModemManager reads this from the udev database when a device appears, so it is
+# honoured from a 99- file. Without it, it opens every /dev/ttyACM* to look for a
+# modem, which holds the port and can reset the board.
+ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# A local desktop session gets access through logind.
+TAG+="uaccess"
+
+# systemd's 73-seat-late.rules is what acts on the uaccess tag, and it has already
+# run by the time a 99- file is read, so the tag alone would do nothing here. This
+# is the same action, limited to the devices matched above.
+ENV{MAJOR}!="", RUN{builtin}+="uaccess"
+
+# An SSH session has no seat, so the plugdev group is the fallback for libusb
+# nodes. A tty keeps the distribution's own group: changing it would lock out
+# anyone relying on dialout or uucp. Where plugdev does not exist (Arch, Fedora)
+# udev logs an unknown group and keeps root ownership, so uaccess still applies.
+SUBSYSTEM=="usb|hidraw", MODE="0660", GROUP="plugdev"
+
+LABEL="embedded_mcp_end"

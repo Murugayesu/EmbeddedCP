@@ -35,7 +35,7 @@ import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 import { fixture, tempDir } from './helpers.js';
 
 const AVRDUDE_FIXTURES = new URL(
-  '../../../../fixtures/avrdude/6.3.0-arduino17/win32/',
+  '../../../fixtures/avrdude/6.3.0-arduino17/win32/',
   import.meta.url,
 );
 

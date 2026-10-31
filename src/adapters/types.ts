@@ -10,7 +10,7 @@
  * receive our own `ToolContext`, so the SDK stays confined to `src/mcp/`.
  */
 
-import type { Config } from '../core/config/schema.js';
+import type { AdapterId, Config } from '../core/config/schema.js';
 import type { DoctorReport } from '../core/diagnostics.js';
 import type { Logger } from '../core/logging.js';
 import type { OsInfo } from '../core/os/platform.js';
@@ -21,7 +21,7 @@ import type { SerialSessionManager } from '../core/serial/types.js';
 import type { LocatedTool, ToolchainLocator, ToolSpec } from '../core/toolchain/locator.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 
-export type AdapterId = 'arduino' | 'espidf' | 'stm32';
+export type { AdapterId };
 
 export interface AdapterContext {
   os: OsInfo;

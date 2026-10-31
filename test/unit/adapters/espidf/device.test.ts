@@ -259,3 +259,19 @@ describe('esp_chip_info', () => {
     expect(summary).toContain('ESP-IDF target: esp32');
   });
 });
+
+describe('a port nobody named', () => {
+  it.each([
+    ['esp_flash', () => ({ project })],
+    ['esp_erase_flash', () => ({ confirm: true })],
+    ['esp_chip_info', () => ({})],
+  ])('%s opens nothing and offers the suggestion instead', async (name, args) => {
+    const h = setup();
+    const { envelope } = await call(h, name, args());
+
+    expect(envelope.ok).toBe(false);
+    expect(envelope.error?.code).toBe('PORT_AMBIGUOUS');
+    expect(envelope.error?.details).toMatchObject({ suggestedPort: 'COM7' });
+    expect(h.runner.calls.filter((c) => c.args.includes('--port'))).toEqual([]);
+  });
+});

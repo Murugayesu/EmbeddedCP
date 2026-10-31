@@ -52,6 +52,12 @@ export class EnvCaptureError extends Error {
 
 const EXPORT_TIMEOUT_MS = 60_000;
 
+interface Strategy {
+  source: EnvSource;
+  sourceFile: string;
+  run: () => Promise<ParsedEnv>;
+}
+
 /**
  * Captures (or recalls) the environment for one installation.
  *
@@ -62,8 +68,21 @@ export class EnvCache {
   private readonly memory = new Map<string, CapturedEnv>();
 
   async capture(options: CaptureOptions): Promise<CapturedEnv> {
+    try {
+      return await this.captureWith(options, this.strategyFor(options));
+    } catch (err) {
+      // A script this parser cannot read (a future EIM template, a .bat) is not
+      // a broken installation: idf_tools.py can still answer for most of them.
+      if (!options.install.activationScript || !options.exporter) throw err;
+      options.exporter.logger.debug('activation script unusable, trying idf_tools.py export', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return this.captureWith(options, this.exportStrategy(options));
+    }
+  }
+
+  private async captureWith(options: CaptureOptions, strategy: Strategy): Promise<CapturedEnv> {
     const { os, files, install } = options;
-    const strategy = this.strategyFor(options);
     const stat = await files.stat(strategy.sourceFile);
     if (!stat) {
       throw new EnvCaptureError(`${strategy.sourceFile} does not exist.`);
@@ -101,12 +120,8 @@ export class EnvCache {
     return captured;
   }
 
-  private strategyFor(options: CaptureOptions): {
-    source: EnvSource;
-    sourceFile: string;
-    run: () => Promise<ParsedEnv>;
-  } {
-    const { os, files, install } = options;
+  private strategyFor(options: CaptureOptions): Strategy {
+    const { files, install } = options;
     const script = install.activationScript;
     if (script) {
       return {
@@ -128,7 +143,11 @@ export class EnvCache {
         },
       };
     }
+    return this.exportStrategy(options);
+  }
 
+  private exportStrategy(options: CaptureOptions): Strategy {
+    const { os, install } = options;
     const idfTools = os.path.join(install.idfPath, 'tools', 'idf_tools.py');
     return {
       source: 'idf-tools-export',

@@ -49,7 +49,7 @@ beforeAll(async () => {
   sketch = path.join(root, 'Blink');
   await fs.mkdir(sketch, { recursive: true });
   await fs.copyFile(
-    new URL('../../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
+    new URL('../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
     path.join(sketch, 'Blink.ino'),
   );
   compiled = await fakeBuild(path.join(root, 'build-blink'), sketch);
@@ -116,9 +116,17 @@ function leaseHarness(upload: FakeReply, options: { locks?: PortLockFiles } = {}
   return { ...h, backend, sessions, coordinator, statesDuringUpload };
 }
 
-/** Lets pending I/O and promise chains run without advancing faked timers. */
+/**
+ * Lets pending I/O and promise chains run without advancing faked timers.
+ *
+ * Bounded by wall-clock time, not a tick count: the tool does real file I/O
+ * before it reaches the port, so on a loaded machine a fixed number of ticks runs
+ * out first, and a fake clock advanced at that point fires nothing and the test
+ * hangs. `Date` stays real here because these tests fake only the timer functions.
+ */
 async function settle(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 500 && !condition(); i++) {
+  const deadline = Date.now() + 10_000;
+  while (!condition() && Date.now() < deadline) {
     await new Promise((resolve) => setImmediate(resolve));
   }
 }

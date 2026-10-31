@@ -1,23 +1,31 @@
 /**
  * Choosing the serial port an ESP chip is on.
  *
- * Writing firmware to the wrong device is the failure this guards against, so
- * a port is only inferred when exactly one connected port sits behind a USB
- * bridge ESP boards actually use. esptool's own fallback, trying every port in
- * turn, is never used: it toggles DTR/RTS on each one (verified, the recorded
- * auto-scan opened COM1, COM2 and COM22), which resets whatever else is there.
+ * Writing firmware to the wrong device is the failure this guards against. A
+ * port is only suggested when exactly one connected port sits behind a USB bridge
+ * ESP boards actually use, and a suggestion is never acted on: anything that opens
+ * the port needs it named. "Only one candidate" says nothing about what that board
+ * is, because a CH340 on an Arduino clone looks the same, and an upload that picked
+ * its own port has overwritten a real board's firmware this way. esptool's own
+ * fallback, trying every port in turn, is never used either: it toggles DTR/RTS on
+ * each one (verified, the recorded auto-scan opened COM1, COM2 and COM22), which
+ * resets whatever else is there.
  */
 
 import { EmbeddedError } from '../../core/errors.js';
+import { isValidPortName } from '../../core/os/ports.js';
 import type { PortEntry } from '../../core/serial/enumerator.js';
 import { driverError } from '../../core/serial/enumerator.js';
 import type { AdapterContext } from '../types.js';
+
+/** Espressif's own vendor id: the port is the chip's USB, not a bridge in front of it. */
+export const ESP_NATIVE_USB_VENDOR = '303a';
 
 /** Vendor ids of the bridges found on ESP boards, and Espressif's own native USB. */
 export const ESP_USB_VENDORS: Record<string, string> = {
   '10c4': 'Silicon Labs CP210x',
   '1a86': 'WCH CH340/CH343/CH9102',
-  '303a': 'Espressif native USB',
+  [ESP_NATIVE_USB_VENDOR]: 'Espressif native USB',
   '0403': 'FTDI',
 };
 
@@ -30,18 +38,8 @@ export interface ResolvedPort {
   description?: string;
 }
 
-const MAX_PORT_LENGTH = 256;
-
-/** The port reaches esptool as one argv element; this rejects what its parser would misread. */
 export function assertPort(port: string): string {
-  const trimmed = port.trim();
-  const usable =
-    trimmed.length > 0 &&
-    trimmed.length <= MAX_PORT_LENGTH &&
-    !trimmed.startsWith('-') &&
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting them is the point.
-    !/[\u0000-\u001f\u007f]/.test(trimmed);
-  if (usable) return trimmed;
+  if (isValidPortName(port)) return port;
   throw new EmbeddedError('INVALID_ARGUMENT', `\`${port}\` is not a usable serial port.`, {
     remediation: [
       'Use the port exactly as port_list reports it, e.g. COM5 or /dev/cu.usbserial-0001.',
@@ -52,6 +50,27 @@ export function assertPort(port: string): string {
 
 export function isEspBridge(entry: Pick<PortEntry, 'vendorId'>): boolean {
   return entry.vendorId !== undefined && entry.vendorId.toLowerCase() in ESP_USB_VENDORS;
+}
+
+/**
+ * Refuses to act on a port nobody chose. A dry run skips this, so a preview can
+ * show the suggestion that the caller then confirms by passing it as `port`.
+ */
+export function assertPortChosen(resolved: ResolvedPort): void {
+  if (resolved.source !== 'detected') return;
+  const name = resolved.description ? `${resolved.port} (${resolved.description})` : resolved.port;
+  throw new EmbeddedError(
+    'PORT_AMBIGUOUS',
+    `${name} could be an ESP board, but no port was named, so nothing was opened.`,
+    {
+      hint: 'Opening a port resets the board on it, and the USB bridge does not prove which board that is.',
+      remediation: [
+        `If ${resolved.port} is the board you mean, call again with \`port\` set to it.`,
+        'Run port_list first if you are not sure which board that is.',
+      ],
+      details: { suggestedPort: resolved.port, description: resolved.description },
+    },
+  );
 }
 
 export async function resolveEspPort(

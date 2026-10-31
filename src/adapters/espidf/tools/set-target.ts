@@ -14,29 +14,13 @@ import { EmbeddedError } from '../../../core/errors.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { Diagnostic } from '../../types.js';
 import { idfSetTargetArgv } from '../argv.js';
+import { esp8266NotIdfError, LINUX_TARGET, targetsWith } from '../chips.js';
 import { parseBuildOutput } from '../parse-build.js';
 import type { EspToolDeps } from './deps.js';
 import { resolveProject } from './deps.js';
 
-/**
- * From `idf.py --list-targets` and `set-target --help` on 5.5.5. The last three
- * are accepted only with `--preview`.
- */
-export const STABLE_TARGETS = [
-  'esp32',
-  'esp32s2',
-  'esp32c3',
-  'esp32s3',
-  'esp32c2',
-  'esp32c6',
-  'esp32h2',
-  'esp32p4',
-  'esp32c5',
-  'esp32c61',
-] as const;
-export const PREVIEW_TARGETS = ['esp32h21', 'esp32h4', 'linux'] as const;
-
-const TARGET_NAME = /^(esp32[a-z0-9]*|linux)$/;
+/** By shape only. Which of these exist is the installed ESP-IDF's to say (`listTargets`). */
+const TARGET_NAME = /^(esp[a-z0-9]+|linux)$/;
 
 interface SetTargetData {
   success: boolean;
@@ -69,12 +53,16 @@ export function registerSetTargetTool(reg: ToolRegistrar, deps: EspToolDeps): vo
       target: z
         .string()
         .regex(TARGET_NAME, 'A chip name such as esp32s3.')
-        .describe(`Chip to build for: ${STABLE_TARGETS.join(', ')}.`),
+        .describe(
+          `Chip to build for, e.g. ${targetsWith('stable').join(', ')}. The installed ESP-IDF decides what is available. The ESP8266 is not an ESP-IDF target.`,
+        ),
       buildDir: z.string().optional().describe('Build directory. Defaults to <project>/build.'),
       preview: z
         .boolean()
         .optional()
-        .describe(`Allow preview targets (${PREVIEW_TARGETS.join(', ')}).`),
+        .describe(
+          `Allow preview targets (${[...targetsWith('preview'), LINUX_TARGET].join(', ')} on ESP-IDF 5.5).`,
+        ),
     }),
     summarize: (data: SetTargetData) => summarize(data),
     handler: async (args, tool): Promise<SetTargetData> => {
@@ -85,14 +73,34 @@ export function registerSetTargetTool(reg: ToolRegistrar, deps: EspToolDeps): vo
           'INVALID_ARGUMENT',
           `\`${args.target}\` is not an ESP-IDF target.`,
           {
-            remediation: [`Use one of: ${[...STABLE_TARGETS, ...PREVIEW_TARGETS].join(', ')}.`],
+            remediation: [`Use one of: ${targetsWith('stable').join(', ')}.`],
           },
         );
       }
+      if (args.target === 'esp8266') throw esp8266NotIdfError('Cannot set the target to esp8266');
       const { project, buildDir } = await resolveProject(deps, args.project, args.buildDir);
-      const preview =
-        args.preview === true || (PREVIEW_TARGETS as readonly string[]).includes(args.target);
       const setup = await deps.runtime.require();
+      const targets = await deps.runtime.listTargets(setup);
+      const isStable = targets.stable.includes(args.target);
+      if (!isStable && !targets.preview.includes(args.target)) {
+        throw new EmbeddedError(
+          'INVALID_ARGUMENT',
+          `ESP-IDF ${setup.install.version ?? setup.install.name} cannot build for \`${args.target}\`.`,
+          {
+            hint: 'Support for a chip arrives with an ESP-IDF release, so a newer installation may have it.',
+            remediation: [
+              `This installation offers: ${targets.stable.join(', ')}.`,
+              ...(targets.preview.length > 0
+                ? [`And in preview: ${targets.preview.join(', ')}.`]
+                : []),
+            ],
+            details: { target: args.target, targets },
+          },
+        );
+      }
+      // Preview status is per release, so it follows the installed list; a
+      // caller asking for a stable chip with preview: true loses nothing.
+      const preview = !isStable || args.preview === true;
 
       // The tool's own help promises this file is removed; keep a copy so a
       // user's hand-tuned configuration can be recovered.

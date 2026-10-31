@@ -1,0 +1,5 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+Error: Cannot open port COM250, it may be used by another application or port name is invalid.

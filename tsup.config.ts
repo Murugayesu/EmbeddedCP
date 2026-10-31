@@ -1,4 +1,8 @@
+import { chmod, readFile } from 'node:fs/promises';
 import { defineConfig } from 'tsup';
+
+const BIN = 'bin/embedded-mcp.js';
+const SHEBANG = '#!/usr/bin/env node\n';
 
 export default defineConfig({
   entry: ['src/index.ts'],
@@ -18,4 +22,15 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   banner: { js: '#!/usr/bin/env node' },
+  // A CRLF shebang makes POSIX look for an interpreter called "node\r", and the
+  // error names neither the file nor the cause, so catch it at build time. The
+  // chmod covers a tarball packed from a checkout that lost the executable bit;
+  // it does nothing on Windows, where npm's generated .cmd shim does the job.
+  async onSuccess() {
+    const text = await readFile(BIN, 'utf8');
+    if (!text.startsWith(SHEBANG)) {
+      throw new Error(`${BIN} must start with an LF-terminated node shebang.`);
+    }
+    await Promise.all([chmod(BIN, 0o755), chmod('dist/index.js', 0o755)]);
+  },
 });

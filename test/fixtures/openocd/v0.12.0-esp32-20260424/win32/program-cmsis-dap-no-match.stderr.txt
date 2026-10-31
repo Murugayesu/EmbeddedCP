@@ -1,0 +1,13 @@
+Open On-Chip Debugger v0.12.0-esp32-20260424 (2026-04-24-15:13)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+Error: unable to find a matching CMSIS-DAP device
+** OpenOCD init failed **
+shutdown command invoked
+embedded:startup.tcl:1965: Error: 
+Traceback (most recent call last):
+  File "embedded:startup.tcl", line 2000, in program
+    program_error {** OpenOCD init failed **} 1
+  File "embedded:startup.tcl", line 1965, in program_error
+    shutdown error

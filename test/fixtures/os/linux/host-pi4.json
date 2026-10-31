@@ -1,0 +1,26 @@
+{
+  "_origin": "HAND-WRITTEN from the Raspberry Pi configuration documentation. Pi 4 layout: /dev/serial0 is the mini UART, ttyAMA0 belongs to Bluetooth, and the console is on the UART. Not a capture.",
+  "files": {
+    "/proc/device-tree/model": "Raspberry Pi 4 Model B Rev 1.4\u0000",
+    "/proc/cmdline": "coherent_pool=1M console=serial0,115200 console=tty1 root=PARTUUID=REDACTED rootwait\n",
+    "/proc/sys/kernel/osrelease": "6.6.31+rpt-rpi-v8\n",
+    "/etc/group": "root:x:0:\ntty:x:5:\ndialout:x:20:pi\nplugdev:x:46:pi\n",
+    "/sys/class/tty/ttyS0/type": "4\n",
+    "/sys/class/tty/ttyAMA0/type": "32\n",
+    "/sys/class/tty/ttyAMA0/device/of_node/bluetooth/compatible": "brcm,bcm43438-bt\u0000"
+  },
+  "links": {
+    "/dev/serial0": "/dev/ttyS0",
+    "/dev/serial1": "/dev/ttyAMA0"
+  },
+  "stats": {
+    "/dev/ttyS0": {
+      "uid": 0,
+      "gid": 5,
+      "mode": 8592
+    }
+  },
+  "denied": [
+    "/dev/ttyS0"
+  ]
+}

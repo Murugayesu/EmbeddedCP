@@ -139,6 +139,13 @@ describe('the confirmation gate', () => {
     });
     const result = await fake.tools.get('test_build')?.call({});
     expect(result?.isError).toBe(true);
+
+    // The schema has to carry the flag: a real client's arguments pass through it,
+    // and stripping `confirm` would make this policy impossible to satisfy.
+    const schema = fake.tools.get('test_build')?.config.inputSchema as z.ZodObject;
+    expect(Object.keys(schema.shape)).toContain('confirm');
+    const confirmed = await fake.tools.get('test_build')?.call({ confirm: true });
+    expect(confirmed?.isError).toBeFalsy();
   });
 });
 

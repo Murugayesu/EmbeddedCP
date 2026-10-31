@@ -24,6 +24,7 @@ import { SerialSessionManager } from './core/serial/manager.js';
 import { ARDUINO_CLI } from './core/toolchain/candidates.js';
 import { ToolchainLocator } from './core/toolchain/locator.js';
 import { createRegistrar } from './mcp/registrar.js';
+import { registerBoardTools } from './tools/boards.js';
 import { registerDoctorTools } from './tools/doctor.js';
 import { registerPortTools } from './tools/ports.js';
 import { registerSerialTools } from './tools/serial.js';
@@ -78,6 +79,7 @@ export function createContext(deps: ServerDeps): ServerContext {
   const sessions = new SerialSessionManager({
     config: deps.config,
     logger: deps.logger,
+    os: deps.os,
     backends: [nativeSerial, cliMonitor],
     autoSweep: true,
   });
@@ -148,12 +150,15 @@ export function createServer(ctx: ServerContext): McpServer {
     {
       instructions:
         'Tools for embedded development: discovering boards, building firmware, flashing it and ' +
-        'reading serial output. Run embedded_doctor first when anything fails; it reports which ' +
+        'reading serial output. Call board_find to learn how to build and flash a given board. Run ' +
+        'embedded_doctor first when anything fails; it reports which ' +
         'toolchains are installed and how to fix what is missing. Tools that write to a device are ' +
         'marked destructive and accept dryRun to preview the exact command before running it. ' +
         'Every result carries both a short text summary and a structured payload, so the text ' +
         'alone is enough when structured output is unavailable. Serial monitoring is polled, not ' +
-        'streamed: open a session, then read from the cursor the previous read returned.',
+        'streamed: open a session, then read from the cursor the previous read returned. Call ' +
+        'port_list before any device action and pass the port or probe you mean: never assume which ' +
+        'board is attached, because tools that reach a device refuse to choose one for you.',
     },
   );
 
@@ -167,6 +172,7 @@ export function createServer(ctx: ServerContext): McpServer {
     version: ctx.version,
   });
   registerPortTools(reg, { enumerator: ctx.enumerator });
+  registerBoardTools(reg, { os: ctx.os });
   registerSerialTools(reg, { sessions: ctx.sessions, config: ctx.config });
 
   for (const adapter of ctx.adapters) {

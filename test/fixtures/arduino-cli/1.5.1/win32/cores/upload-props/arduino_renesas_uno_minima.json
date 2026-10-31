@@ -1,0 +1,21 @@
+{
+  "fqbn": "arduino:renesas_uno:minima",
+  "build_properties": [
+    "tools.dfu-util.upload.params.quiet=",
+    "tools.dfu-util.upload.params.verbose=-d",
+    "tools.dfu-util.upload.pattern=\"{path}/{cmd}\" --device 0x2341:0x0069,:0x0369 -D \"{build.path}/{build.project_name}.bin\" -a0 -Q",
+    "upload.address=0x00010000",
+    "upload.interface=0",
+    "upload.maximum_data_size=32768",
+    "upload.maximum_size=262144",
+    "upload.native_usb=true",
+    "upload.pid=0x0369",
+    "upload.protocol=",
+    "upload.tool.default=dfu-util",
+    "upload.tool=dfu-util",
+    "upload.transport=",
+    "upload.use_1200bps_touch=false",
+    "upload.vid=0x2341",
+    "upload.wait_for_upload_port=false"
+  ]
+}

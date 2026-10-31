@@ -5,7 +5,7 @@
  * at stub executables through the override variables, so the code under test is
  * the shipped code: only the subprocess, the serial enumeration and (unless a
  * test swaps in the real one) the port coordinator are replaced. CLI output
- * comes from `fixtures/stm32cubeprogrammer/`.
+ * comes from `test/fixtures/stm32cubeprogrammer/`.
  */
 
 import { readFileSync } from 'node:fs';
@@ -35,11 +35,11 @@ import { createFakeServer } from '../../../helpers/fake-mcp-server.js';
 import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 
 const CLI_FIXTURES = new URL(
-  '../../../../fixtures/stm32cubeprogrammer/2.22.0/win32/',
+  '../../../fixtures/stm32cubeprogrammer/2.22.0/win32/',
   import.meta.url,
 );
 const IDE_FIXTURES = new URL(
-  '../../../../fixtures/stm32cubeprogrammer/cubeide-headless-1.19.0/win32/',
+  '../../../fixtures/stm32cubeprogrammer/cubeide-headless-1.19.0/win32/',
   import.meta.url,
 );
 
@@ -76,7 +76,7 @@ export function baseRunner(
   return new FakeProcessRunner()
     .on('STM32_Programmer_CLI', ['--version'])
     .reply({ stdout: cliFixture('version.stdout.txt') })
-    .on('STM32_Programmer_CLI', ['-l', 'st-link'])
+    .on('STM32_Programmer_CLI', ['-l', 'st-link-only'])
     .reply({ stdout: listing })
     .on('stm32cubeidec', [
       '--launcher.suppressErrors',
@@ -229,6 +229,16 @@ export interface Envelope {
   };
 }
 
+/**
+ * Real runs need a probe named, so most tests name the fixture's one here. A test
+ * about choosing the probe passes `probe: undefined`, which stays as it is.
+ */
+function withNamedProbe(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (name === 'stm32_list_probes' || name === 'stm32_build') return args;
+  if ('probe' in args || 'port' in args || args.dryRun === true) return args;
+  return { ...args, probe: NUCLEO_SN };
+}
+
 export async function call(
   harness: Harness,
   name: string,
@@ -236,7 +246,7 @@ export async function call(
 ): Promise<{ envelope: Envelope; summary: string }> {
   const found = harness.tools.get(name);
   if (!found) throw new Error(`${name} was not registered`);
-  const result = await found.call(args);
+  const result = await found.call(withNamedProbe(name, args));
   return {
     envelope: result.structuredContent as unknown as Envelope,
     summary: result.content[0]?.text ?? '',

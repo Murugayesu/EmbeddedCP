@@ -17,6 +17,8 @@ export interface FileStat {
 
 export interface IdfFs {
   readText(file: string): Promise<string>;
+  /** The whole file, or only its first `limit` bytes. */
+  readBytes(file: string, limit?: number): Promise<Uint8Array>;
   /** Undefined when the path does not exist or cannot be read. */
   stat(file: string): Promise<FileStat | undefined>;
   /** Directory entry names; empty when the directory is missing. */
@@ -26,6 +28,17 @@ export interface IdfFs {
 
 export const realIdfFs: IdfFs = {
   readText: (file) => fs.readFile(file, 'utf8'),
+  async readBytes(file, limit) {
+    if (limit === undefined) return fs.readFile(file);
+    const handle = await fs.open(file, 'r');
+    try {
+      const buffer = Buffer.alloc(limit);
+      const { bytesRead } = await handle.read(buffer, 0, limit, 0);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await handle.close();
+    }
+  },
   async stat(file) {
     try {
       const s = await fs.stat(file);

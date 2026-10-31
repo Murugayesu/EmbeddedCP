@@ -10,6 +10,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stm32Adapter } from '../../../../src/adapters/stm32/index.js';
 import { MAX_TOOL_NAME_LENGTH } from '../../../../src/mcp/registrar.js';
+import { normalElf } from '../../core/firmware/builders.js';
 import type { HarnessOptions } from './helpers.js';
 import {
   baseRunner,
@@ -36,7 +37,7 @@ beforeAll(async () => {
   elf = path.join(root, 'Debug', 'app.elf');
   bin = path.join(root, 'Debug', 'app.bin');
   await fs.mkdir(path.dirname(elf), { recursive: true });
-  await fs.writeFile(elf, 'ELF');
+  await fs.writeFile(elf, normalElf());
   await fs.writeFile(bin, 'BIN');
 });
 
@@ -69,7 +70,7 @@ describe('the tool surface', () => {
     expect(stm32Adapter.id).toBe('stm32');
   });
 
-  it('offers dryRun on every device write and confirm only on erase', () => {
+  it('offers dryRun on every device write, and confirm so the always policy can be met', () => {
     const h = harness();
     const props = (name: string) =>
       Object.keys(
@@ -77,7 +78,7 @@ describe('the tool surface', () => {
           {}) as Record<string, unknown>,
       );
     expect(props('stm32_flash')).toContain('dryRun');
-    expect(props('stm32_flash')).not.toContain('confirm');
+    expect(props('stm32_flash')).toContain('confirm');
     expect(props('stm32_reset')).toContain('dryRun');
     expect(props('stm32_erase')).toEqual(expect.arrayContaining(['dryRun', 'confirm']));
     expect(props('stm32_info')).not.toContain('dryRun');
@@ -105,7 +106,10 @@ describe('stm32_list_probes', () => {
     ]);
     expect(envelope.data?.programmer).toMatchObject({ path: cliPath, version: '2.22.0' });
     expect(summary).toContain('serial output on COM7');
-    expect(cliCalls(h, '-l')).toEqual([['-l', 'st-link']]);
+    expect(cliCalls(h, '-l')).toEqual([
+      ['-l', 'st-link-only'],
+      ['-l', 'usb'],
+    ]);
   });
 
   it('reports a driver fault Windows sees when the programmer sees no probe', async () => {
@@ -391,5 +395,27 @@ describe('stm32_reset and stm32_info', () => {
       });
     const { envelope } = await call(harness({ runner }), 'stm32_info');
     expect(envelope.error?.code).toBe('PORT_BUSY_EXTERNAL');
+  });
+});
+
+describe('a probe nobody named', () => {
+  it.each(['stm32_flash', 'stm32_reset', 'stm32_info', 'stm32_erase'])(
+    '%s reaches nothing and offers the attached probe instead',
+    async (name) => {
+      const h = harness();
+      const args = { file: elf, confirm: true, sectors: [0], probe: undefined };
+      const { envelope } = await call(h, name, args);
+
+      expect(envelope.ok).toBe(false);
+      expect(envelope.error?.code).toBe('PORT_AMBIGUOUS');
+      expect(cliCalls(h, '-c')).toEqual([]);
+    },
+  );
+
+  it('still suggests the attached probe in a dry run', async () => {
+    const { envelope } = await call(harness(), 'stm32_flash', { file: elf, dryRun: true });
+
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data?.args).toContain(`sn=${NUCLEO_SN}`);
   });
 });

@@ -1,0 +1,13 @@
+{
+  "compiler_out": "Sketch uses 16273477 bytes (1241%) of program storage space. Maximum is 1310720 bytes.\nGlobal variables use 21592 bytes (6%) of dynamic memory, leaving 306088 bytes for local variables. Maximum is 327680 bytes.\n",
+  "compiler_err": "Sketch too big; see https://support.arduino.cc/hc/en-us/articles/360013825179 for tips on reducing it.\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp32:esp32",
+      "version": "3.3.12"
+    }
+  },
+  "success": false,
+  "error": "Error during build: text section exceeds available space in board"
+}

@@ -1,0 +1,11 @@
+{
+  "_origin": "HAND-WRITTEN from the Raspberry Pi configuration documentation. ARMv6 board with no /dev/serial0, as a distribution without Raspberry Pi's udev rule would have it. Not a capture.",
+  "files": {
+    "/proc/device-tree/model": "Raspberry Pi Zero W Rev 1.1\u0000",
+    "/proc/cmdline": "root=PARTUUID=REDACTED rootwait\n",
+    "/sys/class/tty/ttyS0/type": "4\n",
+    "/sys/class/tty/ttyAMA0/type": "32\n",
+    "/sys/class/tty/ttyAMA0/device/of_node/bluetooth/compatible": "brcm,bcm43430-bt\u0000"
+  },
+  "links": {}
+}

@@ -1,0 +1,2 @@
+The following debug probes were found:
+[0]: STLink V2 (VID: 0483, PID: 3748, Serial: 37FF71064E57343625581443, StLink)

@@ -1,7 +1,7 @@
 /**
  * The macOS probe, run against captured `ioreg` and `system_profiler` output.
  *
- * `fixtures/os/darwin` mixes real captures from a Mac with no board attached and
+ * `test/fixtures/os/darwin` mixes real captures from a Mac with no board attached and
  * hand-written recordings of what the same commands print when one is; see the
  * README there for which is which.
  */
@@ -26,7 +26,7 @@ import {
 import { FakeProcessRunner } from '../../../../helpers/fake-runner.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const fixtures = path.resolve(here, '../../../../../fixtures/os/darwin');
+const fixtures = path.resolve(here, '../../../../fixtures/os/darwin');
 const load = (name: string) => fs.readFile(path.join(fixtures, name), 'utf8');
 
 const darwin = buildOsInfo('darwin');

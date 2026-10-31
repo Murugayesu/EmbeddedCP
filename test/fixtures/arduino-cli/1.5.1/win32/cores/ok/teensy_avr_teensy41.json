@@ -1,0 +1,29 @@
+{
+  "compiler_out": "Memory Usage on Teensy 4.1:\n  FLASH: code:9092, data:4040, headers:8368   free for files:8104964\n   RAM1: variables:4832, code:6544, padding:26224   free for local variables:486688\n   RAM2: variables:12416  free for malloc/new:511872\n\n",
+  "compiler_err": "",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "teensy:avr",
+      "version": "1.62.0"
+    },
+    "executable_sections_size": [
+      {
+        "name": "FLASH",
+        "size": 21500,
+        "max_size": 8126464
+      },
+      {
+        "name": "RAM1",
+        "size": 37600,
+        "max_size": 524288
+      },
+      {
+        "name": "RAM2",
+        "size": 12416,
+        "max_size": 524288
+      }
+    ]
+  },
+  "success": true
+}

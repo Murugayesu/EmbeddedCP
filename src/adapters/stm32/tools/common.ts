@@ -2,12 +2,16 @@
  * What every device-touching stm32_* tool shares: choosing the probe, finding
  * its virtual COM port, and holding the right leases while the CLI runs.
  *
- * The probe is chosen the way `arduino_upload` chooses a port. Named
- * explicitly, it must be one the programmer can see; otherwise it is inferred
- * only when exactly one ST-Link is attached, because writing to the wrong board
- * is the mistake this server exists to prevent. The chosen serial is always
+ * The probe is chosen the way `arduino_upload` chooses a port: a real run needs it
+ * named, and it must be one the programmer can see, because writing to the wrong
+ * board is the mistake this server exists to prevent. A dry run can suggest the
+ * attached probe when there is exactly one. The chosen serial is always
  * passed to the CLI as `sn=`, so a second probe plugged in between the listing
  * and the run cannot become the target.
+ *
+ * A `port` swaps the ST-Link for the chip's ROM bootloader, for boards with no
+ * probe at all (Blue Pill, Black Pill). Nothing is inferred there: the port is
+ * always named, so no bootloader target is ever auto-detected.
  */
 
 import { z } from 'zod';
@@ -15,8 +19,8 @@ import { EmbeddedError } from '../../../core/errors.js';
 import type { Lease, PortPurpose } from '../../../core/ports/types.js';
 import type { PortEntry } from '../../../core/serial/enumerator.js';
 import type { AdapterContext } from '../../types.js';
-import type { ConnectMode, ConnectOptions } from '../argv.js';
-import { assertSerial } from '../argv.js';
+import type { BootloaderLink, ConnectMode, ConnectOptions } from '../argv.js';
+import { assertSerial, bootloaderLink, MAX_ACCESS_PORT } from '../argv.js';
 import type { StLinkProbe } from '../parse.js';
 import type { Stm32Runtime } from '../runtime.js';
 import type { VcpResolution } from '../vcp.js';
@@ -37,7 +41,9 @@ export const DEVICE_WAIT_MS = 30_000;
 export const probeField = z
   .string()
   .optional()
-  .describe('ST-Link serial number from stm32_list_probes. Required when several are attached.');
+  .describe(
+    'ST-Link serial number from stm32_list_probes. Required to reach a device; a dry run can suggest one.',
+  );
 
 export const frequencyField = z
   .number()
@@ -46,24 +52,55 @@ export const frequencyField = z
   .describe('SWD clock in kHz. Omit for the probe default; try 1000 on long jumper wires.');
 
 export const connectModeField = z
-  .enum(['normal', 'underReset', 'hotplug'])
+  .enum(['normal', 'underReset', 'hotplug', 'powerDown', 'hwResetPulse'])
   .optional()
   .describe(
     'normal resets then halts the chip; hotplug attaches without disturbing it; underReset ' +
-      'holds NRST while attaching, for firmware that disables the debug pins (needs NRST wired).',
+      'holds NRST while attaching, for firmware that disables the debug pins (needs NRST wired); ' +
+      'powerDown attaches to a chip in a low-power mode; hwResetPulse pulses NRST first.',
+  );
+
+export const portField = z
+  .string()
+  .optional()
+  .describe(
+    'Use the chip ROM bootloader instead of an ST-Link: usb1 for USB DFU (hold BOOT0, tap RESET), ' +
+      'or a serial port such as COM5 or /dev/ttyUSB0 for the UART bootloader (BOOT0 high). ' +
+      'Omit for an ST-Link over SWD.',
+  );
+
+export const baudRateField = z
+  .number()
+  .int()
+  .optional()
+  .describe('UART bootloader rate; only with a serial `port`. Default 115200.');
+
+export const accessPortField = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_ACCESS_PORT)
+  .optional()
+  .describe(
+    'Which core to attach to on a dual-core part. STM32H745/747/755/757: 3 is the Cortex-M4. ' +
+      'STM32WL5x: 1 is the Cortex-M0+. Omit for the main core.',
   );
 
 export interface ConnectArgs {
   probe?: string | undefined;
   frequencyKHz?: number | undefined;
   connectMode?: ConnectMode | undefined;
+  accessPort?: number | undefined;
+  port?: string | undefined;
+  baudRate?: number | undefined;
 }
 
 export interface ResolvedTarget {
-  /** Absent only in a dry run with no probe attached. */
+  /** Absent in a dry run with no probe attached, and on a bootloader link. */
   serial?: string;
   source: 'argument' | 'detected' | 'unresolved';
   probe?: StLinkProbe;
+  bootloader?: BootloaderLink;
   vcp: VcpResolution;
   notes: string[];
 }
@@ -73,6 +110,19 @@ export async function resolveTarget(
   args: ConnectArgs,
   options: { dryRun: boolean; signal?: AbortSignal },
 ): Promise<ResolvedTarget> {
+  if (args.port !== undefined) {
+    return {
+      source: 'argument',
+      bootloader: bootloaderLink(args.port, { serial: args.probe, baudRate: args.baudRate }),
+      vcp: { ports: [], match: 'none' },
+      notes: [],
+    };
+  }
+  if (args.baudRate !== undefined) {
+    throw new EmbeddedError('INVALID_ARGUMENT', '`baudRate` needs a serial `port`.', {
+      remediation: ['Pass port as well, e.g. COM5, or drop baudRate for an ST-Link.'],
+    });
+  }
   const wanted = args.probe === undefined ? undefined : assertSerial(args.probe);
   const listing = await deps.runtime.listProbes(options.signal);
   const probes = listing.probes;
@@ -97,6 +147,9 @@ export async function resolveTarget(
 
   const only = probes[0];
   if (probes.length === 1 && only) {
+    // One attached probe is not a choice: it says nothing about which board the
+    // caller meant, so a real run needs it named. A dry run can still suggest it.
+    if (!options.dryRun) throw probeNotNamed(describeProbe(only), only.serial);
     return {
       serial: only.serial,
       source: 'detected',
@@ -122,6 +175,18 @@ export async function resolveTarget(
         'Unplug the probes you are not targeting if you cannot tell them apart.',
       ],
       details: { probes: probes.map((p) => ({ serial: p.serial, board: p.boardName })) },
+    },
+  );
+}
+
+function probeNotNamed(description: string, serial: string): EmbeddedError {
+  return new EmbeddedError(
+    'PORT_AMBIGUOUS',
+    `ST-Link ${description} is attached, but no probe was named, so nothing was touched.`,
+    {
+      hint: 'Tools that reach a device do not choose one by themselves.',
+      remediation: [`If that is the board you mean, call again with \`probe\` set to ${serial}.`],
+      details: { suggestedProbe: serial },
     },
   );
 }
@@ -193,10 +258,22 @@ export function connectOptions(
 ): ConnectOptions {
   const out: ConnectOptions = {};
   if (target.serial !== undefined) out.serial = target.serial;
+  if (target.bootloader) out.bootloader = target.bootloader;
   if (args.frequencyKHz !== undefined) out.frequencyKHz = args.frequencyKHz;
-  const mode = args.connectMode ?? defaultMode;
+  if (args.accessPort !== undefined) out.accessPort = args.accessPort;
+  // The default is an ST-Link concern; only an explicit mode is an error on a bootloader link.
+  const mode = args.connectMode ?? (target.bootloader ? undefined : defaultMode);
   if (mode !== undefined) out.mode = mode;
   return out;
+}
+
+/** How a person would name this target. */
+export function targetLabel(target: ResolvedTarget): string {
+  if (target.bootloader?.kind === 'usb') return `USB DFU ${target.bootloader.port}`;
+  if (target.bootloader) return `the UART bootloader on ${target.bootloader.port}`;
+  if (target.serial === undefined) return 'whichever single ST-Link is attached when it runs';
+  const board = target.probe?.boardName;
+  return `ST-Link ${target.serial}${board ? ` (${board})` : ''}`;
 }
 
 /**
@@ -208,6 +285,17 @@ export async function acquireDevice(
   target: ResolvedTarget,
   purpose: Extract<PortPurpose, 'flash' | 'probe'>,
 ): Promise<Lease> {
+  const link = target.bootloader;
+  if (link?.kind === 'uart') {
+    // The CLI needs the port itself, so a monitor on it must pause even for a read.
+    return deps.ctx.ports.acquire(link.port, 'flash', {
+      timeoutMs: DEVICE_WAIT_MS,
+      suspendSessions: true,
+    });
+  }
+  if (link) {
+    return deps.ctx.ports.acquire(`dfu:${link.port}`, purpose, { timeoutMs: DEVICE_WAIT_MS });
+  }
   if (target.serial === undefined) {
     throw new EmbeddedError('INTERNAL', 'A device lease was requested with no probe resolved.');
   }

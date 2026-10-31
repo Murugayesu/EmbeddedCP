@@ -15,6 +15,7 @@
 
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { EmbeddedError } from '../errors.js';
 import { isBatchScript } from '../os/platform.js';
 import { buildBatchInvocation } from './bat.js';
@@ -170,6 +171,9 @@ export class RealProcessRunner implements ProcessRunner {
     wire('stdout', stdout, stdoutLines);
     wire('stderr', stderr, stderrLines);
 
+    // A child that exits without reading raises EPIPE here on POSIX, and with no
+    // listener that error event would take the whole server down.
+    child.stdin?.on('error', () => {});
     if (options.stdin !== undefined) {
       child.stdin?.end(options.stdin);
     } else {
@@ -376,6 +380,20 @@ function waitForClose(
 function spawnFailure(err: unknown, cmd: string, args: readonly string[]): EmbeddedError {
   const code = (err as NodeJS.ErrnoException)?.code;
   const details = { command: cmd, args: [...args] };
+  if (code === 'ENOENT' && existsSync(cmd)) {
+    // The file is there, so what is missing is something it needs in order to
+    // start. On Linux that is the classic 32-bit binary on a 64-bit-only system,
+    // where the kernel reports the absent ELF loader as ENOENT for the program.
+    return new EmbeddedError('TOOL_NOT_EXECUTABLE', `\`${cmd}\` exists but could not be started.`, {
+      hint: 'A missing interpreter or ELF loader, or a working directory that does not exist, is reported as if the program itself were missing.',
+      remediation: [
+        'Check that the working directory exists.',
+        'On Linux, run `file` on the program: it may be built for another architecture, or be a script whose interpreter is not installed.',
+      ],
+      details,
+      cause: err,
+    });
+  }
   if (code === 'ENOENT') {
     return new EmbeddedError('TOOLCHAIN_NOT_FOUND', `\`${cmd}\` was not found.`, {
       remediation: ['Run the doctor tool to see where this server looked for it.'],
@@ -385,7 +403,9 @@ function spawnFailure(err: unknown, cmd: string, args: readonly string[]): Embed
   }
   if (code === 'EACCES' || code === 'EPERM') {
     return new EmbeddedError('TOOL_NOT_EXECUTABLE', `\`${cmd}\` is not executable.`, {
-      remediation: [`Check the file's permissions (chmod +x on macOS).`],
+      remediation: [
+        `Check the file's permissions (chmod +x on macOS and Linux), and that its filesystem is not mounted noexec.`,
+      ],
       details,
       cause: err,
     });

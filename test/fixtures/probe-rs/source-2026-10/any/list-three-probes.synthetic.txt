@@ -1,0 +1,4 @@
+The following debug probes were found:
+[0]: J-Link -- 1366:0105:000683451234 (J-Link)
+[1]: CMSIS-DAP v2 -- 2e8a:000c-1:E6614C311B7A1234 (CMSIS-DAP)
+[2]: FT2232H -- 0403:6010-1: (FTDI) (inaccessible)

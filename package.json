@@ -1,7 +1,25 @@
 {
   "name": "embedded-mcp",
   "version": "0.1.0",
-  "description": "MCP server for embedded development: build, flash and monitor Arduino, ESP-IDF and STM32/ARM projects from Claude.",
+  "description": "MCP server that lets an AI assistant discover boards, build firmware, flash it and read serial output on Arduino, ESP32, STM32, Raspberry Pi and Pico, MicroPython, PlatformIO and probe-rs targets, using the toolchains you already have.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "embedded",
+    "firmware",
+    "microcontroller",
+    "arduino",
+    "esp32",
+    "esp-idf",
+    "stm32",
+    "raspberry-pi",
+    "raspberry-pi-pico",
+    "micropython",
+    "platformio",
+    "probe-rs",
+    "serial"
+  ],
+  "author": "embedded-mcp contributors",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -10,14 +28,26 @@
   "bin": {
     "embedded-mcp": "bin/embedded-mcp.js"
   },
+  "exports": {
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "bin",
-    "README.md",
-    "LICENSE"
+    "packaging/linux",
+    "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/third-party-notices.mjs",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:mcp && npm run preflight",
+    "preflight": "node scripts/preflight-release.mjs",
+    "smoke:tarball": "node scripts/smoke-tarball.mjs",
+    "build:mcpb": "node scripts/build-mcpb.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

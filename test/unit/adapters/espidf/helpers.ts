@@ -41,7 +41,7 @@ import type { CapturedTool } from '../../../helpers/fake-mcp-server.js';
 import { createFakeServer } from '../../../helpers/fake-mcp-server.js';
 import type { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 
-const FIXTURES = new URL('../../../../fixtures/', import.meta.url);
+const FIXTURES = new URL('../../../fixtures/', import.meta.url);
 
 /** Recorded on Windows 11 with ESP-IDF 5.5.5 installed by EIM 2.0. */
 export function idfFixture(name: string): string {
@@ -77,6 +77,16 @@ export class MemoryFs implements IdfFs {
     const entry = this.files.get(file);
     if (entry) return entry.text;
     if (this.fallback) return this.fallback.readText(file);
+    throw Object.assign(new Error(`ENOENT: ${file}`), { code: 'ENOENT' });
+  }
+
+  async readBytes(file: string, limit?: number): Promise<Uint8Array> {
+    const entry = this.files.get(file);
+    if (entry) {
+      const bytes = Buffer.from(entry.text, 'latin1');
+      return limit === undefined ? bytes : bytes.subarray(0, limit);
+    }
+    if (this.fallback) return this.fallback.readBytes(file, limit);
     throw Object.assign(new Error(`ENOENT: ${file}`), { code: 'ENOENT' });
   }
 

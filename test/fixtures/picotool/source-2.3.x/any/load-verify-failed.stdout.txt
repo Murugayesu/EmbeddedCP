@@ -1,0 +1,4 @@
+Loading into Flash: [==============================]  100%
+Verifying Flash:    [==============================]  100%
+  FAILED
+ERROR: The device contents did not match the file

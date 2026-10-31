@@ -1,0 +1,12 @@
+In file included from C:\pio-fixture\c\packages\framework-arduino-avr\cores\arduino/Arduino.h:28:0,
+                 from src\main.cpp:1:
+src\main.cpp:2:26: error: size of array 'big' is too large
+ const uint8_t big[40000] PROGMEM = {1};
+                          ^
+src\main.cpp: In function 'void setup()':
+src\main.cpp:3:66: error: 'big' was not declared in this scope
+ void setup() { Serial.begin(9600); Serial.println(pgm_read_byte(&big[Serial.available()])); }
+                                                                  ^
+src\main.cpp:3:66: note: suggested alternative: 'bit'
+*** [.pio\build\uno\src\main.cpp.o] Error 1
+========================== [FAILED] Took 2.62 seconds ==========================

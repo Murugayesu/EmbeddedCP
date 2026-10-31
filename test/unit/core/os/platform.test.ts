@@ -55,4 +55,17 @@ describe('platform directories', () => {
     const os = buildOsInfo('darwin', { env: { EMBEDDED_MCP_LOCK_DIR: '/shared/locks' } });
     expect(lockDir(os)).toBe('/shared/locks');
   });
+
+  it('uses one lock directory on Linux whatever TMPDIR says', () => {
+    // Two hosts with different TMPDIRs would otherwise lock nothing against each other.
+    const a = buildOsInfo('linux', { tmpDir: '/run/user/1000/tmp' });
+    const b = buildOsInfo('linux', { tmpDir: '/tmp' });
+    expect(lockDir(a)).toBe('/tmp/embedded-mcp/locks');
+    expect(lockDir(a)).toBe(lockDir(b));
+  });
+
+  it('keeps the per-user temporary directory on macOS', () => {
+    const os = buildOsInfo('darwin', { tmpDir: '/var/folders/ab/T' });
+    expect(lockDir(os)).toBe('/var/folders/ab/T/embedded-mcp/locks');
+  });
 });

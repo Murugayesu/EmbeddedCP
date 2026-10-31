@@ -50,6 +50,10 @@ describe('the built bundle', () => {
   it('runs the doctor and emits valid JSON on stdout, with logs on stderr', async () => {
     const { stdout } = await run(process.execPath, [distEntry, '--doctor', '--json'], {
       env: { ...process.env, EMBEDDED_MCP_LOG_LEVEL: 'debug' },
+    }).catch((err: { code?: unknown; signal?: unknown; stdout?: string; stderr?: string }) => {
+      throw new Error(
+        `doctor exited code=${String(err.code)} signal=${String(err.signal)}\nstderr=${err.stderr}\nstdout=${err.stdout}`,
+      );
     });
     // Any stray log line on stdout would break this parse, which is the same
     // failure mode that would break the protocol stream.
@@ -92,7 +96,7 @@ describe('package metadata', () => {
     expect(npmrc).not.toMatch(/^cpu=[ \t]*\S/m);
   });
 
-  it('ships a prebuilt serial binding for both target platforms', async () => {
+  it('ships a prebuilt serial binding for every platform CI and the bundle promise', async () => {
     const prebuilds = path.join(
       repoRoot,
       'node_modules',
@@ -102,7 +106,53 @@ describe('package metadata', () => {
     );
     const entries = await fs.readdir(prebuilds).catch(() => [] as string[]);
     if (entries.length === 0) return; // optional dependency not installed
-    expect(entries).toContain('darwin-x64+arm64');
-    expect(entries).toContain('win32-x64');
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        'darwin-x64+arm64',
+        'linux-arm64',
+        'linux-x64',
+        'win32-arm64',
+        'win32-x64',
+      ]),
+    );
+  });
+
+  it('keeps the launcher runnable on POSIX: a node shebang and LF line endings', async () => {
+    const launcher = await fs.readFile(path.join(repoRoot, 'bin', 'embedded-mcp.js'), 'utf8');
+    expect(launcher.startsWith('#!/usr/bin/env node\n')).toBe(true);
+    expect(launcher).not.toContain('\r');
+  });
+
+  it('has no runtime dependencies besides the optional serial binding', async () => {
+    // The SDK and zod are compiled into the bundle, which is deliberate: a
+    // dependency added here would be installed, but silently unused.
+    const pkg = JSON.parse(await fs.readFile(path.join(repoRoot, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+    };
+    expect(pkg.dependencies ?? {}).toEqual({});
+  });
+});
+
+describe('line endings', () => {
+  it('keeps captured fixtures byte-exact and everything else LF', async () => {
+    const attributes = await fs.readFile(path.join(repoRoot, '.gitattributes'), 'utf8');
+    const rules = attributes.split('\n').filter((line) => line && !line.startsWith('#'));
+    expect(rules[0]).toBe('* text=auto eol=lf');
+    // Last match wins per attribute, so this only protects fixtures from the
+    // rules above it if it stays at the end.
+    expect(rules.at(-1)).toBe('test/fixtures/** -text');
+  });
+});
+
+describe('third-party notices', () => {
+  it('ships the licence of everything compiled into the bundle', async () => {
+    const notices = await fs.readFile(
+      path.join(repoRoot, 'dist', 'THIRD-PARTY-NOTICES.md'),
+      'utf8',
+    );
+    // fast-uri is BSD-3-Clause, whose notice must travel with the binary form.
+    for (const name of ['@modelcontextprotocol/server', 'zod', 'ajv', 'fast-uri']) {
+      expect(notices).toContain(`## ${name} `);
+    }
   });
 });

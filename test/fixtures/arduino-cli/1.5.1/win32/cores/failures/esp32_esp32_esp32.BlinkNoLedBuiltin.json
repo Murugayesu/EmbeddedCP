@@ -1,0 +1,22 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<SKETCHES>\\Blink\\Blink.ino:4:21: error: 'LED_BUILTIN' was not declared in this scope\n    4 | const int kLedPin = LED_BUILTIN;\n      |                     ^~~~~~~~~~~\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp32:esp32",
+      "version": "3.3.12"
+    },
+    "diagnostics": [
+      {
+        "severity": "ERROR",
+        "message": "'LED_BUILTIN' was not declared in this scope\n    4 | const int kLedPin = LED_BUILTIN;\n      |                     ^~~~~~~~~~~",
+        "file": "<SKETCHES>\\Blink\\Blink.ino",
+        "line": 4,
+        "column": 21
+      }
+    ]
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

@@ -14,6 +14,8 @@ export interface KillTreeOptions {
   /** Grace period between the polite signal and SIGKILL, in milliseconds. */
   graceMs?: number;
   platform?: NodeJS.Platform;
+  /** Replaces `process.kill`, so POSIX signalling can be tested from any host. */
+  signal?: (pid: number, signal: NodeJS.Signals) => unknown;
 }
 
 /**
@@ -22,29 +24,55 @@ export interface KillTreeOptions {
  * POSIX: the child was started detached, so it leads its own process group and
  * a negative PID signals the whole group.
  * Windows: `taskkill /T` walks the tree; there is no group to signal.
+ *
+ * On POSIX a child that has already exited is not the end of it. The group outlives
+ * its leader, so a descendant can still be holding the port and the stdout pipe,
+ * and `close` never fires while it does. That is exactly the state a timeout finds
+ * a wrapper script in, so the group is signalled regardless, and SIGKILL follows
+ * unconditionally: a descendant that ignored SIGTERM is not excused by its parent
+ * having obeyed it.
  */
 export async function killTree(child: ChildProcess, options: KillTreeOptions = {}): Promise<void> {
   const { pid } = child;
-  if (pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+  if (pid === undefined) return;
 
   const platform = options.platform ?? process.platform;
   const graceMs = options.graceMs ?? 3000;
+  const signaller = options.signal ?? process.kill;
+  const exited = child.exitCode !== null || child.signalCode !== null;
 
   if (platform === 'win32') {
+    if (exited) return;
     await runTaskkill(pid);
     // taskkill /F is already forceful; nothing softer to escalate from.
     await waitForExit(child, graceMs);
     return;
   }
 
-  signalGroup(pid, 'SIGTERM', child);
-  const exited = await waitForExit(child, graceMs);
-  if (!exited) signalGroup(pid, 'SIGKILL', child);
+  if (!exited) {
+    signalGroup(pid, 'SIGTERM', child, signaller);
+    await waitForExit(child, graceMs);
+  }
+  signalGroup(pid, 'SIGKILL', child, signaller);
+  // A daemon that left the group with setsid can keep the pipes open for ever.
+  // Nothing more can be done to it, but the caller must not wait on it.
+  if (!(await waitForExit(child, DRAIN_MS))) {
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+  }
 }
 
-function signalGroup(pid: number, signal: NodeJS.Signals, child: ChildProcess): void {
+/** How long stdio gets to close after SIGKILL before it is abandoned. */
+const DRAIN_MS = 500;
+
+function signalGroup(
+  pid: number,
+  signal: NodeJS.Signals,
+  child: ChildProcess,
+  signaller: (pid: number, signal: NodeJS.Signals) => unknown,
+): void {
   try {
-    process.kill(-pid, signal);
+    signaller(-pid, signal);
   } catch {
     // The child may not lead a group (spawn failed, or it was not detached).
     try {
@@ -72,7 +100,6 @@ function runTaskkill(pid: number): Promise<void> {
 
 /** Resolves true if the child exited within the timeout. */
 function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       child.off('close', onClose);

@@ -1,0 +1,5 @@
+before
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+  File "<stdin>", line 3, in f
+ValueError: bad value

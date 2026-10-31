@@ -5,7 +5,9 @@
  * firmware and board, pairs it with its virtual COM port so a serial monitor
  * can be opened on the right port, and says where STM32_Programmer_CLI was
  * found. With nothing attached it also asks the operating system whether an
- * ST-Link is plugged in with a driver fault, which `-l` alone cannot see.
+ * ST-Link is plugged in with a driver fault, which `-l` alone cannot see. Chips
+ * sitting in USB DFU mode are listed too, because they are a target with no probe
+ * at all: a Black Pill is otherwise invisible here.
  *
  * Takes no lease. Listing does not attach to a target; it does occupy the
  * probe for a moment, which the adapter's own queue already serialises.
@@ -13,7 +15,7 @@
 
 import { z } from 'zod';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
-import type { StLinkProbe } from '../parse.js';
+import type { DfuDevice, StLinkProbe } from '../parse.js';
 import type { VcpMatch } from '../vcp.js';
 import { isStLinkVcp, resolveVcp } from '../vcp.js';
 import type { Stm32ToolDeps } from './common.js';
@@ -33,6 +35,8 @@ interface ListData {
   programmer: { path: string; version?: string; source: string };
   cubeIde?: { path: string; version?: string };
   probes: ProbeEntry[];
+  /** Chips in USB DFU mode; pass `port` to stm32_flash to use one. */
+  dfuDevices: DfuDevice[];
   /** ST-Link VCPs the serial layer sees that no listed probe claimed. */
   unpairedVcpPorts: string[];
   /** ST devices Windows or macOS sees but cannot use, with the reason. */
@@ -43,11 +47,12 @@ interface ListData {
 export function registerListProbesTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void {
   reg.tool({
     name: 'stm32_list_probes',
-    title: 'List ST-Link probes',
+    title: 'List ST-Link probes and DFU devices',
     description:
       'Lists the attached ST-Link debug probes (on-board on Nucleo/Discovery boards, or a separate ' +
       'dongle for a Blue Pill) with serial number, firmware, board name and the virtual COM port ' +
-      'to open for serial output, and where STM32CubeProgrammer was found. Run this first.',
+      'to open for serial output, any chip in USB DFU mode, and where STM32CubeProgrammer was ' +
+      'found. Run this first.',
     input: z.object({
       refresh: z
         .boolean()
@@ -70,6 +75,7 @@ export function registerListProbesTool(reg: ToolRegistrar, deps: Stm32ToolDeps):
           ...(cli.version ? { version: cli.version } : {}),
         },
         probes,
+        dfuDevices: await deps.runtime.listDfu(tool.signal),
         unpairedVcpPorts: ports
           .filter((p) => isStLinkVcp(p) && !claimed.has(p.path))
           .map((p) => p.path),
@@ -84,7 +90,7 @@ export function registerListProbesTool(reg: ToolRegistrar, deps: Stm32ToolDeps):
           'STM32CubeIDE was not found, so stm32_build is unavailable; flashing still works.',
         );
 
-      if (probes.length === 0) {
+      if (probes.length === 0 && data.dfuDevices.length === 0) {
         data.driverProblems = (await stLinkDriverFaults(deps.ctx)).map((d) => ({
           description: d.description,
           reason: d.reason,
@@ -120,6 +126,11 @@ function summarizeList(data: ListData): string {
   const lines = [
     `STM32CubeProgrammer ${data.programmer.version ?? '(version unknown)'} at ${data.programmer.path}.`,
   ];
+  for (const d of data.dfuDevices) {
+    lines.push(
+      `A chip is in USB DFU mode as ${d.port}${d.deviceId ? ` (device id ${d.deviceId})` : ''}; use port: "${d.port}".`,
+    );
+  }
   if (data.probes.length === 0) {
     lines.push('No ST-Link probe is attached.');
     for (const d of data.driverProblems) {

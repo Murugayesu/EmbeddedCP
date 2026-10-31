@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { USB_ENTRIES } from '../../../../src/core/boards/usb/index.js';
 import {
   describeDevice,
   driverFor,
@@ -41,7 +42,7 @@ describe('device lookup', () => {
   });
 
   it('covers the STLINK-V3 product ids, which differ per variant', () => {
-    for (const pid of ['374d', '374e', '374f', '3752', '3753', '3754']) {
+    for (const pid of ['374d', '374e', '374f', '3753', '3754', '3757']) {
       expect(lookupUsb('0483', pid)?.chip).toMatch(/STLINK-V3/);
     }
   });
@@ -51,7 +52,179 @@ describe('device lookup', () => {
     expect(lookupUsb('239a', '0029')?.vendor).toBe('Adafruit');
     expect(lookupUsb('1b4f', '9205')?.vendor).toBe('SparkFun');
     // An unlisted product from these vendors is still development hardware.
-    expect(lookupUsb('239a', '80f7')?.vendor).toBe('Adafruit');
+    expect(lookupUsb('239a', 'fff0')?.vendor).toBe('Adafruit');
+    expect(lookupUsb('239a', 'fff0')?.chip).toBe('Unknown');
+  });
+});
+
+describe('table integrity', () => {
+  it('holds no vid:pid twice, since a later row would silently replace an earlier one', () => {
+    const keys = USB_ENTRIES.map(([vid, pid]) => `${vid}:${pid}`);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
+  });
+
+  it('writes every id as four lowercase hex digits, the form lookups compare against', () => {
+    for (const [vid, pid] of USB_ENTRIES) {
+      expect(`${vid}:${pid}`).toMatch(/^[0-9a-f]{4}:[0-9a-f]{4}$/);
+    }
+  });
+
+  it('names a chip and a vendor on every row', () => {
+    for (const [vid, pid, info] of USB_ENTRIES) {
+      expect(info.chip, `${vid}:${pid}`).not.toBe('');
+      expect(info.vendor, `${vid}:${pid}`).not.toBe('');
+    }
+  });
+});
+
+describe('ids this table used to get wrong', () => {
+  it('calls 3752 a V2-1 with no mass storage, as OpenOCD does, not a V3', () => {
+    expect(lookupUsb('0483', '3752')?.chip).toMatch(/V2-1/);
+  });
+
+  it('calls 3753 the dual VCP and 3754 the no-MSD variant, which were swapped', () => {
+    expect(lookupUsb('0483', '3753')?.chip).toMatch(/dual VCP/);
+    expect(lookupUsb('0483', '3754')?.chip).toMatch(/no mass storage/);
+  });
+
+  it('treats the STLINK-V3 loader as having no VCP', () => {
+    expect(expectsSerialPort('0483', '374d')).toBe(false);
+  });
+
+  it('separates Pro Micro ids from LilyPad USB ids', () => {
+    expect(lookupUsb('1b4f', '9205')?.chip).toBe('SparkFun Pro Micro 5V (bootloader)');
+    expect(lookupUsb('1b4f', '9206')?.chip).toBe('SparkFun Pro Micro 5V');
+    expect(lookupUsb('1b4f', '9208')?.chip).toBe('LilyPad Arduino USB');
+  });
+
+  it('stops claiming Nordic ids no source could confirm', () => {
+    expect(lookupUsb('1915', '520f')?.chip).toBe('Unknown');
+    expect(lookupUsb('1915', 'c00a')?.chip).toBe('Unknown');
+  });
+
+  it('expects a port from the nRF52840 Dongle bootloader, which is CDC ACM', () => {
+    expect(expectsSerialPort('1915', '521f')).toBe(true);
+  });
+
+  it('points the CH343 family at the CDC driver, not the CH340 one', () => {
+    expect(driverFor('win32', '1a86', '55d4')?.url).toContain('CH343SER');
+    expect(driverFor('win32', '1a86', '55d4')?.bundled).toBe('recent');
+    expect(driverFor('win32', '1a86', '7523')?.url).toContain('CH341SER');
+  });
+});
+
+describe('coverage of the common boards', () => {
+  it.each([
+    ['2341', '0069', /R4 Minima/],
+    ['2341', '006d', /R4 WiFi/],
+    ['2341', '1002', /R4 WiFi/],
+    ['2341', '0078', /UNO Q/],
+    ['2341', '0058', /Nano Every/],
+    ['2341', '8057', /Nano 33 IoT/],
+    ['2341', '805a', /Nano 33 BLE/],
+    ['2341', '005e', /Nano RP2040 Connect/],
+    ['2341', '0070', /Nano ESP32/],
+    ['2341', '8036', /Leonardo/],
+    ['2341', '8037', /Micro/],
+    ['2341', '003d', /Due \(Programming Port\)/],
+    ['2341', '003e', /Due \(Native USB Port\)/],
+    ['2341', '804d', /Zero/],
+    ['2341', '8054', /MKR WiFi 1010/],
+    ['2341', '0042', /Mega 2560/],
+    ['2341', '025b', /Portenta H7/],
+    ['2341', '0266', /GIGA/],
+    ['303a', '1001', /USB-Serial-JTAG/],
+    ['0483', '3744', /ST-Link\/V1/],
+    ['0483', 'df11', /DFU/],
+    ['0483', '5740', /virtual COM/],
+    ['2e8a', '0005', /MicroPython/],
+    ['2e8a', '000f', /RP2350 boot ROM/],
+    ['2e8a', 'f00a', /arduino-pico/],
+    ['2e8a', '000c', /Debug Probe/],
+    ['0525', 'a4a7', /serial gadget/],
+    ['16c0', '0483', /Teensy/],
+    ['239a', '800b', /Feather M0/],
+    ['239a', '802b', /ItsyBitsy M4/],
+    ['239a', '8020', /Metro M4/],
+    ['239a', '80cb', /QT Py/],
+    ['239a', '80f4', /CircuitPython/],
+    ['2886', '802f', /XIAO SAMD21/],
+    ['2886', '8056', /XIAO ESP32-S3/],
+    ['1fc9', '0090', /LPC-Link2/],
+    ['1fc9', '0143', /MCU-Link/],
+    ['03eb', '2111', /EDBG/],
+    ['03eb', '2175', /nEDBG/],
+    ['03eb', '2177', /PICkit 4/],
+    ['03eb', '2180', /SNAP/],
+    ['2b04', 'c00d', /Boron/],
+    ['0d28', '0204', /DAPLink/],
+    ['1d50', '6018', /Black Magic/],
+    ['1ffb', '00b0', /AVR Programmer/],
+    ['1a86', '8010', /WCH-Link/],
+    ['28e9', '0189', /GD32/],
+    ['1a86', '55d4', /CH9102/],
+    ['1a86', '55d3', /CH343/],
+    ['10c4', 'ea60', /CP2102N/],
+    ['067b', '2303', /PL2303/],
+    ['067b', '23a3', /PL2303GC/],
+    ['0403', '6015', /FT231X/],
+  ])('recognises %s:%s', (vid, pid, chip) => {
+    expect(lookupUsb(vid, pid)?.chip).toMatch(chip);
+  });
+
+  it('marks the micro:bit as a DAPLink board', () => {
+    expect(lookupUsb('0d28', '0204')?.commonBoards).toContain('BBC micro:bit');
+  });
+
+  it('reflects that ESP8266 boards are only ever seen through their bridge', () => {
+    expect(lookupUsb('1a86', '7523')?.commonBoards).toContain('Wemos D1 mini');
+    expect(lookupUsb('10c4', 'ea60')?.commonBoards).toContain('NodeMCU');
+  });
+});
+
+describe('whether silence is a fault', () => {
+  it.each([
+    ['2341', '0369', 'UNO R4 Minima in DFU'],
+    ['2341', '035b', 'Portenta H7 in DFU'],
+    ['2341', '0366', 'GIGA in DFU'],
+    ['2341', '0c9f', 'Gemma USBtiny'],
+    ['0483', '3744', 'ST-Link/V1'],
+    ['1eaf', '0003', 'Maple DFU'],
+    ['2e8a', '000f', 'RP2350 boot ROM'],
+    ['0a5c', '2763', 'Broadcom boot ROM'],
+    ['0525', 'a4a2', 'Ethernet gadget'],
+    ['2b04', 'd00d', 'Particle DFU'],
+    ['03eb', '2141', 'Atmel-ICE'],
+    ['04d8', '9012', 'PICkit 4 in MPLAB mode'],
+    ['1d50', '6017', 'Black Magic DFU'],
+    ['16c0', '05dc', 'USBasp'],
+    ['16c0', '0485', 'Teensy built as MIDI'],
+  ])('expects no port from %s:%s (%s)', (vid, pid) => {
+    expect(expectsSerialPort(vid, pid)).toBe(false);
+  });
+
+  it.each([
+    ['2341', '0054', 'SAMD CDC bootloader'],
+    ['1d50', '6018', 'Black Magic application'],
+    ['0525', 'a4a7', 'CDC ACM gadget'],
+    ['03eb', '2111', 'EDBG with its VCP'],
+    ['239a', '0029', 'UF2 bootloader with CDC'],
+  ])('expects a port from %s:%s (%s)', (vid, pid) => {
+    expect(expectsSerialPort(vid, pid)).toBe(true);
+  });
+});
+
+describe('vendor ids shared with ordinary hardware', () => {
+  it('does not treat a laptop Bluetooth radio or a root hub as a board', () => {
+    expect(isKnownDevVendor('0a5c')).toBe(false);
+    expect(isKnownDevVendor('1d6b')).toBe(false);
+    expect(isKnownDevVendor('0a5c', '21e8')).toBe(false);
+    expect(isKnownDevVendor('1d6b', '0002')).toBe(false);
+  });
+
+  it('still recognises the listed products under those vendor ids', () => {
+    expect(isKnownDevVendor('0a5c', '2763')).toBe(true);
+    expect(isKnownDevVendor('1d50', '6018')).toBe(true);
   });
 });
 

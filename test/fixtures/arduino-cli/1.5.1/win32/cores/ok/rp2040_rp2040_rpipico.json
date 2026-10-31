@@ -1,0 +1,24 @@
+{
+  "compiler_out": "Sketch uses 54288 bytes (2%) of program storage space. Maximum is 2093056 bytes.\nGlobal variables use 8900 bytes (3%) of dynamic memory, leaving 253244 bytes for local variables. Maximum is 262144 bytes.\n",
+  "compiler_err": "",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "rp2040:rp2040",
+      "version": "6.3.1"
+    },
+    "executable_sections_size": [
+      {
+        "name": "text",
+        "size": 54288,
+        "max_size": 2093056
+      },
+      {
+        "name": "data",
+        "size": 8900,
+        "max_size": 262144
+      }
+    ]
+  },
+  "success": true
+}

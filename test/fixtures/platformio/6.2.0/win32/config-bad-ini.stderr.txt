@@ -1,0 +1,3 @@
+InvalidProjectConfError: Invalid 'C:\pio-fixture\proj\e3\platformio.ini' (project configuration file): 'File contains no section headers.
+file: 'C:\\pio-fixture\\proj\\e3\\platformio.ini', line: 1
+'[env:a\n''

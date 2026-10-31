@@ -1,0 +1,6 @@
+
+*** Found dependency cycle(s):
+  buildprog -> checkprogsize -> .pio\build\uno\firmware.hex -> buildprog
+
+File "C:\pio-fixture\c\packages\tool-scons\scons-local-4.11.1\SCons\Taskmaster\__init__.py", line 1128, in cleanup
+========================== [FAILED] Took 3.79 seconds ==========================

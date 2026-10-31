@@ -1,7 +1,7 @@
 /**
  * Reading esptool's output, for both major versions.
  *
- * Failures are verified against real output (fixtures/esptool): esptool 4
+ * Failures are verified against real output (test/fixtures/esptool): esptool 4
  * prints everything, errors included, on stdout; esptool 5 moves the fatal
  * error to stderr. Both are always read together.
  *
@@ -113,7 +113,8 @@ export function parseWriteSummary(output: string): WriteSummary {
   return {
     written,
     verified: (output.match(/Hash of data verified\./g) ?? []).length,
-    hardReset: /Hard resetting via RTS pin/.test(output),
+    // `with a watchdog` is how S2, S3 and P4 reset themselves over USB-OTG.
+    hardReset: /Hard resetting (?:via RTS pin|with a watchdog)/.test(output),
   };
 }
 
@@ -138,13 +139,29 @@ export interface FailureContext {
   baud?: number;
   exitCode: number | null;
   display: string;
+  /** The port is the chip's own USB (Espressif vendor id), not a bridge. */
+  nativeUsb?: boolean;
 }
 
+const HOLD_BOOT =
+  'Hold the BOOT (IO0) button, press and release EN/RESET, then release BOOT, and call again: that forces download mode by hand.';
+
 const CONNECT_STEPS = [
-  'Hold the BOOT (IO0) button, press and release EN/RESET, then release BOOT, and call again: that forces download mode by hand.',
+  HOLD_BOOT,
   'Use a USB cable that carries data; many cables only charge.',
   'Close anything else using the port (Arduino IDE serial monitor, PuTTY, another MCP host).',
   'Some boards need a 10 uF capacitor between EN and GND for auto-reset to work.',
+];
+
+/**
+ * A chip on its own USB has no DTR/RTS wired to EN and IO0, so the reset that
+ * works over a bridge cannot always work, and download mode can be a different
+ * USB device from the running firmware: the port may change name in between.
+ */
+const NATIVE_USB_STEPS = [
+  `${HOLD_BOOT} Run port_list afterwards: in download mode the chip can appear under a different port.`,
+  'With the chip held in download mode, call again with before: "no-reset" and after: "no-reset" on the port it now shows, then press RESET to run the firmware.',
+  'On a board with two USB sockets, the one labelled UART goes through a bridge chip, which resets reliably.',
 ];
 
 /**
@@ -160,6 +177,39 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
     details: { port: ctx.port, command: ctx.display, exitCode: ctx.exitCode },
   };
   const has = (re: RegExp) => re.test(output);
+
+  // argparse (v4) and click (v5) reject a chip the installed esptool predates
+  // before touching the port. v5 draws a box and wraps, so the wording can span lines.
+  const unknownChip =
+    /argument --chip(?:\/-c)?: invalid choice: '([^']+)'/.exec(output)?.[1] ??
+    /Invalid value for '--chip'[\s\S]{0,40}?'([^']+)'\s+\|?\s*is\s+not\s+one\s+of/.exec(
+      output,
+    )?.[1];
+  if (unknownChip) {
+    return new EmbeddedError(
+      'VERSION_MISMATCH',
+      `This esptool does not know the chip \`${unknownChip}\`.`,
+      {
+        ...base,
+        remediation: [
+          'Omit `chip` to let esptool detect the part, if it can.',
+          'Newer chips need a newer esptool: 4.12 and 5.x cover every chip ESP-IDF 5.5 supports. Update it, or point ESPTOOL_PATH at a newer one, then call esp_doctor with refresh: true.',
+        ],
+      },
+    );
+  }
+
+  // Only POSIX says this; on Windows a port held elsewhere reads "Access is denied".
+  if (has(/Permission denied/)) {
+    return new EmbeddedError('PERMISSION_DENIED', `This user may not open ${ctx.port}.`, {
+      ...base,
+      hint: fatal,
+      remediation: [
+        'On Linux, add yourself to the group that owns the port, then log out and back in: sudo usermod -aG dialout "$USER" (the group is uucp on Arch; ls -l on the port shows it).',
+        'If the device node comes and goes, install the udev rules for the board or disable ModemManager, which can claim new serial ports.',
+      ],
+    });
+  }
 
   if (has(/Could not open \S+, the port is busy or doesn't exist/) || has(/could not open port/i)) {
     if (has(/FileNotFoundError|cannot find the file|No such file or directory/)) {
@@ -187,9 +237,11 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
     return new EmbeddedError('BOOT_MODE', 'The chip answered but is not in download mode.', {
       ...base,
       hint: fatal,
-      remediation: CONNECT_STEPS.slice(0, 1).concat(
-        'If it happens every time, the board auto-reset circuit (DTR/RTS to EN/IO0) is missing or faulty; keep using the BOOT button.',
-      ),
+      remediation: ctx.nativeUsb
+        ? NATIVE_USB_STEPS
+        : CONNECT_STEPS.slice(0, 1).concat(
+            'If it happens every time, the board auto-reset circuit (DTR/RTS to EN/IO0) is missing or faulty; keep using the BOOT button.',
+          ),
       retryable: true,
     });
   }
@@ -209,6 +261,35 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
     );
   }
 
+  // Never answered with --force: that writes firmware the ROM refuses to boot.
+  const revision = /requires chip revision[^\n]*?\(this chip is revision [^)]*\)/.exec(output)?.[0];
+  if (revision) {
+    return new EmbeddedError(
+      'BOARD_MISMATCH',
+      `The firmware does not suit this chip's silicon: it ${revision}.`,
+      {
+        ...base,
+        remediation: [
+          'Lower the minimum revision to match the chip (CONFIG_ESP32<chip>_REV_MIN, under Chip revision in menuconfig) and rebuild. Early ESP32-P4 and ESP32-C5 silicon is the usual case.',
+          'esp_chip_info reports the chip revision.',
+        ],
+      },
+    );
+  }
+  const foreign = /(\S+) is not an (ESP\S+) image\b/.exec(output);
+  if (foreign) {
+    return new EmbeddedError(
+      'BOARD_MISMATCH',
+      `${foreign[1]} was built for a different chip, not the ${foreign[2]} on ${ctx.port}.`,
+      {
+        ...base,
+        remediation: [
+          'Run esp_set_target with the connected chip and rebuild, or flash a build made for it.',
+        ],
+      },
+    );
+  }
+
   if (
     has(/Failed to connect to|No serial data received|Could not connect to an Espressif device/)
   ) {
@@ -216,7 +297,7 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
       ...base,
       hint: fatal,
       remediation: [
-        ...CONNECT_STEPS,
+        ...(ctx.nativeUsb ? [...NATIVE_USB_STEPS, ...CONNECT_STEPS.slice(1)] : CONNECT_STEPS),
         'Check that this port is the ESP board: port_list shows the USB bridge (CP210x, CH340, or Espressif native USB) behind each port.',
       ],
       retryable: true,
@@ -245,7 +326,7 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
 
   if (
     has(
-      /Timed out waiting for packet|Invalid head of packet|Packet content transfer stopped|serial exception|Serial data stream stopped/i,
+      /Timed out waiting for packet|Invalid head of packet|Packet content transfer stopped|serial exception|Serial data stream stopped|device reports readiness to read but returned no data|ClearCommError failed|Write timeout|Protocol error/i,
     )
   ) {
     return new EmbeddedError('FLASH_FAILED', 'The serial link failed during the transfer.', {
@@ -254,7 +335,7 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
       remediation: [
         `Retry at a lower baud rate${ctx.baud && ctx.baud > 115_200 ? ` than ${ctx.baud}` : ''}, e.g. baud: 115200.`,
         'Use a shorter or better USB cable, and avoid unpowered hubs.',
-        'On native-USB chips (ESP32-S3/C3/C6) the port can drop across reset; run port_list and retry on the port it comes back as.',
+        'On native-USB chips (ESP32-S2, S3, C3, C6 and later) the port can drop across reset; run port_list and retry on the port it comes back as.',
       ],
       retryable: true,
     });

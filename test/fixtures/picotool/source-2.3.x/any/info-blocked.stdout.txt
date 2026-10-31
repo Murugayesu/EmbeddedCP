@@ -1,0 +1,9 @@
+No accessible RP-series devices in BOOTSEL mode were found.
+
+but:
+
+RP2040 device at bus 1, address 7 appears to be in BOOTSEL mode, but picotool was unable to
+    connect. You may need to install a driver via Zadig. See Zadig in the README
+    (https://github.com/raspberrypi/picotool#zadig) for more information.
+RP2350 device at bus 1, address 9 appears to have a USB serial connection, so consider -f (or
+    -F) to force reboot in order to run the command.

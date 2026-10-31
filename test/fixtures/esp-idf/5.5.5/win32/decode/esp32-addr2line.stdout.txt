@@ -1,0 +1,2 @@
+0x400d365c: app_main at C:/Users/<user>/AppData/Local/Temp/claude/scratch/proj-esp32/main/hello_world_main.c:18
+0x400db220: main_task at C:/esp/v5.5.5/esp-idf/components/freertos/app_startup.c:187 (discriminator 10)

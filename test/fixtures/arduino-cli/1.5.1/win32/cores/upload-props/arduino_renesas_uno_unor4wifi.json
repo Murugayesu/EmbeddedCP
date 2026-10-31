@@ -1,0 +1,19 @@
+{
+  "fqbn": "arduino:renesas_uno:unor4wifi",
+  "build_properties": [
+    "tools.bossac.upload.params.quiet=",
+    "tools.bossac.upload.params.verbose=-d",
+    "tools.bossac.upload.pattern=\"{path}/{cmd}\" {upload.verbose} --port={serial.port.file} -U -e -w \"{build.path}/{build.project_name}.bin\" -R",
+    "upload.maximum_data_size=32768",
+    "upload.maximum_size=262144",
+    "upload.native_usb=true",
+    "upload.pid=0x1002",
+    "upload.protocol=sam-ba",
+    "upload.tool.default=bossac",
+    "upload.tool=bossac",
+    "upload.transport=",
+    "upload.use_1200bps_touch=true",
+    "upload.vid=0x2341",
+    "upload.wait_for_upload_port=false"
+  ]
+}

@@ -1,0 +1,310 @@
+{
+  "esp8266": {
+    "label": "ESP8266",
+    "boot": 0,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "16MB",
+      "1MB",
+      "256KB",
+      "2MB",
+      "2MB-c1",
+      "4MB",
+      "4MB-c1",
+      "512KB",
+      "8MB"
+    ],
+    "watchdog": false
+  },
+  "esp32": {
+    "label": "ESP32",
+    "boot": 4096,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": false
+  },
+  "esp32s2": {
+    "label": "ESP32-S2",
+    "boot": 4096,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32s3": {
+    "label": "ESP32-S3",
+    "boot": 0,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32c3": {
+    "label": "ESP32-C3",
+    "boot": 0,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32c2": {
+    "label": "ESP32-C2",
+    "boot": 0,
+    "freqs": [
+      "15m",
+      "20m",
+      "30m",
+      "60m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32c6": {
+    "label": "ESP32-C6",
+    "boot": 0,
+    "freqs": [
+      "20m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32c61": {
+    "label": "ESP32-C61",
+    "boot": 0,
+    "freqs": [
+      "20m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32c5": {
+    "label": "ESP32-C5",
+    "boot": 8192,
+    "freqs": [
+      "20m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32e22": {
+    "label": "ESP32-E22",
+    "boot": 0,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32h2": {
+    "label": "ESP32-H2",
+    "boot": 0,
+    "freqs": [
+      "12m",
+      "16m",
+      "24m",
+      "48m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32h21": {
+    "label": "ESP32-H21",
+    "boot": 0,
+    "freqs": [
+      "24m",
+      "48m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32p4": {
+    "label": "ESP32-P4",
+    "boot": 8192,
+    "freqs": [
+      "20m",
+      "26m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32h4": {
+    "label": "ESP32-H4",
+    "boot": 8192,
+    "freqs": [
+      "24m",
+      "48m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  },
+  "esp32s31": {
+    "label": "ESP32-S31",
+    "boot": 8192,
+    "freqs": [
+      "20m",
+      "40m",
+      "80m"
+    ],
+    "sizes": [
+      "128MB",
+      "16MB",
+      "1MB",
+      "2MB",
+      "32MB",
+      "4MB",
+      "64MB",
+      "8MB"
+    ],
+    "watchdog": true
+  }
+}

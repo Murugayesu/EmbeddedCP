@@ -216,6 +216,8 @@ describe('install roots', () => {
     ]);
     expect(arduinoDataDirs(buildOsInfo('linux', { homeDir: '/home/dev' }))).toEqual([
       '/home/dev/.arduino15',
+      '/home/dev/snap/arduino-cli/current/.arduino15',
+      '/home/dev/snap/arduino/current/.arduino15',
     ]);
   });
 

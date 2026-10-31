@@ -1,0 +1,61 @@
+Processing pico (platform: raspberrypi; board: pico; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/raspberrypi/pico.html
+PLATFORM: Raspberry Pi RP2040 (1.20.0) > Raspberry Pi Pico
+HARDWARE: RP2040 133MHz, 264KB RAM, 2MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, jlink, raspberrypi-swd)
+PACKAGES: 
+ - framework-arduino-mbed @ 4.6.0 
+ - tool-rp2040tools @ 1.0.2 
+ - toolchain-gccarmnoneeabi @ 1.90201.191206 (9.2.1)
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 41 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Compiling C:\pio-fixture\b\pico\src\main.cpp.o
+Generating LD script C:\pio-fixture\b\pico\cpp.linker_script.ld
+Compiling C:\pio-fixture\b\pico\FrameworkArduinoVariant\double_tap_usb_boot.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduinoVariant\variant.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\Interrupts.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\Serial.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\Tone.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\USB\PluggableUSBDevice.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\USB\USBCDC.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\USB\USBSerial.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\WMath.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\abi.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\CanMsg.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\CanMsgRingbuffer.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\Common.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\IPAddress.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\PluggableUSB.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\Print.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\Stream.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\api\String.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\arm_hal_random.c.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\as_mbed_library\variant.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\itoa.c.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\main.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\mbed\platform\cxxsupport\mstd_mutex.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\pinToIndex.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\random_seed.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\timer.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\wiring.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\wiring_analog.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\wiring_digital.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\wiring_pulse.cpp.o
+Compiling C:\pio-fixture\b\pico\FrameworkArduino\wiring_shift.cpp.o
+Archiving C:\pio-fixture\b\pico\libFrameworkArduinoVariant.a
+Archiving C:\pio-fixture\b\pico\libFrameworkArduino.a
+Linking C:\pio-fixture\b\pico\firmware.elf
+Generating UF2 image
+elf2uf2 "C:\pio-fixture\b\pico\firmware.elf" "C:\pio-fixture\b\pico\firmware.uf2"
+Checking size C:\pio-fixture\b\pico\firmware.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [==        ]  15.1% (used 40744 bytes from 270336 bytes)
+Flash: [          ]   0.2% (used 4034 bytes from 2097152 bytes)
+Building C:\pio-fixture\b\pico\firmware.bin
+========================= [SUCCESS] Took 9.89 seconds =========================

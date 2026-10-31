@@ -4,8 +4,8 @@
  * Builds a real registrar over a fake MCP server and a real `ToolchainLocator`
  * pointed at a stub executable, so the code under test is the shipped code: only
  * the subprocess and the transport are replaced. Tool output comes from
- * `fixtures/arduino-cli/1.5.1/darwin`, captured from arduino-cli 1.5.1 on macOS,
- * and for uploads from `fixtures/arduino-cli/1.5.1/win32`.
+ * `test/fixtures/arduino-cli/1.5.1/darwin`, captured from arduino-cli 1.5.1 on macOS,
+ * and for uploads from `test/fixtures/arduino-cli/1.5.1/win32`.
  */
 
 import { readFileSync } from 'node:fs';
@@ -27,17 +27,34 @@ import type { CapturedTool } from '../../../helpers/fake-mcp-server.js';
 import { createFakeServer } from '../../../helpers/fake-mcp-server.js';
 import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 
-const FIXTURE_DIR = new URL('../../../../fixtures/arduino-cli/1.5.1/darwin/', import.meta.url);
+const FIXTURE_DIR = new URL('../../../fixtures/arduino-cli/1.5.1/darwin/', import.meta.url);
 
 export function fixture(name: string): string {
   return readFileSync(new URL(name, FIXTURE_DIR), 'utf8');
 }
 
-const WIN32_FIXTURE_DIR = new URL('../../../../fixtures/arduino-cli/1.5.1/win32/', import.meta.url);
+const WIN32_FIXTURE_DIR = new URL('../../../fixtures/arduino-cli/1.5.1/win32/', import.meta.url);
 
 /** Output recorded on Windows 11 for the upload work; provenance is in that directory's README. */
 export function win32Fixture(name: string): string {
   return readFileSync(new URL(name, WIN32_FIXTURE_DIR), 'utf8');
+}
+
+const CORE_FIXTURE_DIR = new URL('cores/', WIN32_FIXTURE_DIR);
+
+/** A real failing build of a provoking sketch, named `<board>.<kind>`. */
+export function coreFailure(name: string): string {
+  return readFileSync(new URL(`failures/${name}.json`, CORE_FIXTURE_DIR), 'utf8');
+}
+
+/** A real successful Blink build for one board. */
+export function coreOk(name: string): string {
+  return readFileSync(new URL(`ok/${name}.json`, CORE_FIXTURE_DIR), 'utf8');
+}
+
+/** The upload properties a real core reported through `board details`. */
+export function coreProps(name: string): string {
+  return readFileSync(new URL(`upload-props/${name}.json`, CORE_FIXTURE_DIR), 'utf8');
 }
 
 export interface FakeBuildOptions {

@@ -4,6 +4,7 @@
  */
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   arduinoIdeCandidates,
   arduinoIdeSpec,
   idePackageJsonPath,
+  listIdeInstalls,
   preferredInstallOrder,
   readIdeVersion,
 } from '../../../../../src/adapters/arduino/ide/install.js';
@@ -51,8 +53,33 @@ describe('install locations', () => {
     );
   });
 
-  it('has no fixed location on Linux (an AppImage lives anywhere)', () => {
-    expect(arduinoIdeCandidates(buildOsInfo('linux'))).toEqual([]);
+  it('looks in the usual Linux unpack locations [R]', () => {
+    const linux = buildOsInfo('linux', { homeDir: '/home/u' });
+    expect(arduinoIdeCandidates(linux)).toContain('/opt/arduino-ide/arduino-ide');
+    expect(arduinoIdeCandidates(linux)).toContain('/home/u/arduino-ide/arduino-ide');
+  });
+
+  it('reads a Linux AppImage version from its release name, without running it', async () => {
+    const linux = buildOsInfo('linux', { homeDir: '/home/u' });
+    await expect(
+      readIdeVersion('/home/u/Downloads/arduino-ide_2.3.6_Linux_64bit.AppImage', linux),
+    ).resolves.toBe('2.3.6');
+  });
+
+  it('finds an AppImage in a download folder, and ignores other AppImages', async () => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-ide-linux-'));
+    try {
+      await fs.mkdir(path.join(home, 'Downloads'));
+      const image = path.join(home, 'Downloads', 'arduino-ide_2.3.6_Linux_64bit.AppImage');
+      await fs.writeFile(image, '');
+      await fs.writeFile(path.join(home, 'Downloads', 'Obsidian-1.5.3.AppImage'), '');
+      const linux = buildOsInfo('linux', { homeDir: home });
+      // The host's own separators, because this reads a real temp directory.
+      const installs = await listIdeInstalls({ ...linux, path });
+      expect(installs).toEqual([{ path: image, version: '2.3.6' }]);
+    } finally {
+      await fs.rm(home, { recursive: true, force: true });
+    }
   });
 
   it('prefers the install whose version is running, then the newest', () => {

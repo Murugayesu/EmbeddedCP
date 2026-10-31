@@ -1,0 +1,50 @@
+{
+    "version": "1.1",
+    "layout": [
+        {
+            "name": "DIRAM",
+            "total": 191344,
+            "used": 48608,
+            "free": 142736,
+            "parts": {
+                ".text": {
+                    "size": 40096
+                },
+                ".data": {
+                    "size": 4744
+                },
+                ".bss": {
+                    "size": 3768
+                }
+            }
+        },
+        {
+            "name": "Flash Code",
+            "total": 0,
+            "used": 33404,
+            "free": 0,
+            "parts": {
+                ".text": {
+                    "size": 33404
+                }
+            }
+        },
+        {
+            "name": "Flash Data",
+            "total": 0,
+            "used": 21416,
+            "free": 0,
+            "parts": {
+                ".rodata": {
+                    "size": 21000
+                },
+                ".appdesc": {
+                    "size": 256
+                },
+                ".init_array": {
+                    "size": 160
+                }
+            }
+        }
+    ]
+}

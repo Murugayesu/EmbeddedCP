@@ -8,7 +8,7 @@
  *
  * Every pattern was written against real output from STM32CubeIDE 1.19.0 on
  * Windows building ST's GPIO_IOToggle example (fixtures under
- * `fixtures/stm32cubeprogrammer/cubeide-headless-1.19.0/win32/`): GCC prints
+ * `test/fixtures/stm32cubeprogrammer/cubeide-headless-1.19.0/win32/`): GCC prints
  * absolute paths with a drive letter for linked sources and paths relative to
  * the configuration directory for the rest, and the linker reports an
  * undefined reference as `file:line:(section+offset): message`.

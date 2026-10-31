@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/esp32/tools/esp-rv32/2601/bin/../lib/gcc/riscv32-esp-elf/14.2.0/../../../../riscv32-esp-elf/bin/ld.exe: <BUILD>\\sketch\\LinkErr.ino.cpp.o: in function `setup()':\r\n<SKETCHES>\\LinkErr/LinkErr.ino:2:(.text._Z5setupv+0x0): undefined reference to `notDefinedAnywhere()'\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp32:esp32",
+      "version": "3.3.12"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

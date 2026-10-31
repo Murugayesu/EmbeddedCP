@@ -74,10 +74,29 @@ const IDF_OWNED = [
   'IDF_PATH',
   'IDF_TOOLS_PATH',
   'IDF_PYTHON_ENV_PATH',
+  'IDF_COMPONENT_LOCAL_STORAGE_URL',
   'OPENOCD_SCRIPTS',
   'ESP_ROM_ELF_DIR',
   'IDF_VERSION',
   'ESP_IDF_VERSION',
+  // A leftover IDF_TARGET makes cmake refuse any project set to another chip.
+  'IDF_TARGET',
+];
+
+/**
+ * esptool reads these as defaults, so a value left in the host environment would
+ * change a write in a way the dry-run command does not show (`ESPTOOL_FS` alone
+ * would rewrite the image header's flash size).
+ */
+const ESPTOOL_DEFAULTS = [
+  'ESPTOOL_CHIP',
+  'ESPTOOL_PORT',
+  'ESPTOOL_BAUD',
+  'ESPTOOL_BEFORE',
+  'ESPTOOL_AFTER',
+  'ESPTOOL_FF',
+  'ESPTOOL_FM',
+  'ESPTOOL_FS',
 ];
 
 /** The shell's `${PATH}` placeholder, spelled so it is not mistaken for a template. */
@@ -133,16 +152,37 @@ export function parsePowerShellActivation(text: string): ParsedEnv {
 }
 
 /**
- * Reads a POSIX activation script of `export KEY="value"` lines.
+ * Reads a POSIX activation script.
  *
- * [R] Written from the shape of ESP-IDF's own `export.sh` output, not from an
- * EIM script captured on macOS or Linux; the Windows script is the only one
- * seen so far.
+ * EIM's `activate_idf_<version>.sh` does not hold `export KEY=value` lines: its
+ * template keeps the variables as `KEY:value` in the heredoc of a
+ * `get_env_var_pairs` function and exports them in a loop, while `export
+ * PATH="...:$PATH"` sits indented inside `add_to_path`. Plain `export` lines are
+ * still read for hand-written scripts in the same role.
+ *
+ * [R] Written from `activate_idf_template.sh` and `format_bash_env_pairs` in
+ * espressif/idf-im-ui; no script generated on macOS or Linux has been parsed.
  */
 export function parseShellActivation(text: string): ParsedEnv {
   const vars: Record<string, string> = {};
   const warnings: string[] = [];
   let pathEntries: string[] = [];
+  const heredoc =
+    /get_env_var_pairs\(\)\s*\{\s*\n\s*cat\s*<<\s*'EOF'\r?\n([\s\S]*?)\r?\nEOF\b/.exec(text)?.[1];
+  for (const line of (heredoc ?? '').split(/\r?\n/)) {
+    // Split on the first colon only: values such as file:///... hold more.
+    const colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    const key = line.slice(0, colon).trim();
+    const value = line.slice(colon + 1).trim();
+    if (!ENV_NAME.test(key)) continue;
+    // The script later evals these, so a $ here would be expanded by the shell.
+    if (value.includes('$') || value.includes('`')) {
+      warnings.push(`Skipped ${key}: its value is not a plain literal.`);
+      continue;
+    }
+    vars[key] = value;
+  }
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*export\s+([A-Za-z_][A-Za-z0-9_]*)=(?:"([^"]*)"|'([^']*)'|(\S*))\s*$/.exec(line);
     if (!m) continue;
@@ -155,7 +195,10 @@ export function parseShellActivation(text: string): ParsedEnv {
       continue;
     }
     if (value.includes('$') || value.includes('`')) {
-      warnings.push(`Skipped ${key}: its value is not a plain literal.`);
+      // EIM computes its version variables at run time; env-cache fills those in.
+      if (key !== 'ESP_IDF_VERSION' && key !== 'IDF_VERSION') {
+        warnings.push(`Skipped ${key}: its value is not a plain literal.`);
+      }
       continue;
     }
     vars[key] = value;
@@ -210,7 +253,13 @@ export function buildChildEnv(
   host: NodeJS.ProcessEnv,
   captured: Pick<CapturedEnv, 'vars' | 'pathEntries'>,
 ): Record<string, string> {
-  const drop = new Set([...MSYS_VARIABLES, ...PYTHON_POISON, ...IDF_OWNED, 'PATH']);
+  const drop = new Set([
+    ...MSYS_VARIABLES,
+    ...PYTHON_POISON,
+    ...IDF_OWNED,
+    ...ESPTOOL_DEFAULTS,
+    'PATH',
+  ]);
   const isWin = os.platform === 'win32';
   const norm = (k: string) => (isWin ? k.toUpperCase() : k);
   const dropNorm = new Set([...drop].map(norm));

@@ -10,9 +10,10 @@
 
 import { z } from 'zod';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
+import { assertAdditionalUrls } from '../board-manager.js';
 import type { BoardDetails, BoardListing, DetectedPort } from '../wire.js';
 import type { ArduinoToolDeps } from './deps.js';
-import { callOptions, truncationNote } from './deps.js';
+import { additionalUrlsField, callOptions, truncationNote } from './deps.js';
 
 const LIST_TIMEOUT_MS = 30_000;
 const DETAILS_TIMEOUT_MS = 30_000;
@@ -84,13 +85,16 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
     input: z.object({
       fqbn: z.string().min(1).describe('Fully qualified board name, e.g. arduino:avr:uno.'),
       full: z.boolean().optional().describe('Include every build property the platform defines.'),
+      additionalUrls: additionalUrlsField,
     }),
     summarize: (data: BoardDetails) => summarizeDetails(data),
     handler: async (args, tool): Promise<BoardDetails> => {
-      const { cli } = await deps.runtime.require();
+      const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
+      const { cli, indexes } = await deps.runtime.require();
       return cli.boardDetails(args.fqbn, {
         ...callOptions(tool, DETAILS_TIMEOUT_MS),
         ...(args.full ? { full: true } : {}),
+        additionalUrls: indexes.forCall({ explicit }),
       });
     },
   });
@@ -100,21 +104,33 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
     title: 'Search known boards',
     description:
       'Searches every board the installed cores provide, returning their FQBNs. ' +
-      'Use this to turn a board name a user typed into the FQBN the other tools need.',
+      'Use this to turn a board name a user typed into the FQBN the other tools need. With ' +
+      'includeNotInstalled it also searches cores that are in a Board Manager index but not ' +
+      'installed, which shows which core to install for a board.',
     input: z.object({
       query: z
         .string()
         .optional()
         .describe('Substring of the board name, e.g. "uno". Omit to list every board.'),
       showHidden: z.boolean().optional().describe('Include boards a platform marks as hidden.'),
+      includeNotInstalled: z
+        .boolean()
+        .optional()
+        .describe('Also search indexed cores that are not installed. Their boards have no FQBN.'),
+      additionalUrls: additionalUrlsField,
     }),
     summarize: (data: SearchBoardsData) => summarizeSearch(data),
     handler: async (args, tool): Promise<SearchBoardsData> => {
-      const { cli } = await deps.runtime.require();
-      const all = await cli.boardListAll(args.query, {
+      const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
+      const { cli, indexes } = await deps.runtime.require();
+      const options = {
         ...callOptions(tool, LIST_TIMEOUT_MS),
         ...(args.showHidden ? { showHidden: true } : {}),
-      });
+        additionalUrls: indexes.forCall({ explicit }),
+      };
+      const all = args.includeNotInstalled
+        ? await cli.boardSearch(args.query, options)
+        : await cli.boardListAll(args.query, options);
       const boards = all.slice(0, MAX_BOARD_RESULTS);
       const note = truncationNote(boards.length, all.length, 'boards');
       return { boards, total: all.length, ...(note ? { note } : {}) };
@@ -202,12 +218,14 @@ function summarizeSearch(data: SearchBoardsData): string {
   if (data.boards.length === 0) {
     return [
       'No board matched.',
-      'Only boards from installed cores are listed; install the core first with arduino_install_core.',
+      'Only boards from installed cores are listed by default. Search again with ' +
+        'includeNotInstalled: true, then install the core with arduino_install_core.',
     ].join('\n');
   }
-  const lines = data.boards.map(
-    (b) =>
-      `- ${b.fqbn ?? 'no FQBN'} — ${b.name ?? 'unnamed'}${b.installed ? '' : ' (core not installed)'}`,
+  const lines = data.boards.map((b) =>
+    b.fqbn
+      ? `- ${b.fqbn} — ${b.name ?? 'unnamed'}${b.installed ? '' : ' (core not installed)'}`
+      : `- ${b.name ?? 'unnamed'} — install core ${b.platformId ?? 'unknown'} to get its FQBN`,
   );
   return [`${data.total} board(s) matched:`, ...lines, data.note ?? '']
     .filter((line) => line.length > 0)

@@ -8,9 +8,8 @@
  * console launcher of STM32CubeIDE, used only for headless builds. A process
  * lister is used to name whatever is holding an ST-Link when the probe is busy.
  *
- * OpenOCD is deliberately not used. The core OPENOCD spec finds ESP-IDF's fork
- * first, which has no STM32 targets worth trusting, and driving OpenOCD well
- * needs a per-family target script the CLI here works out for itself.
+ * OpenOCD is not used by this adapter: the CLI works out each family for itself.
+ * A user without ST's tools has `src/adapters/probe` instead.
  */
 
 import type { OsInfo } from '../../core/os/platform.js';
@@ -18,6 +17,8 @@ import type { ToolSpec, VersionedLocation } from '../../core/toolchain/locator.j
 import { versionDir } from '../../core/toolchain/locator.js';
 
 const CLI_NAME = 'STM32_Programmer_CLI';
+/** The stm32duino upload script calls this wrapper on Linux, and only there. [R] */
+const LINUX_WRAPPER = 'STM32_Programmer.sh';
 
 function programFiles(os: OsInfo): string[] {
   return [
@@ -35,74 +36,101 @@ function programmerCandidates(os: OsInfo): string[] {
     );
   }
   if (os.platform === 'darwin') {
-    // [R] From ST's installer documentation (UM2237); `MacOs` is spelled that way there.
-    return [
-      j(
-        '/Applications',
-        'STMicroelectronics',
-        'STM32Cube',
-        'STM32CubeProgrammer',
-        'STM32CubeProgrammer.app',
-        'Contents',
-        'MacOs',
-        'bin',
-        CLI_NAME,
-      ),
-    ];
+    // [R] ST's command-line documentation: the Intel build keeps the CLI in
+    // `MacOs/bin` (spelled that way) and the Apple Silicon build in `Resources/bin`.
+    const app = j(
+      '/Applications',
+      'STMicroelectronics',
+      'STM32Cube',
+      'STM32CubeProgrammer',
+      'STM32CubeProgrammer.app',
+      'Contents',
+    );
+    return [j(app, 'Resources', 'bin', CLI_NAME), j(app, 'MacOs', 'bin', CLI_NAME)];
   }
-  // [R] The Linux installer's default, under the user's home directory.
-  return [
-    j(os.homeDir, 'STMicroelectronics', 'STM32Cube', 'STM32CubeProgrammer', 'bin', CLI_NAME),
-    j('/usr/local', 'STMicroelectronics', 'STM32Cube', 'STM32CubeProgrammer', 'bin', CLI_NAME),
+  // [R] The installer's default depends on who runs it: a normal user gets their
+  // home directory (the path the stm32duino upload script looks in), root gets
+  // /usr/local (ST forum reports). /opt/stm32cubeprog is the distribution
+  // packaging stm32duino also searches. Not seen on a real Linux machine.
+  const roots = [
+    j(os.homeDir, 'STMicroelectronics', 'STM32Cube', 'STM32CubeProgrammer', 'bin'),
+    j('/usr/local', 'STMicroelectronics', 'STM32Cube', 'STM32CubeProgrammer', 'bin'),
+    j('/opt', 'stm32cubeprog', 'bin'),
   ];
+  return roots.flatMap((root) => [j(root, CLI_NAME), j(root, LINUX_WRAPPER)]);
 }
 
-/** STM32CubeIDE installs side by side as `STM32CubeIDE_<version>`. */
+/**
+ * STM32CubeIDE installs side by side as `STM32CubeIDE_<version>`. On Linux a
+ * root install goes under /opt/st and a user install under ~/st. [R]
+ */
 function cubeIdeRoots(os: OsInfo): string[] {
   if (os.platform === 'win32') return ['C:\\ST'];
-  if (os.platform === 'linux') return ['/opt/st'];
+  if (os.platform === 'linux') return ['/opt/st', os.path.join(os.homeDir, 'st')];
   return [];
 }
+
+const CLT_SUBDIR = ['STM32CubeProgrammer', 'bin'];
 
 function programmerVersioned(os: OsInfo): VersionedLocation[] {
   if (os.platform === 'win32') {
     // Verified: C:\ST\STM32CubeIDE_1.19.0\STM32CubeIDE\plugins\
     //   com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32_2.2.200.202503041107\tools\bin
     // The `.win32_` tag keeps the sibling `.jar` of the same name out.
-    return cubeIdeRoots(os).map((root) => ({
-      root,
-      prefix: 'STM32CubeIDE_',
-      subdir: [
-        'STM32CubeIDE',
-        'plugins',
-        versionDir('com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32_'),
-        'tools',
-        'bin',
-      ],
-      binaryNames: [`${CLI_NAME}.exe`],
-    }));
+    return [
+      ...cubeIdeRoots(os).map((root) => ({
+        root,
+        prefix: 'STM32CubeIDE_',
+        subdir: [
+          'STM32CubeIDE',
+          'plugins',
+          versionDir('com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32_'),
+          'tools',
+          'bin',
+        ],
+        binaryNames: [`${CLI_NAME}.exe`],
+      })),
+      // [R] STM32CubeCLT, ST's headless bundle, from forum reports of its layout.
+      {
+        root: 'C:\\ST',
+        prefix: 'STM32CubeCLT_',
+        subdir: CLT_SUBDIR,
+        binaryNames: [`${CLI_NAME}.exe`],
+      },
+    ];
   }
   if (os.platform === 'linux') {
     // [R] Layout inferred from the Windows install; not seen on Linux.
-    return cubeIdeRoots(os).map((root) => ({
-      root,
-      prefix: 'stm32cubeide_',
-      subdir: [
-        'plugins',
-        versionDir('com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.linux64_'),
-        'tools',
-        'bin',
-      ],
-      binaryNames: [CLI_NAME],
-    }));
+    return [
+      ...cubeIdeRoots(os).map((root) => ({
+        root,
+        prefix: 'stm32cubeide_',
+        subdir: [
+          'plugins',
+          versionDir('com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.linux64_'),
+          'tools',
+          'bin',
+        ],
+        binaryNames: [CLI_NAME],
+      })),
+      // [R] /opt/st/stm32cubeclt_1.19.0, from a Docker recipe on ST's forum.
+      { root: '/opt/st', prefix: 'stm32cubeclt_', subdir: CLT_SUBDIR, binaryNames: [CLI_NAME] },
+    ];
   }
-  return [];
+  // [R] The app bundle has one `plugins` directory and no versioned parent. The
+  // plugin names are inferred from the Windows and Linux pattern, not seen.
+  return ['macos64_', 'macosaarch64_'].map((tag) => ({
+    root: '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+    prefix: `com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.${tag}`,
+    subdir: ['tools', 'bin'],
+    binaryNames: [CLI_NAME],
+  }));
 }
 
 export const STM32_PROGRAMMER_CLI: ToolSpec = {
   // Matches the `toolPaths` config key, so a configured path reaches the locator.
   id: 'stm32-programmer-cli',
-  binaryNames: [CLI_NAME],
+  binaryNames: [CLI_NAME, LINUX_WRAPPER],
   overrideEnv: 'STM32_PROGRAMMER_CLI_PATH',
   candidates: programmerCandidates,
   versionedCandidates: programmerVersioned,

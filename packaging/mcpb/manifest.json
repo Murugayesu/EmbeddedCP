@@ -1,0 +1,70 @@
+{
+  "manifest_version": "0.3",
+  "name": "embedded-mcp",
+  "display_name": "Embedded MCP",
+  "version": "0.1.0",
+  "description": "Discover boards, build firmware, flash it and read serial output using the toolchains you already have.",
+  "long_description": "Lets an AI assistant work with real hardware by driving the embedded toolchains already installed on your computer: Arduino, ESP32 and ESP-IDF, STM32, Raspberry Pi Pico, MicroPython, PlatformIO, probe-rs and Raspberry Pi boards.\n\nThe server only builds and flashes from the project folders you choose here. It installs no toolchain itself. Run it once and it reports what it found on your machine, with install steps for anything missing.",
+  "author": {
+    "name": "embedded-mcp contributors"
+  },
+  "license": "MIT",
+  "keywords": [
+    "embedded",
+    "firmware",
+    "arduino",
+    "esp32",
+    "stm32",
+    "raspberry-pi",
+    "micropython",
+    "platformio"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/index.js"],
+      "env": {
+        "EMBEDDED_MCP_PROJECT_ROOTS": "${user_config.project_root}:${user_config.more_project_roots}",
+        "EMBEDDED_MCP_ADAPTERS": "${user_config.adapters}"
+      },
+      "platform_overrides": {
+        "win32": {
+          "env": {
+            "EMBEDDED_MCP_PROJECT_ROOTS": "${user_config.project_root};${user_config.more_project_roots}"
+          }
+        }
+      }
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "project_root": {
+      "type": "directory",
+      "title": "Project folder",
+      "description": "The folder holding your firmware projects. The server refuses to build or flash anything outside the folders you allow.",
+      "required": true
+    },
+    "more_project_roots": {
+      "type": "string",
+      "title": "More project folders",
+      "description": "Optional. Extra folders to allow, as full paths. Separate them with ; on Windows and : on macOS and Linux.",
+      "required": false,
+      "default": ""
+    },
+    "adapters": {
+      "type": "string",
+      "title": "Toolchains to enable",
+      "description": "auto enables everything. To limit the tool list, give a comma-separated list from: arduino, espidf, stm32, platformio, pico, micropython, probe, rpi.",
+      "required": false,
+      "default": "auto"
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=22"
+    }
+  }
+}

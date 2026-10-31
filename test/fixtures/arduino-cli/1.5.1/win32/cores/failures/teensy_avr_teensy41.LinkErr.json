@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: <BUILD>\\sketch\\LinkErr.ino.cpp.o: in function `setup':\r\n<SKETCHES>\\LinkErr/LinkErr.ino:2:(.text.setup+0x0): undefined reference to `notDefinedAnywhere()'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: (_Z18notDefinedAnywherev): Unknown destination type (ARM/Thumb) in <BUILD>\\sketch\\LinkErr.ino.cpp.o\r\n<SKETCHES>\\LinkErr/LinkErr.ino:2:(.text.setup+0x0): dangerous relocation: unsupported relocation\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "teensy:avr",
+      "version": "1.62.0"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

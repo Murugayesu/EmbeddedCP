@@ -2,7 +2,7 @@
  * Turning `idf.py build` output into diagnostics, sizes and hints.
  *
  * Written against output recorded from ESP-IDF 5.5.5 on Windows
- * (fixtures/esp-idf/5.5.5/win32). What that taught:
+ * (test/fixtures/esp-idf/5.5.5/win32). What that taught:
  *
  *   - gcc and ld messages arrive on **stdout** (ninja relays them); CMake errors,
  *     idf.py's HINT block and the "ninja failed" line arrive on **stderr**. Both

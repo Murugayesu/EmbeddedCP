@@ -2,14 +2,16 @@
  * The STM32 toolchain adapter.
  *
  * Drives ST's own tools: STM32_Programmer_CLI for every device operation
- * through an ST-Link (list, identify, flash, erase, reset) and STM32CubeIDE's
- * headless builder for builds. Six tools, because some clients cap the total
+ * (list, identify, flash, erase, reset) through an ST-Link, or with no probe
+ * through the chip's USB DFU or UART bootloader, and STM32CubeIDE's headless
+ * builder for builds. Six tools, because some clients cap the total
  * across every server a user has installed. There is no stm32_doctor tool:
  * stm32_list_probes reports where the toolchain was found and what is attached,
  * and the full report is available through `ToolchainAdapter.doctor`.
  *
  * Never exposed, by design: readout protection level 2, option-byte and OTP
- * writes, RDP regression, and free-form CLI arguments or debugger commands.
+ * writes, RDP regression, external loaders, and free-form CLI arguments or
+ * debugger commands.
  */
 
 import type { DoctorReport } from '../../core/diagnostics.js';

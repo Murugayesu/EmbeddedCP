@@ -1,15 +1,23 @@
 /**
- * Identifying the AVR chip on an Arduino board, and its bootloader, through
- * that bootloader.
+ * What the bootloader on an AVR Arduino says about itself and the flash.
  *
- * The question this answers is usually "is this board what it says it is?".
- * What a serial bootloader can tell, and this reports: the device signature
- * (which part the silicon claims to be), the bootloader's own version reply,
- * and a full read of the flash, from which the boot section is compared byte
- * for byte with the stock bootloader the board's core ships and the sketch is
- * measured and hashed. What it cannot tell: the fuses and lock bits. Optiboot
- * does not implement fuse reads and avrdude reads 0x00 or garbage through it,
- * so they are reported as unreadable rather than shown.
+ * What a serial bootloader can tell, and this reports: the signature the
+ * bootloader answers with, its own version reply, and a full read of the flash,
+ * from which the boot section is compared byte for byte with the stock bootloader
+ * the board's core ships and the sketch is measured and hashed.
+ *
+ * What it cannot tell is which chip is on the board. Optiboot answers STK_READ_SIGN
+ * with constants fixed when it was compiled (`optiboot.c`: "READ SIGN - return what
+ * Avrdude wants to hear", then `putch(SIGNATURE_0)`), never from the signature row.
+ * So the value names the part the bootloader was built for. On a real board this
+ * tool reported 1E 95 0F, an ATmega328P, while a sketch reading the signature row
+ * on the same chip got 1E 95 16, an ATmega328PB. Hence `chipIdentity.confirmed` is
+ * always false, and a match is reported as agreeing with the FQBN, nothing more.
+ * Only a sketch reading the signature row, or an ISP programmer, can see the chip.
+ *
+ * It cannot tell the fuses and lock bits either. Optiboot does not implement fuse
+ * reads and avrdude reads 0x00 or garbage through it, so they are reported as
+ * unreadable rather than shown.
  *
  * Tier `none`: it writes nothing (`-n`, and an allowlisted argv with only `r`
  * operations, see `chip/avrdude-read.ts`). It is not read-only in the
@@ -17,9 +25,9 @@
  * its sketch. It runs under a 'probe' lease so our own open monitor is paused
  * rather than fought, as `esp_chip_info` does.
  *
- * Port resolution follows `arduino_upload`: explicit, or inferred only when
- * exactly one connected board matches the FQBN. `inferPort` and `assertPort`
- * are copied from `upload.ts`, which does not export them.
+ * A real run needs the port named, as `arduino_upload` does: nothing here writes,
+ * but opening the port resets the board it finds. A dry run can suggest the one
+ * connected board that matches the FQBN.
  */
 
 import fs from 'node:fs/promises';
@@ -27,7 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
-import { toCliPath } from '../../../core/os/ports.js';
+import { isValidPortName, toCliPath } from '../../../core/os/ports.js';
 import type { ResolvedExecutable, RunResult } from '../../../core/process/runner.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolContext, ToolRegistrar } from '../../../mcp/registrar.js';
@@ -47,13 +55,14 @@ import {
   boardPropertiesArgv,
   parseBuildProperties,
   planFromProperties,
+  refuseOtherFamilies,
 } from '../chip/board.js';
 import type { HexImage } from '../chip/intel-hex.js';
 import { fillImage, parseIntelHex } from '../chip/intel-hex.js';
 import type { AvrPart } from '../chip/parts.js';
 import { bootSectionBytes, formatSignature, partByMcu, partBySignature } from '../chip/parts.js';
 import { isInside } from '../paths.js';
-import { findSuspectedPortHolders } from '../port-holder.js';
+import { findSuspectedPortHolders, isArduinoSerialMonitor } from '../port-holder.js';
 import type { DetectedPort } from '../wire.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { callOptions } from './deps.js';
@@ -69,7 +78,12 @@ const PROBE_PORT_WAIT_MS = 30_000;
  * attempts on a board that never answers; the flash read is added on top.
  */
 const BASE_TIMEOUT_MS = 60_000;
-const MAX_PORT_LENGTH = 256;
+
+const CHIP_IDENTITY_NOTE =
+  'This is the signature the bootloader reports, not one read from the chip: Optiboot returns a ' +
+  'fixed value built into it, so this cannot confirm which chip is on the board. A sketch ' +
+  'reading the signature row (boot_signature_byte_get() in <avr/boot.h>) or an ISP programmer ' +
+  'is needed for that.';
 
 export interface ChipInfoData {
   executed: boolean;
@@ -86,14 +100,20 @@ export interface ChipInfoData {
   /** Opening the port toggles DTR, which resets the board into its bootloader. */
   resetsBoard: true;
   readFlash: boolean;
+  /** Always unconfirmed: a bootloader cannot show which chip is present. See the docblock. */
+  chipIdentity: { confirmed: false; note: string };
+  /** What the bootloader answered, which is fixed when it is built, not read from the chip. */
   signature?: {
+    source: 'bootloader';
     bytes: string;
     formatted: string;
+    /** The part this value names, which is the part the bootloader was built for. */
     part?: string;
     avrdudeGuess?: string;
     expected?: string;
     expectedPart?: string;
-    matches?: boolean;
+    /** The bootloader's answer agrees with the FQBN. Says nothing about the chip. */
+    bootloaderMatchesFqbn?: boolean;
     /** All 0x00 or 0xFF: nothing answered the signature read sensibly. */
     invalid: boolean;
   };
@@ -116,15 +136,19 @@ export interface ChipInfoData {
 export function registerChipInfoTool(reg: ToolRegistrar, deps: ArduinoToolDeps): void {
   reg.tool({
     name: 'arduino_chip_info',
-    title: 'Identify the AVR chip and bootloader on an Arduino board',
+    title: 'Read what the bootloader on an AVR Arduino reports',
     description:
-      'Reads, through the serial bootloader and with avrdude, the device signature of an AVR ' +
-      'Arduino (UNO, Nano, Mega and similar) and checks it is the chip the FQBN expects; ' +
+      'AVR boards only; for other chips use esp_chip_info, stm32_info or pico_info. ' +
+      'Reads, through the serial bootloader and with avrdude, the signature that the bootloader ' +
+      'of an AVR Arduino (UNO, Nano, Mega and similar) reports, and compares it with the FQBN; ' +
       'optionally reads the whole flash to compare the bootloader byte for byte with the ' +
-      "core's stock bootloader and to size and hash the sketch. Writes nothing, but opening " +
-      'the port resets the board and restarts its sketch. Fuses and lock bits cannot be read ' +
-      'through a serial bootloader and are not reported as read. Use it to check whether a ' +
-      'board carries the expected chip and an unmodified bootloader.',
+      "core's stock bootloader and to size and hash the sketch. This does NOT identify the " +
+      'physical chip: Optiboot returns a fixed value built into it, so a board with a different ' +
+      'chip can report the expected signature. Identifying the chip needs a sketch reading the ' +
+      'signature row, or an ISP programmer. Writes nothing, but opening the port resets the ' +
+      'board and restarts its sketch. Fuses and lock bits cannot be read through a serial ' +
+      'bootloader and are not reported as read. Use it to check whether a board carries an ' +
+      'unmodified bootloader.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -135,11 +159,13 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: ArduinoToolDeps):
       port: z
         .string()
         .optional()
-        .describe('Serial port, e.g. COM5 or /dev/cu.usbmodem1101. Required if two boards match.'),
+        .describe(
+          'Serial port, e.g. COM5 or /dev/cu.usbmodem1101. Required to open a board: a dry run can suggest one.',
+        ),
       fqbn: z
         .string()
         .optional()
-        .describe('Board the chip is checked against. Default arduino:avr:uno.'),
+        .describe('Board the reported signature is compared with. Default arduino:avr:uno.'),
       readFlash: z
         .boolean()
         .optional()
@@ -173,6 +199,8 @@ async function chipInfo(
 ): Promise<ChipInfoData> {
   const { ctx } = deps;
   const fqbn = assertFqbn(args.fqbn ?? DEFAULT_FQBN);
+  refuseOtherFamilies(fqbn);
+  const namedPort = args.port ? assertPort(args.port) : undefined;
   const { cli } = await deps.runtime.require();
 
   const { name, plan } = await boardPlan(deps, cli.executable, fqbn, tool);
@@ -184,7 +212,7 @@ async function chipInfo(
       `The avrdude that ${fqbn} uses is not installed at ${plan.avrdudePath}, or does not run.`,
       {
         remediation: [
-          `Reinstall the board's core with arduino_core_install; it brings its avrdude with it.`,
+          `Reinstall the board's core with arduino_install_core; it brings its avrdude with it.`,
           'Run arduino_doctor to check the installation.',
         ],
         details: { fqbn, avrdude: plan.avrdudePath },
@@ -193,8 +221,8 @@ async function chipInfo(
   }
   await assertFile(plan.configPath, 'avrdude configuration', fqbn);
 
-  const resolved = args.port
-    ? { port: assertPort(args.port), source: 'argument' as const }
+  const resolved = namedPort
+    ? { port: namedPort, source: 'argument' as const }
     : {
         port: inferPort(await cli.boardList({}, callOptions(tool, PORT_LIST_TIMEOUT_MS)), fqbn),
         source: 'detected' as const,
@@ -239,6 +267,7 @@ async function chipInfo(
     command: displayCommand(avrdude.path, argv),
     resetsBoard: true,
     readFlash,
+    chipIdentity: { confirmed: false, note: CHIP_IDENTITY_NOTE },
     fuses: {
       readable: false,
       stockValues: plan.fuses,
@@ -251,6 +280,19 @@ async function chipInfo(
     notes,
   };
   if (args.dryRun === true) return data;
+  // Reading writes nothing, but opening the port resets whichever board is there,
+  // and matching an FQBN is not the same as being the board the caller meant.
+  if (resolved.source === 'detected') {
+    throw new EmbeddedError(
+      'PORT_AMBIGUOUS',
+      `${resolved.port} matches ${fqbn}, but no port was named, so nothing was opened.`,
+      {
+        hint: 'Opening the port resets the board on it.',
+        remediation: [`If that is the board you mean, call again with \`port\` set to it.`],
+        details: { suggestedPort: resolved.port, fqbn },
+      },
+    );
+  }
 
   const stock = readFlash ? await loadStockBootloader(plan, notes) : undefined;
   const timeoutMs = BASE_TIMEOUT_MS + (readFlash && part ? flashReadMs(part, plan.speed) : 0);
@@ -338,7 +380,7 @@ async function boardPlan(
         remediation: unknown
           ? [
               'Check the FQBN with arduino_list_boards or arduino_search_boards.',
-              "Install the board's core with arduino_core_install if it is missing.",
+              "Install the board's core with arduino_install_core if it is missing.",
             ]
           : ['Run arduino_doctor to check the arduino-cli installation.'],
         stderrTail: run.stderr,
@@ -367,7 +409,7 @@ async function assertFile(file: string, label: string, fqbn: string): Promise<vo
     // Reported below.
   }
   throw new EmbeddedError('TOOLCHAIN_NOT_FOUND', `The ${label} for ${fqbn} is missing: ${file}`, {
-    remediation: ["Reinstall the board's core with arduino_core_install."],
+    remediation: ["Reinstall the board's core with arduino_install_core."],
     details: { fqbn, file },
   });
 }
@@ -479,12 +521,15 @@ function applySignature(data: ChipInfoData, parsed: ParsedRead, expectedPart?: A
   const expectedName = expectedPart?.name ?? parsed.mismatch?.expectedFor;
   const part = sig.part ?? partBySignature(sig.bytes);
   data.signature = {
+    source: 'bootloader',
     bytes: sig.bytes,
     formatted: formatSignature(sig.bytes),
     invalid: sig.invalid,
     ...(part ? { part: part.name } : {}),
     ...(sig.avrdudeGuess ? { avrdudeGuess: sig.avrdudeGuess } : {}),
-    ...(expected ? { expected, matches: !sig.invalid && expected === sig.bytes } : {}),
+    ...(expected
+      ? { expected, bootloaderMatchesFqbn: !sig.invalid && expected === sig.bytes }
+      : {}),
     ...(expectedName ? { expectedPart: expectedName } : {}),
   };
 }
@@ -498,7 +543,7 @@ async function avrdudeFailure(
 ): Promise<EmbeddedError> {
   const output = normaliseUploaderText(`${run.stdout}\n${run.stderr}`);
   const details: Record<string, unknown> = { command: data.command, exitCode: run.code, port };
-  // A read that fails after the signature check still identified the chip.
+  // A read that fails after the signature check still has what the bootloader said.
   if (data.signature) details.signature = data.signature;
   const classified = classifyAvrdude(output, port);
   if (!classified) {
@@ -516,7 +561,7 @@ async function avrdudeFailure(
   const message =
     classified.kind === 'not-in-sync'
       ? `The port ${port} opened, but no bootloader answered avrdude on it (stk500 "not in ` +
-        'sync"), so the chip could not be identified. Nothing was written.'
+        'sync"), so nothing could be read. Nothing was written.'
       : classified.kind === 'verify-mismatch'
         ? `avrdude reported a verification error reading ${port}. Nothing was written.`
         : classified.message.replace(
@@ -533,12 +578,12 @@ async function avrdudeFailure(
   let suspects: string[] | undefined;
 
   if (classified.kind === 'port-busy') {
-    const found = await findSuspectedPortHolders(deps.ctx.os, deps.ctx.runner, tool.signal);
+    const found = await findSuspectedPortHolders(deps.ctx.os, deps.ctx.runner, tool.signal, port);
     const first = found[0];
     if (first) {
       suspects = found.map((s) => `${s.description} (${s.image}${s.pid ? `, pid ${s.pid}` : ''})`);
       remediation = [
-        first.image.toLowerCase() === 'serial-monitor.exe'
+        isArduinoSerialMonitor(first.image)
           ? `The Arduino IDE Serial Monitor is probably open on ${port}: close it (or the Serial ` +
             'Plotter), then call arduino_chip_info again.'
           : `Close ${first.description} if it is connected to ${port}, then call arduino_chip_info again.`,
@@ -573,12 +618,10 @@ function stateAfterRelease(
   }));
 }
 
-/** Copied from upload.ts (not exported there). */
 function baseFqbn(fqbn: string): string {
   return fqbn.split(':').slice(0, 3).join(':');
 }
 
-/** Copied from upload.ts (not exported there), with the wording of a probe. */
 function inferPort(ports: DetectedPort[], fqbn: string): string {
   const wanted = baseFqbn(fqbn);
   const candidates = ports.filter((p) =>
@@ -613,16 +656,9 @@ function inferPort(ports: DetectedPort[], fqbn: string): string {
   );
 }
 
-/** Copied from upload.ts (not exported there). */
+/** avrdude takes serial names only here: `-Pnet:` and `-Pusb` are other kinds of target. */
 function assertPort(port: string): string {
-  const trimmed = port.trim();
-  const usable =
-    trimmed.length > 0 &&
-    trimmed.length <= MAX_PORT_LENGTH &&
-    !trimmed.startsWith('-') &&
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting them is the point.
-    !/[\u0000-\u001f\u007f]/.test(trimmed);
-  if (usable) return trimmed;
+  if (isValidPortName(port)) return port;
   throw new EmbeddedError('INVALID_ARGUMENT', `\`${port}\` is not a usable serial port.`, {
     remediation: ['Use the port exactly as arduino_list_boards reports it, e.g. COM5.'],
     details: { port },
@@ -662,14 +698,14 @@ function describeBootloader(b: BootloaderReport): string {
 export function summarizeChipInfo(data: ChipInfoData): string {
   const portLine =
     data.portSource === 'detected'
-      ? `${data.port} (inferred: the only connected board detected as ${data.fqbn})`
+      ? `${data.port} (suggested: the only connected board detected as ${data.fqbn})`
       : data.port;
 
   if (!data.executed) {
     return [
       'Dry run. The port was not opened.',
-      `Would read ${data.readFlash ? 'the signature and the whole flash' : 'the signature'} of the ` +
-        `${data.mcu} on ${portLine} through its bootloader (${data.protocol}, ${data.speed} baud).`,
+      `Would read ${data.readFlash ? 'the signature and the whole flash' : 'the signature'} from ` +
+        `the bootloader on ${portLine} (${data.protocol}, ${data.speed} baud, as a ${data.mcu}).`,
       `Command: ${data.command}`,
       'Running it resets the board; its sketch restarts afterwards.',
       ...data.notes,
@@ -688,19 +724,21 @@ export function summarizeChipInfo(data: ChipInfoData): string {
         'answered speaks the bootloader protocol but did not return a real signature; the flash ' +
         'was not read.',
     );
-  } else if (sig.matches === false) {
+  } else if (sig.bootloaderMatchesFqbn === false) {
     lines.push(
-      `SIGNATURE MISMATCH on ${portLine}: the chip reports ${sig.formatted}` +
+      `SIGNATURE MISMATCH on ${portLine}: the bootloader reports ${sig.formatted}` +
         ` (${sig.part ?? 'not a part this tool knows'}), but ${data.fqbn} expects ` +
         `${sig.expectedPart ?? 'another part'} (${formatSignature(sig.expected ?? '')}). avrdude ` +
         'stopped there, so the flash was not read.',
     );
   } else {
     lines.push(
-      `Signature ${sig.formatted} = ${sig.part ?? sig.avrdudeGuess ?? 'unknown part'} on ${portLine}` +
-        (sig.matches ? `, the chip ${data.fqbn} expects.` : '.'),
+      `The bootloader on ${portLine} reports signature ${sig.formatted}` +
+        ` (${sig.part ?? sig.avrdudeGuess ?? 'unknown part'})` +
+        (sig.bootloaderMatchesFqbn ? `, the value ${data.fqbn} expects.` : '.'),
     );
   }
+  if (sig && !sig.invalid) lines.push(data.chipIdentity.note);
   if (data.bootloaderReply?.firmwareVersion) {
     lines.push(
       `The bootloader reports firmware version ${data.bootloaderReply.firmwareVersion} ` +
@@ -731,8 +769,8 @@ export function summarizeChipInfo(data: ChipInfoData): string {
       `boards.txt burns L=${f.low ?? '?'} H=${f.high ?? '?'} E=${f.extended ?? '?'} lock=${f.lock ?? '?'}; ` +
       'check them with an ISP programmer or from a sketch with boot_lock_fuse_bits_get().',
     'Opening the port reset the board; its sketch restarted afterwards.',
-    'A matching signature and stock bootloader are consistent with a genuine board but do not ' +
-      'prove it: clones use the same chips and burn the same bootloader file.',
+    'A stock bootloader says nothing about the chip beneath it: clones burn the same bootloader ' +
+      'file onto other parts.',
     ...data.notes,
   );
 

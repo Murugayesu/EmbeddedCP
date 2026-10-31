@@ -1,7 +1,7 @@
 /**
  * Shared wiring for the Arduino IDE companion tests.
  *
- * Fixtures come from fixtures/arduino-ide/2.3.10/win32, recorded from Arduino
+ * Fixtures come from test/fixtures/arduino-ide/2.3.10/win32, recorded from Arduino
  * IDE 2.3.10 on Windows 11. Tests that touch the disk use the host's path
  * flavour (a temp directory must be a real path); everything that only builds
  * or parses paths injects a win32 `OsInfo` and runs on any host.
@@ -22,7 +22,7 @@ import type { SerialSessionManager } from '../../../../../src/core/serial/types.
 import { ToolchainLocator } from '../../../../../src/core/toolchain/locator.js';
 import { FakeProcessRunner } from '../../../../helpers/fake-runner.js';
 
-const FIXTURES = new URL('../../../../../fixtures/arduino-ide/2.3.10/win32/', import.meta.url);
+const FIXTURES = new URL('../../../../fixtures/arduino-ide/2.3.10/win32/', import.meta.url);
 
 export function ideFixture(name: string): string {
   return readFileSync(new URL(name, FIXTURES), 'utf8');

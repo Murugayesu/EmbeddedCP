@@ -13,6 +13,11 @@
 
 import { EmbeddedError } from '../../errors.js';
 import type { Logger } from '../../logging.js';
+import type { HostFs, ProcessIdentity } from '../../os/host-fs.js';
+import { currentIdentity, realHostFs } from '../../os/host-fs.js';
+import { checkTtyAccess } from '../../os/linux-access.js';
+import type { OsInfo } from '../../os/platform.js';
+import { currentOsInfo } from '../../os/platform.js';
 import { toOpenPath } from '../../os/ports.js';
 import type { SerialBackend, SerialConnection, SerialOpenOptions } from '../types.js';
 
@@ -55,6 +60,13 @@ interface NativeModule {
   SerialPort: new (options: NativePortOptions) => NativePort;
 }
 
+/** Replaces what is read from the host, so a Linux denial can be tested anywhere. */
+export interface NativeBackendHost {
+  os?: OsInfo;
+  fs?: HostFs;
+  identity?: ProcessIdentity;
+}
+
 export class NativeSerialBackend implements SerialBackend {
   readonly id = 'native' as const;
   private module?: NativeModule;
@@ -64,6 +76,7 @@ export class NativeSerialBackend implements SerialBackend {
   constructor(
     private readonly logger: Logger,
     private readonly importModule: () => Promise<unknown> = () => import('serialport'),
+    private readonly host: NativeBackendHost = {},
   ) {}
 
   async isAvailable(): Promise<boolean> {
@@ -102,16 +115,16 @@ export class NativeSerialBackend implements SerialBackend {
     if (options.stopBits !== undefined) portOptions.stopBits = options.stopBits;
     if (options.parity !== undefined) portOptions.parity = options.parity;
 
+    const os = this.host.os ?? currentOsInfo();
     let native: NativePort;
     try {
       native = new mod.SerialPort(portOptions);
     } catch (err) {
-      throw openFailure(err, port);
+      throw await this.describeOpenFailure(err, port, os);
     }
 
-    await new Promise<void>((resolve, reject) => {
-      native.open((err) => (err ? reject(openFailure(err, port)) : resolve()));
-    });
+    const opened = await new Promise<Error | null>((resolve) => native.open(resolve));
+    if (opened) throw await this.describeOpenFailure(opened, port, os);
 
     if (options.dtr !== undefined || options.rts !== undefined) {
       const signals: { dtr?: boolean; rts?: boolean } = {};
@@ -141,6 +154,28 @@ export class NativeSerialBackend implements SerialBackend {
       this.logger.debug('native serial backend unavailable', { detail: this.loadError });
       return undefined;
     }
+  }
+
+  private async describeOpenFailure(
+    err: unknown,
+    port: string,
+    os: OsInfo,
+  ): Promise<EmbeddedError> {
+    const failure = classifyOpenFailure(err, port, os);
+    if (failure.code !== 'PERMISSION_DENIED' || os.platform !== 'linux') return failure;
+    // The binding only says "Permission denied". The device's own group is what
+    // turns that into a command, and it can only be read once the open has failed.
+    const access = await checkTtyAccess(port, {
+      fs: this.host.fs ?? realHostFs,
+      identity: this.host.identity ?? currentIdentity(os),
+    }).catch(() => undefined);
+    if (!access?.remediation.length) return failure;
+    return new EmbeddedError(failure.code, failure.message, {
+      hint: `${port} is owned by group ${access.group}.`,
+      remediation: access.remediation,
+      details: { port, group: access.group },
+      cause: err,
+    });
   }
 }
 
@@ -229,22 +264,49 @@ async function discardPending(native: NativePort, port: string): Promise<void> {
   }
 }
 
-function openFailure(err: unknown, port: string): EmbeddedError {
+/**
+ * The binding raises plain errors with no `code`, built by serialport_unix.cpp as
+ * `Error: Permission denied, cannot open <path>` and, when the flock it takes
+ * after opening fails, `Error Resource temporarily unavailable Cannot lock port`.
+ * Only the message distinguishes them. The same word means opposite things by
+ * platform: on Windows "Access denied" is what a held COM port reports, while on
+ * POSIX a held port is EBUSY or a lock failure, and EACCES really is permissions.
+ */
+const POSIX_BUSY = /resource busy|cannot lock port|resource temporarily unavailable/i;
+const POSIX_DENIED = /permission denied/i;
+
+function isBusy(code: string | undefined, message: string, os: OsInfo): boolean {
+  if (code === 'EBUSY' || code === 'EAGAIN' || POSIX_BUSY.test(message)) return true;
+  return os.platform === 'win32' && (code === 'EACCES' || /access denied/i.test(message));
+}
+
+function isDenied(code: string | undefined, message: string, os: OsInfo): boolean {
+  return os.platform !== 'win32' && (code === 'EACCES' || POSIX_DENIED.test(message));
+}
+
+function classifyOpenFailure(err: unknown, port: string, os: OsInfo): EmbeddedError {
   const code = (err as NodeJS.ErrnoException)?.code;
   const message = err instanceof Error ? err.message : String(err);
 
   // Another program holds it. Within this server a contended port is PORT_BUSY
   // from the coordinator; this code matches what an upload reports for the
   // same situation, so a model sees one name for "close the other program".
-  if (code === 'EBUSY' || code === 'EACCES' || /access denied|resource busy/i.test(message)) {
+  if (isBusy(code, message, os)) {
     return new EmbeddedError('PORT_BUSY_EXTERNAL', `${port} is already open somewhere else.`, {
       hint: 'A serial port admits one owner at a time.',
       remediation: [
-        'Close the Arduino IDE serial monitor, PlatformIO monitor, screen or PuTTY.',
-        'On Linux, add your user to the `dialout` group if this is a permissions failure.',
+        'Close the Arduino IDE serial monitor, PlatformIO monitor, screen, minicom or PuTTY.',
       ],
       details: { port, errno: code },
       retryable: true,
+      cause: err,
+    });
+  }
+  if (isDenied(code, message, os)) {
+    return new EmbeddedError('PERMISSION_DENIED', `This user may not open ${port}.`, {
+      hint: message,
+      remediation: ['Run embedded_doctor: it names the group that owns the port.'],
+      details: { port, errno: code },
       cause: err,
     });
   }

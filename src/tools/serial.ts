@@ -80,7 +80,9 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         `Session ${session.sessionId} is open on ${session.port} at ${session.baud} baud.`,
         `Read from it with serial_read using sessionId ${session.sessionId}.`,
         ...(data.resetLikely
-          ? ['Opening the port reset the board, so the log starts from that reset.']
+          ? [
+              'Opening the port usually resets a board with a USB-serial chip; native USB boards keep running.',
+            ]
           : []),
       ].join('\n');
     },
@@ -90,7 +92,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         throw new EmbeddedError('INVALID_ARGUMENT', 'No port was given and none is configured.', {
           remediation: [
             'Call port_list and pass one of the paths it reports as `port`.',
-            'Or set a default with EMBEDDED_MCP_PORT.',
+            'Or set a default with EMBEDDED_MCP_DEFAULT_PORT.',
           ],
         });
       }

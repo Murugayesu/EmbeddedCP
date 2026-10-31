@@ -1,0 +1,20 @@
+{
+  "_origin": "HAND-WRITTEN. A PC: no device tree, and 8250 ports registered with no hardware, which sysfs reports as type 0 (PORT_UNKNOWN, include/uapi/linux/serial.h). Not a capture.",
+  "files": {
+    "/etc/group": "root:x:0:\ntty:x:5:\ndialout:x:20:\nplugdev:x:46:dev\ndev:x:1000:\n",
+    "/proc/sys/kernel/osrelease": "6.8.0-45-generic\n",
+    "/sys/class/tty/ttyS0/type": "0\n",
+    "/sys/class/tty/ttyS1/type": "0\n"
+  },
+  "links": {},
+  "stats": {
+    "/dev/ttyUSB0": {
+      "uid": 0,
+      "gid": 20,
+      "mode": 8624
+    }
+  },
+  "denied": [
+    "/dev/ttyUSB0"
+  ]
+}

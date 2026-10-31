@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/esp32/tools/esp-x32/2601/bin/../lib/gcc/xtensa-esp-elf/14.2.0/../../../../xtensa-esp-elf/bin/ld.exe: <BUILD>/RamOver.ino.elf section `.dram0.bss' will not fit in region `dram0_0_seg'\r\n<ARDUINO15>/packages/esp32/tools/esp-x32/2601/bin/../lib/gcc/xtensa-esp-elf/14.2.0/../../../../xtensa-esp-elf/bin/ld.exe: DRAM segment data does not fit.\r\n<ARDUINO15>/packages/esp32/tools/esp-x32/2601/bin/../lib/gcc/xtensa-esp-elf/14.2.0/../../../../xtensa-esp-elf/bin/ld.exe: DRAM segment data does not fit.\r\n<ARDUINO15>/packages/esp32/tools/esp-x32/2601/bin/../lib/gcc/xtensa-esp-elf/14.2.0/../../../../xtensa-esp-elf/bin/ld.exe: region `dram0_0_seg' overflowed by 15725400 bytes\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp32:esp32",
+      "version": "3.3.12"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

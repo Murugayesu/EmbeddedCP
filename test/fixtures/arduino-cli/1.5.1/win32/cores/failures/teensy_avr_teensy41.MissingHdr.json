@@ -1,0 +1,22 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<SKETCHES>\\MissingHdr\\MissingHdr.ino:1:10: fatal error: NoSuchLibraryHeader.h: No such file or directory\n    1 | #include <NoSuchLibraryHeader.h>\n      |          ^~~~~~~~~~~~~~~~~~~~~~~\ncompilation terminated.\r\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "teensy:avr",
+      "version": "1.62.0"
+    },
+    "diagnostics": [
+      {
+        "severity": "FATAL",
+        "message": "NoSuchLibraryHeader.h: No such file or directory\n    1 | #include <NoSuchLibraryHeader.h>\n      |          ^~~~~~~~~~~~~~~~~~~~~~~",
+        "file": "<SKETCHES>\\MissingHdr\\MissingHdr.ino",
+        "line": 1,
+        "column": 10
+      }
+    ]
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

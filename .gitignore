@@ -5,5 +5,26 @@ build/
 coverage/
 reports/
 *.log
+*.tsbuildinfo
 .DS_Store
 .vitest/
+
+# Packaging output. A stray tarball or bundle must not get committed.
+*.tgz
+*.mcpb
+
+# PlatformIO build state.
+.pio/
+
+# Editor settings stay personal: the shared ones live in .editorconfig.
+.vscode/
+
+# Local secrets. .env.example is the one that may be shared.
+.env*
+!.env.example
+
+# mcp-publisher keeps its login token beside server.json.
+.mcpregistry_*
+
+# Personal Claude Code settings. .claude/agents is project config and stays tracked.
+.claude/settings.local.json

@@ -1,0 +1,10 @@
+Guru Meditation Error: Core  0 panic'ed (Load access fault). Exception was unhandled.
+
+Core  0 register dump:
+MEPC    : 0x42005338  RA      : 0x4200e16c  SP      : 0x3fc8c000  GP      : 0x3fc8ae00
+S0/FP   : 0x00000000  S1      : 0x00000000  A0      : 0x4200e16c  A1      : 0x00000000
+
+Stack memory:
+3fc8c000: 0x00000000 0x4200e16c 0x3fc8c020 0xa5a5a5a5 0x00000000 0x00000000 0x00000000 0x00000000
+
+ELF file SHA256: 8a2068681bc1c155

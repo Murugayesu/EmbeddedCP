@@ -1,0 +1,23 @@
+{
+  "fqbn": "STMicroelectronics:stm32:Nucleo_64:pnum=NUCLEO_F401RE",
+  "build_properties": [
+    "tools.massStorageCopy.upload.params.quiet=",
+    "tools.massStorageCopy.upload.params.verbose=",
+    "tools.massStorageCopy.upload.pattern=\"<ARDUINO15>\\packages\\STMicroelectronics\\tools\\STM32Tools\\2.5.0/win/{cmd}\" {upload.verbose} -I \"{build.path}/{build.project_name}.bin\" -O \"\"NODE_F401RE,NUCLEO\"\"",
+    "upload.address=0x8000000",
+    "upload.freq=0",
+    "upload.maximum_data_size=98304",
+    "upload.maximum_size=524288",
+    "upload.mode=UR",
+    "upload.parity=even",
+    "upload.pid.0=0xdf11",
+    "upload.pid=0xdf11",
+    "upload.protocol=",
+    "upload.start=0x8000000",
+    "upload.stlink_sn=0",
+    "upload.tool.default=massStorageCopy",
+    "upload.tool=massStorageCopy",
+    "upload.vid.0=0x0483",
+    "upload.vid=0x0483"
+  ]
+}

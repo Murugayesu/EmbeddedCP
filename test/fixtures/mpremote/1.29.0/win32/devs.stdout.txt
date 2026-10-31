@@ -1,0 +1,6 @@
+COM1 None 0000:0000 (Standard port types) None
+COM2 None 0000:0000 (Standard port types) None
+COM5 None 0000:0000 Microsoft None
+COM6 REDACTEDSERIAL01 2e8a:8042 Microsoft None
+COM13  1a86:7523 wch.cn None
+COM23 None 0000:0000 Microsoft None

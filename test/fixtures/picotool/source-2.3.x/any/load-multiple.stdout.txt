@@ -1,0 +1,1 @@
+ERROR: Command requires a single RP-series device to be targeted.

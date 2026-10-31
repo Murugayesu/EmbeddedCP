@@ -1,0 +1,5 @@
+Generated C:/Users/<user>/AppData/Local/Temp/emesp/esp32s2/hello_world.bin
+hello_world.bin binary size 0x20610 bytes. Smallest app partition is 0x100000 bytes. 0xdf9f0 bytes (87%) free.
+Generated C:/Users/<user>/AppData/Local/Temp/emesp/esp32s2/bootloader/bootloader.bin
+Bootloader binary size 0x5530 bytes. 0x1ad0 bytes (24%) free.
+Project build complete. To flash, run:

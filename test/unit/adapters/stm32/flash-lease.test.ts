@@ -15,6 +15,7 @@ import { PortCoordinator } from '../../../../src/core/ports/coordinator.js';
 import { FakeSerialBackend } from '../../../../src/core/serial/backends/fake.js';
 import { SerialSessionManager } from '../../../../src/core/serial/manager.js';
 import type { FakeReply } from '../../../helpers/fake-runner.js';
+import { normalElf } from '../../core/firmware/builders.js';
 import {
   baseRunner,
   call,
@@ -36,7 +37,7 @@ beforeAll(async () => {
   root = await tempDir('embedded-mcp-stm32-lease-');
   cliPath = await stubBinary(root, 'STM32_Programmer_CLI');
   elf = path.join(root, 'app.elf');
-  await fs.writeFile(elf, 'ELF');
+  await fs.writeFile(elf, normalElf());
 });
 
 afterAll(async () => {

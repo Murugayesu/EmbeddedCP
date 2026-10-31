@@ -60,7 +60,7 @@ export interface ServerHarness {
 }
 
 /**
- * A temporary directory holding a copy of `fixtures/sketches`, used as the
+ * A temporary directory holding a copy of `test/fixtures/sketches`, used as the
  * server's only project root.
  *
  * Copied so a build never writes into the repository, and resolved with
@@ -75,7 +75,7 @@ export async function copySketches(): Promise<{
 }> {
   const dir = realpathSync.native(await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp itest-')));
   const sketches = path.join(dir, 'sketches');
-  await fs.cp(path.join(REPO_ROOT, 'fixtures', 'sketches'), sketches, { recursive: true });
+  await fs.cp(path.join(REPO_ROOT, 'test', 'fixtures', 'sketches'), sketches, { recursive: true });
   return {
     dir,
     sketches,

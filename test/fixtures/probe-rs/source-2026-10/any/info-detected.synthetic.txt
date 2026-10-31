@@ -1,0 +1,2 @@
+Detected chip: STM32F401RETx
+For more detailed information about the target, run with the --verbose flag.

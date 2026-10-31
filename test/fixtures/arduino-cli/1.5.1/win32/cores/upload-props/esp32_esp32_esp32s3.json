@@ -1,0 +1,23 @@
+{
+  "fqbn": "esp32:esp32:esp32s3",
+  "build_properties": [
+    "tools.esptool_py.upload.flash_prefix=\"<ARDUINO15>\\packages\\esp32\\hardware\\esp32\\3.3.12\\tools\\flasher.exe\"",
+    "tools.esptool_py.upload.network_pattern={network_cmd} -i \"{serial.port}\" -p \"{network.port}\" \"--auth={network.password}\" -f \"{build.path}/{build.project_name}.bin\"",
+    "tools.esptool_py.upload.params.quiet=",
+    "tools.esptool_py.upload.params.verbose=",
+    "tools.esptool_py.upload.pattern={upload.flash_prefix} --esptool \"{path}/{cmd}\" --build-dir \"{build.path}\" {upload.pattern_args}",
+    "tools.esptool_py.upload.pattern_args=--chip esp32s3 --port \"{serial.port}\" --baud 921600  --before default-reset --after hard-reset write-flash  -z --flash-mode keep --flash-freq keep --flash-size keep 0x0 \"{build.path}/{build.project_name}.bootloader.bin\" 0x8000 \"{build.path}/{build.project_name}.partitions.bin\" 0xe000 \"<ARDUINO15>\\packages\\esp32\\hardware\\esp32\\3.3.12/tools/partitions/boot_app0.bin\" 0x10000 \"{build.path}/{build.project_name}.bin\" ",
+    "tools.esptool_py.upload.protocol=serial",
+    "upload.erase_cmd=",
+    "upload.extra_flags=",
+    "upload.flags=",
+    "upload.maximum_data_size=327680",
+    "upload.maximum_size=1310720",
+    "upload.speed=921600",
+    "upload.tool.default=esptool_py",
+    "upload.tool.network=esp_ota",
+    "upload.tool=esptool_py",
+    "upload.use_1200bps_touch=false",
+    "upload.wait_for_upload_port=false"
+  ]
+}

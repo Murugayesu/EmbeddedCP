@@ -35,12 +35,13 @@ const setup = (options: SetupOptions = {}) => setupTools(w, options);
 const idfArgs = (layout: InstallLayout, ...rest: string[]) => idfArgsFor(w, layout, ...rest);
 
 describe('the tool surface', () => {
-  it('registers six esp_ tools with names clients accept', () => {
+  it('registers seven esp_ tools with names clients accept', () => {
     const h = setup();
     const names = [...h.tools.keys()].sort();
     expect(names).toEqual([
       'esp_build',
       'esp_chip_info',
+      'esp_decode_backtrace',
       'esp_doctor',
       'esp_erase_flash',
       'esp_flash',

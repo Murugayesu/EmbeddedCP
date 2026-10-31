@@ -10,22 +10,37 @@
  * level 2, write option bytes and OTP, regress RDP (a full erase), and run
  * arbitrary memory writes; none of those is reachable from here, by design.
  *
+ * External loaders (`-el`) are refused too: a `.stldr` is code that runs on the
+ * target with full access, so a free-form path would be arbitrary execution.
+ *
  * Flags were checked against `STM32_Programmer_CLI -?` from 2.22.0, recorded in
- * `fixtures/stm32cubeprogrammer/2.22.0/win32/help.stdout.txt`. Each was run
- * without a probe attached and reached the probe check ("No debug probe
- * detected"), so the CLI accepted the vector; none has run against a target.
+ * `test/fixtures/stm32cubeprogrammer/2.22.0/win32/help.stdout.txt`, and against
+ * the 2.20.0 inside STM32CubeIDE 1.19.0. Each was run without a probe attached
+ * and reached the probe check ("No debug probe detected"), so the CLI accepted
+ * the vector; none has run against a target.
  */
 
 import { EmbeddedError } from '../../core/errors.js';
+import { isValidPortName, toCliPath } from '../../core/os/ports.js';
+import { assertFlashAddress } from './devices.js';
 
-export type ConnectMode = 'normal' | 'underReset' | 'hotplug';
+export type ConnectMode = 'normal' | 'underReset' | 'hotplug' | 'powerDown' | 'hwResetPulse';
 export type ResetKind = 'software' | 'hardware';
+
+/** The chip's ROM bootloader, reached without any debug probe. */
+export type BootloaderLink =
+  | { kind: 'usb'; port: string; serial?: string }
+  | { kind: 'uart'; port: string; baudRate?: number };
 
 export interface ConnectOptions {
   /** ST-Link serial number, as STM32_Programmer_CLI -l prints it. */
   serial?: string;
   frequencyKHz?: number;
   mode?: ConnectMode;
+  /** Which core's access port to attach to on a dual-core part. */
+  accessPort?: number;
+  /** Set for USB DFU or UART; everything above is then meaningless and refused. */
+  bootloader?: BootloaderLink;
 }
 
 /** Firmware formats the CLI accepts for an MCU download, per `-?`. */
@@ -41,6 +56,8 @@ const CONNECT_MODE: Record<ConnectMode, string> = {
   normal: 'NORMAL',
   underReset: 'UR',
   hotplug: 'HOTPLUG',
+  powerDown: 'POWERDOWN',
+  hwResetPulse: 'HWRSTPULSE',
 };
 
 /** ST-Link serials are 24 hex digits on V2-1/V3; clones print other alphanumerics. */
@@ -49,8 +66,17 @@ const ADDRESS = /^0x[0-9a-fA-F]{1,8}$/;
 /** The CLI's documented range tops out at 24 MHz on STLINK-V3; 5 kHz is its floor. */
 const MIN_FREQ_KHZ = 5;
 const MAX_FREQ_KHZ = 24_000;
-export const MAX_SECTORS = 256;
+/**
+ * Generous on purpose: an L0's 128-byte pages make 512 of them only 64 KB, and
+ * the largest part in the device table has 2048 pages.
+ */
+export const MAX_SECTORS = 2048;
 export const MAX_SECTOR_CODE = 4095;
+export const MAX_ACCESS_PORT = 15;
+
+const USB_PORT = /^usb[1-9]\d?$/i;
+/** The rates ST's UART bootloader protocol (AN3155) auto-detects. [R] */
+export const UART_BAUD_RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200] as const;
 
 export function assertSerial(serial: string): string {
   const trimmed = serial.trim();
@@ -76,7 +102,82 @@ export function assertAddress(address: string): string {
   );
 }
 
+/**
+ * Reads a `port` argument as a bootloader link, or refuses it.
+ *
+ * `usb1` is CubeProgrammer's name for the first device in DFU mode; `sn=` picks
+ * one when several are in that mode. The CLI's other port names (JTAG, JLINK,
+ * SPI, I2C, CAN) are deliberately not accepted.
+ */
+export function bootloaderLink(
+  port: string,
+  options: { serial?: string | undefined; baudRate?: number | undefined } = {},
+): BootloaderLink {
+  if (USB_PORT.test(port)) {
+    if (options.baudRate !== undefined) {
+      throw new EmbeddedError('INVALID_ARGUMENT', '`baudRate` applies only to a UART port.', {
+        remediation: ['Drop baudRate for USB DFU.'],
+      });
+    }
+    const link: BootloaderLink = { kind: 'usb', port: port.toLowerCase() };
+    if (options.serial !== undefined) link.serial = assertSerial(options.serial);
+    return link;
+  }
+  if (isValidPortName(port)) {
+    if (options.serial !== undefined) {
+      throw new EmbeddedError(
+        'INVALID_ARGUMENT',
+        'A UART port needs no `probe`: the port name already says which device.',
+        { remediation: ['Drop the probe argument.'] },
+      );
+    }
+    const uart: BootloaderLink = { kind: 'uart', port: toCliPath(port) };
+    if (options.baudRate !== undefined) {
+      if (!UART_BAUD_RATES.some((b) => b === options.baudRate)) {
+        throw new EmbeddedError(
+          'INVALID_ARGUMENT',
+          `A UART bootloader baud rate of ${options.baudRate} is not one the ROM bootloader detects.`,
+          { remediation: [`Use one of ${UART_BAUD_RATES.join(', ')}; omit it for 115200.`] },
+        );
+      }
+      uart.baudRate = options.baudRate;
+    }
+    return uart;
+  }
+  throw new EmbeddedError('INVALID_ARGUMENT', `\`${port}\` is not a port this server can use.`, {
+    remediation: [
+      'Omit `port` to use an ST-Link over SWD.',
+      'Use usb1 for a chip in USB DFU mode (BOOT0 high), or COM5 or /dev/ttyUSB0 for the UART bootloader.',
+    ],
+    details: { port },
+  });
+}
+
+function bootloaderArgs(link: BootloaderLink): string[] {
+  if (link.kind === 'usb') {
+    return ['-c', `port=${link.port}`, ...(link.serial ? [`sn=${assertSerial(link.serial)}`] : [])];
+  }
+  // Parity is left at the CLI's default, EVEN, which the ROM bootloader requires.
+  return ['-c', `port=${link.port}`, ...(link.baudRate ? [`br=${link.baudRate}`] : [])];
+}
+
 function connectArgs(options: ConnectOptions): string[] {
+  if (options.bootloader) {
+    const swdOnly = [
+      options.serial !== undefined && 'probe',
+      options.frequencyKHz !== undefined && 'frequencyKHz',
+      options.mode !== undefined && 'connectMode',
+      options.accessPort !== undefined && 'accessPort',
+    ].filter((name): name is string => typeof name === 'string');
+    if (swdOnly.length > 0) {
+      throw new EmbeddedError(
+        'INVALID_ARGUMENT',
+        `${swdOnly.join(', ')} applies only to an ST-Link over SWD, not to a bootloader port.`,
+        { remediation: [`Drop ${swdOnly.join(', ')}, or omit \`port\` to use an ST-Link.`] },
+      );
+    }
+    return bootloaderArgs(options.bootloader);
+  }
   const args = ['-c', 'port=SWD'];
   if (options.serial !== undefined) args.push(`sn=${assertSerial(options.serial)}`);
   if (options.frequencyKHz !== undefined) {
@@ -90,16 +191,39 @@ function connectArgs(options: ConnectOptions): string[] {
     }
     args.push(`freq=${f}`);
   }
+  if (options.accessPort !== undefined) {
+    const ap = options.accessPort;
+    if (!Number.isInteger(ap) || ap < 0 || ap > MAX_ACCESS_PORT) {
+      throw new EmbeddedError(
+        'INVALID_ARGUMENT',
+        `An access port of ${ap} is outside 0-${MAX_ACCESS_PORT}.`,
+        {
+          remediation: [
+            'Omit it for the main core. STM32H745/747: 3 is the Cortex-M4. STM32WL5x: 1 is the Cortex-M0+.',
+          ],
+        },
+      );
+    }
+    args.push(`ap=${ap}`);
+  }
   if (options.mode !== undefined) args.push(`mode=${CONNECT_MODE[options.mode]}`);
   return args;
 }
 
 /**
- * `st-link` rather than a bare `-l`: the bare form also walks DFU, J-Link and
- * every UART on the machine, none of which this adapter uses.
+ * `st-link-only` rather than `st-link`: the CLI's help says the plain form
+ * connects to the target and that this one enumerates "without connecting and
+ * intrus[ion]". A listing runs before every operation, dry runs included, and
+ * must not disturb a running chip. [R] The no-probe output of both is identical
+ * (captured); the populated output of this form has not been seen.
  */
 export function listProbesArgv(): string[] {
-  return ['-l', 'st-link'];
+  return ['-l', 'st-link-only'];
+}
+
+/** DFU devices only: a bare `-l` would also walk J-Link and every UART. */
+export function listDfuArgv(): string[] {
+  return ['-l', 'usb'];
 }
 
 /**
@@ -128,8 +252,30 @@ export function flashArgv(request: FlashRequest): string[] {
   const address = loadAddress(request.ext, request.address);
   if (address !== undefined) args.push(address);
   if (request.verify) args.push('-v');
-  args.push(...resetArgs(request.reset));
+  args.push(
+    ...(request.connect.bootloader ? startArgs(request.reset, address) : resetArgs(request.reset)),
+  );
   return args;
+}
+
+/**
+ * A ROM bootloader has no debug reset, so "start the new firmware" is a jump.
+ * `.elf` and `.hex` carry their own address but do not tell it to this layer;
+ * the stm32duino upload script, used across the Blue Pill and Black Pill world,
+ * starts every format at flash base over serial and DFU alike. [R]
+ */
+const DEFAULT_START_ADDRESS = '0x08000000';
+
+function startArgs(reset: ResetKind | 'none', address: string | undefined): string[] {
+  if (reset === 'none') return [];
+  if (reset === 'hardware') {
+    throw new EmbeddedError(
+      'INVALID_ARGUMENT',
+      'A hardware reset needs an ST-Link wired to NRST, which a bootloader port does not have.',
+      { remediation: ['Use reset: "software" to jump to the firmware, or "none".'] },
+    );
+  }
+  return ['-g', address ?? DEFAULT_START_ADDRESS];
 }
 
 /**
@@ -143,7 +289,7 @@ export function loadAddress(
 ): string | undefined {
   if (needsAddress(ext)) {
     if (address === undefined) throw missingAddress();
-    return assertAddress(address);
+    return assertFlashAddress(assertAddress(address));
   }
   if (address === undefined) return undefined;
   throw new EmbeddedError(
@@ -218,7 +364,8 @@ export function normalizeSectors(sectors: readonly number[]): number[] {
 }
 
 export function resetArgv(connect: ConnectOptions, kind: ResetKind): string[] {
-  return [...connectArgs(connect), ...resetArgs(kind)];
+  const start = connect.bootloader ? startArgs(kind, undefined) : resetArgs(kind);
+  return [...connectArgs(connect), ...start];
 }
 
 export interface HeadlessBuildRequest {

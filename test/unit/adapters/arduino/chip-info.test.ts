@@ -24,6 +24,7 @@ import {
   boardPropertiesArgv,
   parseBuildProperties,
   planFromProperties,
+  refuseOtherFamilies,
 } from '../../../../src/adapters/arduino/chip/board.js';
 import { fillImage, parseIntelHex } from '../../../../src/adapters/arduino/chip/intel-hex.js';
 import {
@@ -424,6 +425,29 @@ describe('the board plan from arduino-cli', () => {
     expect(err.message).toMatch(/1200-baud/);
   });
 
+  it.each([
+    ['esp32:esp32:esp32s3', 'esp_chip_info'],
+    ['esp8266:esp8266:nodemcuv2', 'esp_chip_info'],
+    ['arduino:esp32:nano_nora', 'esp_chip_info'],
+    ['STMicroelectronics:stm32:Nucleo_64:pnum=NUCLEO_F401RE', 'stm32_info'],
+    ['rp2040:rp2040:rpipico', 'pico_info'],
+    ['arduino:mbed_rp2040:pico', 'pico_info'],
+    ['arduino:mbed_nano:nanorp2040connect', 'pico_info'],
+  ])('points %s at %s', (fqbn, tool) => {
+    const err = errorOf(() => refuseOtherFamilies(fqbn));
+    expect(err.code).toBe('UNSUPPORTED_PROJECT');
+    expect(err.message).toContain('reads AVR chips only');
+    expect(err.message).toContain('Nothing was opened');
+    expect(err.remediation?.join(' ')).toContain(tool);
+  });
+
+  it.each(['arduino:avr:uno', 'arduino:avr:nano:cpu=atmega328old', 'MiniCore:avr:328'])(
+    'lets %s through',
+    (fqbn) => {
+      expect(() => refuseOtherFamilies(fqbn)).not.toThrow();
+    },
+  );
+
   it('refuses a board that is not programmed with avrdude', () => {
     const props = new Map([['upload.tool', 'bossac']]);
     expect(errorOf(() => planFromProperties('arduino:sam:due', props, win)).code).toBe(
@@ -469,7 +493,7 @@ describe('arduino_chip_info', () => {
     expect(Object.keys(props).sort()).toEqual(['dryRun', 'fqbn', 'port', 'readFlash']);
   });
 
-  it('identifies a stock UNO: signature, exact Optiboot, sketch, and fuses as unread', async () => {
+  it('describes a stock UNO: reported signature, exact Optiboot, sketch, and fuses as unread', async () => {
     const h = createChipHarness(world, { flashHex: toIntelHex(unoFlash(924)) });
     const { envelope, summary } = await callChipInfo(h, { port: 'COM22' });
 
@@ -478,7 +502,8 @@ describe('arduino_chip_info', () => {
       bytes: '1e950f',
       part: 'ATmega328P',
       expected: '1e950f',
-      matches: true,
+      source: 'bootloader',
+      bootloaderMatchesFqbn: true,
       invalid: false,
     });
     expect(envelope.data?.flash?.bootloader).toMatchObject({
@@ -491,12 +516,41 @@ describe('arduino_chip_info', () => {
     expect(envelope.data?.bootloaderReply).toEqual({ firmwareVersion: '4.4', hardwareVersion: 3 });
     expect(envelope.data?.fuses).toMatchObject({ readable: false });
 
-    expect(summary).toMatch(/Signature 1E 95 0F = ATmega328P on COM22/);
+    expect(summary).toMatch(/The bootloader on COM22 reports signature 1E 95 0F \(ATmega328P\)/);
     expect(summary).toMatch(/exact match with the core's stock optiboot\/optiboot_atmega328.hex/);
     expect(summary).toMatch(/Optiboot 4\.4/);
     expect(summary).toMatch(/Fuses and lock bits were NOT read/);
     expect(summary).toMatch(/reset the board/);
-    expect(summary).toMatch(/do not\s+prove it/);
+    expect(summary).toMatch(/says nothing about the chip beneath it/);
+  });
+
+  /**
+   * From a real board: this tool said "1E 95 0F = ATmega328P ... the chip
+   * arduino:avr:uno expects" while a sketch reading the signature row on the same
+   * chip got 1E 95 16, an ATmega328PB. Optiboot answers from compile-time constants.
+   */
+  it('never claims chip identity from what a bootloader reports, even on a match', async () => {
+    const h = createChipHarness(world, { flashHex: toIntelHex(unoFlash(924)) });
+    const { envelope, summary } = await callChipInfo(h, { port: 'COM22' });
+
+    expect(envelope.data?.chipIdentity).toMatchObject({ confirmed: false });
+    expect(envelope.data?.signature).not.toHaveProperty('matches');
+    expect(summary).toContain('not one read from the chip');
+    expect(summary).toContain('Optiboot returns a fixed value');
+    expect(summary).toContain('cannot confirm which chip is on the board');
+    expect(summary).toContain('reading the signature row');
+    expect(summary).toContain('ISP programmer');
+    expect(summary).not.toMatch(/the chip \S+ expects/);
+    expect(summary).not.toMatch(/Signature \S+ \S+ \S+ = /);
+  });
+
+  it('carries the same warning on a dry run, and in the tool description', async () => {
+    const h = createChipHarness(world, {});
+    const { envelope } = await callChipInfo(h, { port: 'COM22', dryRun: true });
+    expect(envelope.data?.chipIdentity).toMatchObject({ confirmed: false });
+    const description = h.tools.get('arduino_chip_info')?.config.description ?? '';
+    expect(description).toContain('does NOT identify the physical chip');
+    expect(description).not.toContain('carries the expected chip');
   });
 
   it('runs exactly the read-only argv from the board plan, in a temp dir it then removes', async () => {
@@ -555,11 +609,11 @@ describe('arduino_chip_info', () => {
       part: 'ATmega328 (non-P)',
       expected: '1e950f',
       expectedPart: 'ATmega328P',
-      matches: false,
+      bootloaderMatchesFqbn: false,
     });
     expect(envelope.data?.flash).toBeUndefined();
     expect(envelope.data?.readFlash).toBe(false);
-    expect(summary).toMatch(/SIGNATURE MISMATCH on COM22: the chip reports 1E 95 14/);
+    expect(summary).toMatch(/SIGNATURE MISMATCH on COM22: the bootloader reports 1E 95 14/);
     expect(h.ports.events).toEqual(['acquire:probe', 'release']);
   });
 
@@ -572,7 +626,7 @@ describe('arduino_chip_info', () => {
     expect(envelope.data?.signature).toMatchObject({
       bytes: '000000',
       invalid: true,
-      matches: false,
+      bootloaderMatchesFqbn: false,
     });
     expect(summary).toMatch(/not a valid AVR signature/);
   });
@@ -675,6 +729,12 @@ describe('arduino_chip_info', () => {
       port: '/dev/cu.usbmodem1201',
       portSource: 'detected',
     });
+
+    // The suggestion is only a suggestion: opening a port resets the board on it.
+    const h2 = createChipHarness(world, { boardList: JSON.stringify(one) });
+    const real = await callChipInfo(h2, {});
+    expect(real.envelope.error?.code).toBe('PORT_AMBIGUOUS');
+    expect(h2.runner.calls.filter((c) => c.args.some((a) => a.startsWith('-P')))).toEqual([]);
   });
 
   it('refuses a stock bootloader path that escapes the platform directory', async () => {

@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "C:\\Users\\USER\\AppData\\Local\\Temp\\ccqfIvxb.ltrans0.ltrans.o: In function `setup':\r\n<SKETCHES>\\LinkErr/LinkErr.ino:2: undefined reference to `notDefinedAnywhere()'\r\ncollect2.exe: error: ld returned 1 exit status\r\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "arduino:avr",
+      "version": "1.8.8"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

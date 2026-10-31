@@ -1,0 +1,13 @@
+Multiple RP-series devices in BOOTSEL mode found:
+
+RP2040 device at bus 1, address 7:
+----------------------------------
+Device Information
+ type:        RP2040
+ flash size:  2048K
+
+RP2350 device at bus 1, address 9:
+----------------------------------
+Device Information
+ type:        RP2350
+ flash size:  4096K

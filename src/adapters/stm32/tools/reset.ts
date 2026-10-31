@@ -5,6 +5,9 @@
  * halt the chip before the reset that was asked for. Takes only the probe: a
  * serial monitor on the board's VCP stays open on purpose, since reading the
  * boot output is usually why a reset was wanted.
+ *
+ * Over a bootloader `port` there is no reset line or debug link, so "reset"
+ * becomes a jump out of the ROM bootloader into the application. [R]
  */
 
 import { z } from 'zod';
@@ -13,13 +16,17 @@ import type { ResetKind } from '../argv.js';
 import { resetArgv } from '../argv.js';
 import type { ResolvedTarget, Stm32ToolDeps } from './common.js';
 import {
+  accessPortField,
   acquireDevice,
+  baudRateField,
   connectModeField,
   connectOptions,
   frequencyField,
   isDryRun,
+  portField,
   probeField,
   resolveTarget,
+  targetLabel,
 } from './common.js';
 
 const RESET_TIMEOUT_MS = 30_000;
@@ -27,6 +34,7 @@ const RESET_TIMEOUT_MS = 30_000;
 interface ResetData {
   executed: boolean;
   kind: ResetKind;
+  target: string;
   probe?: string;
   probeSource: ResolvedTarget['source'];
   board?: string;
@@ -43,7 +51,8 @@ export function registerResetTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
     description:
       'Resets the chip through the ST-Link so the firmware starts again; flash is not changed. ' +
       'software (default) resets the core over SWD; hardware pulses NRST, which must be wired ' +
-      '(always on a Nucleo, often not on a Blue Pill dongle). An open serial monitor keeps running.',
+      '(always on a Nucleo, often not on a Blue Pill dongle). An open serial monitor keeps running. ' +
+      'With a bootloader `port`, it leaves the ROM bootloader and starts the application instead.',
     input: z.object({
       kind: z
         .enum(['software', 'hardware'])
@@ -52,6 +61,9 @@ export function registerResetTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       probe: probeField,
       frequencyKHz: frequencyField,
       connectMode: connectModeField,
+      accessPort: accessPortField,
+      port: portField,
+      baudRate: baudRateField,
     }),
     destructive: 'normal',
     summarize: (data: ResetData) => summarizeReset(data),
@@ -65,6 +77,7 @@ export function registerResetTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       const plan: ResetData = {
         executed: false,
         kind,
+        target: targetLabel(target),
         probeSource: target.source,
         args: argv,
         display: deps.runtime.display(cli.path, argv),
@@ -95,9 +108,7 @@ export function registerResetTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
 }
 
 function summarizeReset(data: ResetData): string {
-  const target = data.probe
-    ? `ST-Link ${data.probe}${data.board ? ` (${data.board})` : ''}`
-    : 'whichever single ST-Link is attached when it runs';
+  const target = data.target;
   if (!data.executed) {
     return [
       `Dry run. Would perform a ${data.kind} reset through ${target}.`,

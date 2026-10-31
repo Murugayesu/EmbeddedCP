@@ -64,7 +64,7 @@ async function setup(build: FakeBuildOptions = {}): Promise<Fixture> {
   const sketch = path.join(root, `case${counter}`, 'StaleDemo');
   await fs.mkdir(sketch, { recursive: true });
   const ino = path.join(sketch, 'StaleDemo.ino');
-  await fs.copyFile(new URL('../../../../fixtures/sketches/Blink/Blink.ino', import.meta.url), ino);
+  await fs.copyFile(new URL('../../../fixtures/sketches/Blink/Blink.ino', import.meta.url), ino);
   await touch(ino, new Date(Date.now() - 10 * MINUTE));
   const buildDir = path.join(root, `case${counter}`, 'build');
   const compiled = await fakeBuild(buildDir, sketch, {
@@ -321,7 +321,7 @@ describe('arduino_upload compiling first (the default)', () => {
     expect(envelope.ok).toBe(true);
     const order = h.runner.calls
       .map((c) => c.args[0])
-      .filter((a) => a !== 'version' && a !== 'config');
+      .filter((a) => a !== 'version' && a !== 'config' && a !== 'board');
     expect(order).toEqual(['compile', 'upload']);
     const argv = argsMatching(h, 'upload')[0] ?? [];
     expect(argv[argv.indexOf('--build-path') + 1]).toBe(f.buildDir);

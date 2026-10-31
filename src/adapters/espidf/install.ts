@@ -10,8 +10,9 @@
  *      terminal or a legacy `export.bat`/`export.sh` setup.
  *   3. EIM's registry, `eim_idf.json` (verified: EIM 2.0 on Windows writes
  *      `C:\Espressif\tools\eim_idf.json` with an `idfInstalled` array and an
- *      `idfSelectedId`). The selected entry is preferred.
- *   4. The legacy installers' default checkout locations.
+ *      `idfSelectedId`). The selected entry is preferred. Elsewhere it lives in
+ *      `~/.espressif/tools` ([R] `Settings::default` in idf-im-ui).
+ *   4. The default checkout locations of EIM and the older installers.
  *
  * An installation only counts once `tools/idf.py` exists inside it. Every place
  * looked at is recorded, so the doctor can say where it searched.
@@ -64,7 +65,17 @@ interface EimEntry {
   name?: unknown;
   path?: unknown;
   python?: unknown;
+  /** Added in the 3.0 registry; a missing value means `finished`. */
+  status?: unknown;
 }
+
+/**
+ * Statuses EIM writes for an entry that is not usable yet, or any more.
+ * [R] `InstallationStatus` in idf-im-ui; registry 2.0 here has no such field. An
+ * interrupted install leaves a real `idf.py` behind with no tools, so the file
+ * check below would not catch it.
+ */
+const UNUSABLE_STATUS = new Set(['in_progress', 'failed', 'being_repaired', 'broken']);
 
 export async function findIdfInstalls(
   os: OsInfo,
@@ -122,6 +133,13 @@ export async function findIdfInstalls(
       steps.push({ where: registry, outcome: 'unreadable', detail: 'not the expected JSON shape' });
       continue;
     }
+    for (const skipped of parsed.skipped) {
+      steps.push({
+        where: `${registry} (${skipped.name})`,
+        outcome: 'invalid',
+        detail: `EIM marks this installation ${skipped.status}`,
+      });
+    }
     for (const entry of parsed.entries) {
       await consider(
         {
@@ -168,9 +186,13 @@ interface ParsedEimEntry {
 }
 
 /** Selected entry first; malformed entries are dropped rather than trusted. */
-export function parseEimRegistry(
-  text: string,
-): { entries: ParsedEimEntry[]; selectedId?: string } | undefined {
+export function parseEimRegistry(text: string):
+  | {
+      entries: ParsedEimEntry[];
+      skipped: Array<{ name: string; status: string }>;
+      selectedId?: string;
+    }
+  | undefined {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -183,8 +205,16 @@ export function parseEimRegistry(
   const selectedId = typeof record.idfSelectedId === 'string' ? record.idfSelectedId : undefined;
 
   const entries: ParsedEimEntry[] = [];
+  const skipped: Array<{ name: string; status: string }> = [];
   for (const item of record.idfInstalled as EimEntry[]) {
     if (typeof item !== 'object' || item === null || typeof item.path !== 'string') continue;
+    if (typeof item.status === 'string' && UNUSABLE_STATUS.has(item.status)) {
+      skipped.push({
+        name: typeof item.name === 'string' ? item.name : item.path,
+        status: item.status,
+      });
+      continue;
+    }
     const entry: ParsedEimEntry = {
       name: typeof item.name === 'string' ? item.name : item.path,
       path: item.path,
@@ -198,23 +228,42 @@ export function parseEimRegistry(
   entries.sort(
     (a, b) => Number(b.selected) - Number(a.selected) || compareVersionDesc(a.name, b.name),
   );
-  return selectedId === undefined ? { entries } : { entries, selectedId };
+  return selectedId === undefined ? { entries, skipped } : { entries, skipped, selectedId };
 }
 
 /**
- * Where the pre-EIM installers check ESP-IDF out by default.
+ * Where installers check ESP-IDF out by default, for an installation whose
+ * registry was deleted or moved.
  *
- * [R] Taken from the ESP-IDF getting-started guides, not seen on a test
- * machine: the Linux/macOS guide clones into `~/esp/esp-idf`, and the legacy
- * Windows installer into `C:\Espressif\frameworks\esp-idf-v<version>`.
+ *   - EIM: `<base>/<version>/esp-idf`, with `<base>` `C:\esp` on Windows
+ *     (verified) and `~/.espressif` elsewhere ([R] `Settings::default`).
+ *   - The manual guide: `~/esp/esp-idf`, and `~/esp/v5.5.5/esp-idf` when versions
+ *     are kept side by side ([R] getting-started guide).
+ *   - The legacy Windows installer: `C:\Espressif\frameworks\esp-idf-v<version>`
+ *     ([R] installer documentation).
  */
 async function defaultCheckoutDirs(os: OsInfo, files: IdfFs): Promise<string[]> {
-  if (os.platform !== 'win32') return [os.path.join(os.homeDir, 'esp', 'esp-idf')];
+  const j = (...parts: string[]) => os.path.join(...parts);
+  const versionedUnder = async (base: string): Promise<string[]> =>
+    (await files.list(base))
+      .filter((n) => /^v?\d+\.\d+/.test(n))
+      .sort((a, b) => compareVersionDesc(a, b))
+      .map((n) => j(base, n, 'esp-idf'));
+
+  if (os.platform !== 'win32') {
+    const esp = j(os.homeDir, 'esp');
+    return [
+      j(esp, 'esp-idf'),
+      ...(await versionedUnder(esp)),
+      ...(await versionedUnder(j(os.homeDir, '.espressif'))),
+    ];
+  }
   const frameworks = 'C:\\Espressif\\frameworks';
-  const names = (await files.list(frameworks))
+  const legacy = (await files.list(frameworks))
     .filter((n) => n.startsWith('esp-idf-v'))
-    .sort((a, b) => compareVersionDesc(a, b));
-  return names.map((n) => os.path.join(frameworks, n));
+    .sort((a, b) => compareVersionDesc(a, b))
+    .map((n) => j(frameworks, n));
+  return [...(await versionedUnder('C:\\esp')), ...legacy];
 }
 
 /** Reads the version the build system itself uses, so it matches what cmake reports. */

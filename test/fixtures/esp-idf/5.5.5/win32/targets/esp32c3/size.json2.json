@@ -1,0 +1,64 @@
+{
+    "version": "1.1",
+    "layout": [
+        {
+            "name": "Flash Code",
+            "total": 0,
+            "used": 59954,
+            "free": 0,
+            "parts": {
+                ".text": {
+                    "size": 59954
+                }
+            }
+        },
+        {
+            "name": "DRAM",
+            "total": 321296,
+            "used": 55790,
+            "free": 265506,
+            "parts": {
+                ".text": {
+                    "size": 46590
+                },
+                ".data": {
+                    "size": 5560
+                },
+                ".bss": {
+                    "size": 3640
+                }
+            }
+        },
+        {
+            "name": "Flash Data",
+            "total": 0,
+            "used": 25216,
+            "free": 0,
+            "parts": {
+                ".rodata": {
+                    "size": 24788
+                },
+                ".appdesc": {
+                    "size": 256
+                },
+                ".init_array": {
+                    "size": 172
+                }
+            }
+        },
+        {
+            "name": "RTC SLOW",
+            "total": 8192,
+            "used": 56,
+            "free": 8136,
+            "parts": {
+                ".force_slow": {
+                    "size": 32
+                },
+                ".rtc_reserved": {
+                    "size": 24
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,65 @@
+Processing esp32dev (platform: espressif32; board: esp32dev; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/esp32dev.html
+PLATFORM: Espressif 32 (8.0.0) > Espressif ESP32 Dev Module
+HARDWARE: ESP32 240MHz, 320KB RAM, 4MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-prog, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - framework-arduinoespressif32 @ 4.30312.261024 (3.3.12) 
+ - framework-arduinoespressif32-esp32-libs @ 3.3.12 
+ - tool-esptool @ 2.50400.0 (5.4.0) 
+ - tool-riscv32-esp-elf-gdb @ 11.2.0+20220823 
+ - tool-xtensa-esp-elf-gdb @ 11.2.0+20230208 
+ - toolchain-riscv32-esp @ 14.2.0+20260121 
+ - toolchain-xtensa-esp-elf @ 14.2.0+20260121
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+Found 44 compatible libraries
+Scanning dependencies...
+No dependencies
+Building in release mode
+Compiling C:\pio-fixture\b\esp32dev\src\main.cpp.o
+Building C:\pio-fixture\b\esp32dev\bootloader.bin
+Generating partitions C:\pio-fixture\b\esp32dev\partitions.bin
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\ColorFormat.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\Esp.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\FirmwareMSC.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\FunctionalInterrupt.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\HEXBuilder.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\HWCDC.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\HardwareSerial.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\HashBuilder.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\IPAddress.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\MD5Builder.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\MacAddress.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\Print.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\Stream.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\StreamString.cpp.o
+esptool v5.4.0
+Creating ESP32 image...
+Merged 2 ELF sections.
+Successfully created ESP32 image.
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\StringUtils.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\Tone.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\USB.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\USBCDC.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\USBHost.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\USBMSC.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\WMath.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\WString.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\base64.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\cbuf.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\chip-debug-report.cpp.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-adc.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-bt.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-cpu.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-dac.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-gpio.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-hosted.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-i2c-ng.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-i2c-slave.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-i2c.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-ldo.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-ledc.c.o
+Compiling C:\pio-fixture\b\esp32dev\FrameworkArduino\esp32-hal-log-wrapper.c.o

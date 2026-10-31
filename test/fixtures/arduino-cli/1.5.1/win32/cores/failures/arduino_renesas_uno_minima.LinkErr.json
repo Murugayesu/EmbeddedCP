@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<BUILD>\\sketch\\LinkErr.ino.cpp.o: In function `setup':\r\n<SKETCHES>\\LinkErr/LinkErr.ino:2: undefined reference to `notDefinedAnywhere()'\r\ncollect2.exe: error: ld returned 1 exit status\r\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "arduino:renesas_uno",
+      "version": "1.6.0"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

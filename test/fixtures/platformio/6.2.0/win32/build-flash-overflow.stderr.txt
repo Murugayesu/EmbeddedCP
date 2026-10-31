@@ -1,0 +1,3 @@
+Error: The program size (41724 bytes) is greater than maximum allowed (32256 bytes)
+*** [checkprogsize] Explicit exit, status 1
+========================= [FAILED] Took 218.84 seconds =========================

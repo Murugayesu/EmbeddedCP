@@ -1,0 +1,50 @@
+name: New board request
+description: Ask for support for a board or chip that is not recognised
+labels: [board-support]
+body:
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      description: Manufacturer and exact model, with a link if you have one.
+    validations:
+      required: true
+  - type: input
+    id: mcu
+    attributes:
+      label: Microcontroller
+      placeholder: ESP32-C6, STM32F411CE, RP2350, nRF52840
+    validations:
+      required: true
+  - type: textarea
+    id: toolchain
+    attributes:
+      label: How you build and flash it today
+      description: The toolchain and version, and the commands you run by hand.
+      placeholder: arduino-cli with the esp32:esp32 core, FQBN esp32:esp32:esp32c6
+    validations:
+      required: true
+  - type: input
+    id: usb-id
+    attributes:
+      label: USB vendor and product ID
+      description: >
+        Four hex digits each. `npx embedded-mcp --doctor --json` lists connected
+        boards, or look in Device Manager, System Information or `lsusb`.
+      placeholder: 303a:1001
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output with the board plugged in
+      description: Paste `npx embedded-mcp --doctor --json`, and check it for anything private first.
+      render: json
+  - type: dropdown
+    id: testing
+    attributes:
+      label: Can you test on real hardware?
+      description: Support is only called verified once it has run on a real board.
+      options:
+        - Yes, I have this board and can run tests
+        - 'No'
+    validations:
+      required: true

@@ -1,0 +1,4 @@
+Device Information
+ type:        RP2040
+ revision:    B2
+ flash size:  2048K

@@ -1,0 +1,8 @@
+Open On-Chip Debugger v0.12.0-esp32-20260424 (2026-04-24-15:13)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+Warn : DEPRECATED: auto-selecting transport "swd (dapdirect)". Use 'transport select swd' to suppress this message.
+Warn : DEPRECATED: 'exit' should only be used in telnet or Tcl sessions to close the session
+Warn : Did you mean 'shutdown'?
+shutdown command invoked

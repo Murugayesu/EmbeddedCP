@@ -1,0 +1,83 @@
+{
+    "version": "1.1",
+    "layout": [
+        {
+            "name": "Flash Code",
+            "total": 0,
+            "used": 62694,
+            "free": 0,
+            "parts": {
+                ".text": {
+                    "size": 62694
+                }
+            }
+        },
+        {
+            "name": "DIRAM",
+            "total": 341760,
+            "used": 54183,
+            "free": 287577,
+            "parts": {
+                ".text": {
+                    "size": 40599
+                },
+                ".data": {
+                    "size": 11456
+                },
+                ".bss": {
+                    "size": 2128
+                }
+            }
+        },
+        {
+            "name": "Flash Data",
+            "total": 0,
+            "used": 30892,
+            "free": 0,
+            "parts": {
+                ".rodata": {
+                    "size": 30636
+                },
+                ".appdesc": {
+                    "size": 256
+                }
+            }
+        },
+        {
+            "name": "IRAM",
+            "total": 16384,
+            "used": 16384,
+            "free": 0,
+            "parts": {
+                ".text": {
+                    "size": 15356
+                },
+                ".vectors": {
+                    "size": 1028
+                }
+            }
+        },
+        {
+            "name": "RTC SLOW",
+            "total": 8192,
+            "used": 32,
+            "free": 8160,
+            "parts": {
+                ".force_slow": {
+                    "size": 32
+                }
+            }
+        },
+        {
+            "name": "RTC FAST",
+            "total": 8192,
+            "used": 24,
+            "free": 8168,
+            "parts": {
+                ".rtc_reserved": {
+                    "size": 24
+                }
+            }
+        }
+    ]
+}

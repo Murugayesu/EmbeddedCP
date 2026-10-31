@@ -23,6 +23,20 @@ function build(subcommand: string[], flags: string[], positionals: string[] = []
   return argv;
 }
 
+/** Validated and merged by `board-manager.ts`; empty means leave the flag off. */
+export interface IndexOptions {
+  additionalUrls?: readonly string[];
+}
+
+/**
+ * A global flag taking one comma-separated value. It replaces the configured
+ * list rather than adding to it, so callers pass the merged list.
+ */
+function indexFlags(options: IndexOptions): string[] {
+  const urls = options.additionalUrls ?? [];
+  return urls.length > 0 ? ['--additional-urls', urls.join(',')] : [];
+}
+
 export function versionArgv(): string[] {
   return build(['version'], []);
 }
@@ -45,31 +59,57 @@ export function boardListArgv(req: BoardListRequest = {}): string[] {
   return build(['board', 'list'], flags);
 }
 
-export function boardDetailsArgv(fqbn: string, options: { full?: boolean } = {}): string[] {
-  const flags = ['--fqbn', fqbn];
+export function boardDetailsArgv(
+  fqbn: string,
+  options: { full?: boolean } & IndexOptions = {},
+): string[] {
+  const flags = ['--fqbn', fqbn, ...indexFlags(options)];
   if (options.full) flags.push('--full');
   return build(['board', 'details'], flags);
 }
 
-export function boardListAllArgv(query?: string, options: { showHidden?: boolean } = {}): string[] {
-  const flags = options.showHidden ? ['--show-hidden'] : [];
+export function boardListAllArgv(
+  query?: string,
+  options: { showHidden?: boolean } & IndexOptions = {},
+): string[] {
+  const flags = [...indexFlags(options), ...(options.showHidden ? ['--show-hidden'] : [])];
   return build(['board', 'listall'], flags, query ? [query] : []);
 }
 
-export function coreListArgv(options: { all?: boolean; updatable?: boolean } = {}): string[] {
-  const flags: string[] = [];
+/**
+ * Unlike `board listall`, this also returns boards of cores that are in an index
+ * but not installed, so it is the one that can answer "which core has this board?".
+ */
+export function boardSearchArgv(
+  query?: string,
+  options: { showHidden?: boolean } & IndexOptions = {},
+): string[] {
+  const flags = [...indexFlags(options), ...(options.showHidden ? ['--show-hidden'] : [])];
+  return build(['board', 'search'], flags, query ? [query] : []);
+}
+
+export function coreListArgv(
+  options: { all?: boolean; updatable?: boolean } & IndexOptions = {},
+): string[] {
+  const flags = indexFlags(options);
   if (options.all) flags.push('--all');
   if (options.updatable) flags.push('--updatable');
   return build(['core', 'list'], flags);
 }
 
-export function coreInstallArgv(spec: string, options: { noOverwrite?: boolean } = {}): string[] {
-  const flags: string[] = [];
+export function coreUpdateIndexArgv(options: IndexOptions = {}): string[] {
+  return build(['core', 'update-index'], indexFlags(options));
+}
+
+export function coreInstallArgv(
+  spec: string,
+  options: { noOverwrite?: boolean } & IndexOptions = {},
+): string[] {
+  const flags = indexFlags(options);
   if (options.noOverwrite) flags.push('--no-overwrite');
   // Post-install scripts install USB drivers and udev rules and can block on a
   // prompt; the CLI only skips them by default when it thinks it is interactive.
-  // [R] The flag exists in 1.5.1 --help, but no install was run to confirm the
-  // behaviour: doing so would have modified the machine the fixtures came from.
+  // Ran for nine cores on 1.5.1 for Windows; every install exited 0.
   flags.push('--skip-post-install');
   return build(['core', 'install'], flags, [spec]);
 }
@@ -97,7 +137,7 @@ export function libInstallArgv(spec: string, options: { noDeps?: boolean } = {})
 
 export type WarningLevel = 'none' | 'default' | 'more' | 'all';
 
-export interface CompileRequest {
+export interface CompileRequest extends IndexOptions {
   /** Absolute, already checked against the allowed roots. */
   sketch: string;
   fqbn: string;
@@ -110,7 +150,7 @@ export interface CompileRequest {
 }
 
 export function compileArgv(req: CompileRequest): string[] {
-  const flags = ['--fqbn', req.fqbn];
+  const flags = ['--fqbn', req.fqbn, ...indexFlags(req)];
   if (req.buildPath) flags.push('--build-path', req.buildPath);
   if (req.warnings) flags.push('--warnings', req.warnings);
   if (req.exportBinaries) flags.push('--export-binaries');
@@ -129,15 +169,30 @@ export function compileArgv(req: CompileRequest): string[] {
  * bare form must not be followed by something it could swallow; `--json` is
  * a flag and is not.
  */
-export function compileShowPropertiesArgv(sketch: string, fqbn: string): string[] {
-  return build(['compile'], ['--fqbn', fqbn, '--show-properties'], [sketch]);
+export function compileShowPropertiesArgv(
+  sketch: string,
+  fqbn: string,
+  options: IndexOptions = {},
+): string[] {
+  return build(
+    ['compile'],
+    ['--fqbn', fqbn, ...indexFlags(options), '--show-properties'],
+    [sketch],
+  );
 }
 
-export interface UploadRequest {
+export interface UploadRequest extends IndexOptions {
   /** Absolute, already checked against the allowed roots. */
   sketch: string;
   fqbn: string;
-  port: string;
+  /**
+   * Absent only for an upload the caller explicitly marked `noPort`. The
+   * uploader then picks the device itself, so `tools/upload.ts` never reaches
+   * this state by inference.
+   */
+  port?: string;
+  /** Discovery protocol of a port that is not plain serial: dfu, teensy, uf2conv, network. */
+  protocol?: string;
   programmer?: string;
   verify?: boolean;
   /**
@@ -149,7 +204,9 @@ export interface UploadRequest {
 }
 
 export function uploadArgv(req: UploadRequest): string[] {
-  const flags = ['--fqbn', req.fqbn, '--port', req.port];
+  const flags = ['--fqbn', req.fqbn, ...indexFlags(req)];
+  if (req.port) flags.push('--port', req.port);
+  if (req.protocol) flags.push('--protocol', req.protocol);
   if (req.programmer) flags.push('--programmer', req.programmer);
   if (req.verify) flags.push('--verify');
   if (req.buildPath) flags.push('--build-path', req.buildPath);

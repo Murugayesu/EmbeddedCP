@@ -9,7 +9,7 @@ import {
 } from '../../../../src/core/process/runner.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const fixtures = path.resolve(here, '../../../../fixtures/bin');
+const fixtures = path.resolve(here, '../../../fixtures/bin');
 const node = markResolved(process.execPath);
 const runner = new RealProcessRunner();
 

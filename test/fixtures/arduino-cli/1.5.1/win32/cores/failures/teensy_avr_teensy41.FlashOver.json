@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: <BUILD>/FlashOver.ino.elf section `.data' will not fit in region `DTCM'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: <BUILD>/FlashOver.ino.elf section `.data' will not fit in region `FLASH'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: address 0x20f432e0 of <BUILD>/FlashOver.ino.elf section `.bss' is not within region `DTCM'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: address 0x20f432e0 of <BUILD>/FlashOver.ino.elf section `.bss' is not within region `DTCM'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: section .bss.dma VMA [20200000,2020307f] overlaps section .data VMA [20000000,20f42ebf]\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: region `DTCM' overflowed by 15479520 bytes\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: region `FLASH' overflowed by 7896064 bytes\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "teensy:avr",
+      "version": "1.62.0"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

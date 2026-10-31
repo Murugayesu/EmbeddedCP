@@ -1,0 +1,4 @@
+TinyUF2 Bootloader 0.18.2 - tinyusb (0.16.0)
+Model: Example ESP32-S3 Board
+Board-ID: ESP32S3-Example-revA
+Date: Jan  1 2025

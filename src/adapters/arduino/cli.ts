@@ -12,7 +12,7 @@
  *
  * `upload` has its own failure handling too. Its `error` field only ever says
  * "exit status 1"; the reason is in the uploader's output inside the envelope,
- * which `avrdude.ts` turns into a specific code such as PORT_NOT_FOUND.
+ * which `uploaders.ts` turns into a specific code such as PORT_NOT_FOUND.
  *
  * The JSON shapes and the mapping into the types below live in `wire.ts`.
  */
@@ -20,23 +20,27 @@
 import { EmbeddedError } from '../../core/errors.js';
 import type { Logger } from '../../core/logging.js';
 import type { ProcessRunner, ResolvedExecutable, RunResult } from '../../core/process/runner.js';
-import type { CompileRequest, UploadRequest } from './argv.js';
+import type { CompileRequest, IndexOptions, UploadRequest } from './argv.js';
 import {
   boardDetailsArgv,
   boardListAllArgv,
   boardListArgv,
+  boardSearchArgv,
   compileArgv,
   compileShowPropertiesArgv,
   configDumpArgv,
   coreInstallArgv,
   coreListArgv,
+  coreUpdateIndexArgv,
   libInstallArgv,
   libListArgv,
   libSearchArgv,
   uploadArgv,
   versionArgv,
 } from './argv.js';
-import { classifyAvrdude, normaliseUploaderText } from './avrdude.js';
+import { normaliseUploaderText } from './avrdude.js';
+import { boardPropertiesArgv, parseBuildProperties } from './chip/board.js';
+import { classifyUploader } from './uploaders.js';
 import type {
   ArduinoDirectories,
   BoardDetails,
@@ -104,9 +108,14 @@ export class ArduinoCli {
     return { version: raw.VersionString, date: raw.Date };
   }
 
-  async configDump(options: CallOptions = {}): Promise<ArduinoDirectories> {
+  async configDump(
+    options: CallOptions = {},
+  ): Promise<{ directories: ArduinoDirectories; additionalUrls: string[] }> {
     const raw = await this.json<RawConfigDump>(configDumpArgv(), options);
-    return raw.config?.directories ?? {};
+    return {
+      directories: raw.config?.directories ?? {},
+      additionalUrls: raw.config?.board_manager?.additional_urls ?? [],
+    };
   }
 
   async boardList(
@@ -118,18 +127,33 @@ export class ArduinoCli {
 
   async boardListAll(
     query: string | undefined,
-    options: CallOptions & { showHidden?: boolean } = {},
+    options: CallOptions & IndexOptions & { showHidden?: boolean } = {},
   ): Promise<BoardListing[]> {
     const argv = boardListAllArgv(query, options);
     return toBoardListings(await this.json<RawBoardListAll>(argv, options));
   }
 
+  /** Same shape as `boardListAll`, but an uninstalled core's boards carry no FQBN. */
+  async boardSearch(
+    query: string | undefined,
+    options: CallOptions & IndexOptions & { showHidden?: boolean } = {},
+  ): Promise<BoardListing[]> {
+    const argv = boardSearchArgv(query, options);
+    return toBoardListings(await this.json<RawBoardListAll>(argv, options));
+  }
+
   async boardDetails(
     fqbn: string,
-    options: CallOptions & { full?: boolean } = {},
+    options: CallOptions & IndexOptions & { full?: boolean } = {},
   ): Promise<BoardDetails> {
     const argv = boardDetailsArgv(fqbn, options);
     return toBoardDetails(await this.json<RawBoardDetails>(argv, options));
+  }
+
+  /** The property set an upload expands; reads platform files and opens no port. */
+  async boardProperties(fqbn: string, options: CallOptions = {}): Promise<Map<string, string>> {
+    const result = await this.run(boardPropertiesArgv(fqbn), options);
+    return parseBuildProperties(result.stdout).properties;
   }
 
   async coreList(
@@ -139,9 +163,18 @@ export class ArduinoCli {
     return toPlatformSummaries(await this.json<RawCoreList>(coreListArgv(request), options));
   }
 
+  /**
+   * Fetches the indexes. A new URL needs this before `core install` can see its
+   * cores. One unreachable index fails the whole call with `Some indexes could
+   * not be updated.`, recorded on 1.5.1, though the reachable ones are refreshed.
+   */
+  async coreUpdateIndex(options: CallOptions & IndexOptions = {}): Promise<RunResult> {
+    return this.run(coreUpdateIndexArgv(options), options);
+  }
+
   async coreInstall(
     spec: string,
-    options: CallOptions & { noOverwrite?: boolean } = {},
+    options: CallOptions & IndexOptions & { noOverwrite?: boolean } = {},
   ): Promise<RunResult> {
     return this.run(coreInstallArgv(spec, options), options);
   }
@@ -185,8 +218,12 @@ export class ArduinoCli {
    * compiling. The default is shared by every FQBN, so what is in it may have
    * been built for another board; `build.options.json` there says which.
    */
-  async buildPathFor(sketch: string, fqbn: string, options: CallOptions = {}): Promise<string> {
-    const argv = compileShowPropertiesArgv(sketch, fqbn);
+  async buildPathFor(
+    sketch: string,
+    fqbn: string,
+    options: CallOptions & IndexOptions = {},
+  ): Promise<string> {
+    const argv = compileShowPropertiesArgv(sketch, fqbn, options);
     const raw = await this.json<RawCompileResult>(argv, options);
     const reported = raw.builder_result?.build_path;
     if (reported) return reported;
@@ -277,7 +314,7 @@ function uploadFailure(
   argv: string[],
   run: RunResult,
   envelope: RawFailureEnvelope | undefined,
-  port: string,
+  port: string | undefined,
 ): EmbeddedError {
   const uploaderErr = normaliseUploaderText(envelope?.output?.stderr ?? '');
   const uploaderOut = normaliseUploaderText(envelope?.output?.stdout ?? '');
@@ -292,14 +329,24 @@ function uploadFailure(
   // Raw stderr only when it was not the JSON envelope at all.
   const stderrTail = uploaderErr || uploaderOut || (envelope ? envelope.error : run.stderr);
 
-  const classified = classifyAvrdude(`${uploaderOut}\n${uploaderErr}`, port);
+  // The CLI's own error goes in as well: it stops before starting an uploader
+  // when it can already tell the port is wrong, so there is no uploader text.
+  const classified = classifyUploader(
+    `${uploaderOut}\n${uploaderErr}\n${envelope?.error ?? ''}`,
+    port,
+  );
   if (classified) {
     return new EmbeddedError(classified.code, classified.message, {
       ...(classified.hint ? { hint: classified.hint } : {}),
       remediation: classified.remediation,
       retryable: classified.retryable,
       stderrTail,
-      details: { ...details, reason: classified.kind, evidence: classified.evidence },
+      details: {
+        ...details,
+        reason: classified.kind,
+        uploader: classified.uploader,
+        evidence: classified.evidence,
+      },
     });
   }
 

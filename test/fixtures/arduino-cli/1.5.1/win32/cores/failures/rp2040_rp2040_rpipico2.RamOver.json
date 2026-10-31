@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/rp2040/tools/pqt-gcc/5.0.0-9576866/bin/../lib/gcc/arm-none-eabi/16.1.0/../../../../arm-none-eabi/bin/ld.exe:<BUILD>/memmap_default.ld:254 cannot move location counter backwards (from 20f4515c to 20080000)\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "rp2040:rp2040",
+      "version": "6.3.1"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

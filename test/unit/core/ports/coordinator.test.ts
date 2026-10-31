@@ -220,3 +220,74 @@ describe('shutdown', () => {
     expect(coordinator.status()).toEqual([]);
   });
 });
+
+describe('device identity behind a port name', () => {
+  const os = buildOsInfo('linux');
+  const byId = '/dev/serial/by-id/usb-Arduino_Uno-if00';
+  const links = { realpath: async (p: string) => (p === byId ? '/dev/ttyACM0' : p) };
+
+  it('grants one device to one owner when it is named two different ways', async () => {
+    const coordinator = new PortCoordinator({ logger: silentLogger(), os, fs: links });
+    const first = await coordinator.acquire('/dev/ttyACM0', 'flash');
+    await expect(coordinator.acquire(byId, 'probe', { timeoutMs: 1 })).rejects.toMatchObject({
+      code: 'PORT_BUSY',
+    });
+    await first.release();
+  });
+
+  it('suspends a monitor opened on a by-id link when the flash names the real node', async () => {
+    const backend = new FakeSerialBackend();
+    const sessions = new SerialSessionManager({
+      config: ConfigSchema.parse({}),
+      logger: silentLogger(),
+      backends: [backend],
+      os,
+      fs: links,
+    });
+    const coordinator = new PortCoordinator({ logger: silentLogger(), os, sessions, fs: links });
+    await sessions.open(byId, { baud: 115_200 });
+
+    const states: string[] = [];
+    await coordinator.withPort('/dev/ttyACM0', 'flash', async () => {
+      states.push(sessions.list()[0]?.state ?? 'missing');
+    });
+
+    expect(states).toEqual(['suspended']);
+    expect(sessions.list()[0]?.state).toBe('open');
+  });
+});
+
+describe('queue order with a slow link lookup', () => {
+  it('keeps first come, first served when an earlier lookup finishes last', async () => {
+    const delays = new Map([
+      ['/dev/serial/by-id/slow', 30],
+      ['/dev/serial/by-id/fast', 0],
+    ]);
+    const links = {
+      realpath: async (p: string) => {
+        await new Promise((resolve) => setTimeout(resolve, delays.get(p) ?? 0));
+        return '/dev/ttyACM0';
+      },
+    };
+    const coordinator = new PortCoordinator({
+      logger: silentLogger(),
+      os: buildOsInfo('linux'),
+      fs: links,
+    });
+    const held = await coordinator.acquire('/dev/ttyACM0', 'flash');
+    const order: string[] = [];
+    const take = async (name: string, purpose: 'monitor' | 'probe') => {
+      const lease = await coordinator.acquire(name, purpose, { timeoutMs: 2000 });
+      order.push(purpose);
+      await lease.release();
+    };
+
+    const slow = take('/dev/serial/by-id/slow', 'monitor');
+    const fast = take('/dev/serial/by-id/fast', 'probe');
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await held.release();
+    await Promise.all([slow, fast]);
+
+    expect(order).toEqual(['monitor', 'probe']);
+  });
+});

@@ -20,8 +20,13 @@
  * open for as long as the monitor tab is connected; avrdude then fails with
  * "Access is denied". Which port it holds is not visible in the process list.
  *
- * Real `tasklist` output is recorded in fixtures/arduino-ide/2.3.10/win32.
- * Process inspection is Windows-only; elsewhere the answer is "unknown".
+ * Real `tasklist` output is recorded in test/fixtures/arduino-ide/2.3.10/win32.
+ *
+ * On macOS and Linux the process list comes from `ps`, which answers whether the
+ * IDE and its Serial Monitor run but has no window titles, so which sketch is
+ * open there stays unknown and is reported as such. [R] The `ps` flags are from
+ * its POSIX and BSD man pages, and the command lines from the IDE's packaging: no
+ * macOS or Linux machine was available.
  */
 
 import type { OsInfo } from '../../../core/os/platform.js';
@@ -32,6 +37,37 @@ import { parseTasklistCsv, suspectsAmong, tasklistArgv, tasklistPath } from '../
 
 const TASKLIST_TIMEOUT_MS = 10_000;
 export const IDE_IMAGE_NAME = 'Arduino IDE.exe';
+
+/** Like `WINDOWS_TASKLIST`: existence is the check, and `ps` is at a fixed path on both. */
+export const POSIX_PS: ToolSpec = {
+  id: 'posix-ps',
+  binaryNames: [],
+  candidates: (os) => (os.platform === 'win32' ? [] : ['/bin/ps', '/usr/bin/ps']),
+  versionArgs: [],
+  parseVersion: () => undefined,
+  probeVersion: async () => undefined,
+};
+
+/** Every process, untruncated: `-ww` matters because IDE paths run long. */
+export function psArgv(): string[] {
+  return ['-A', '-ww', '-o', 'pid=', '-o', 'args='];
+}
+
+export function parsePsOutput(stdout: string): Array<{ pid: number; args: string }> {
+  const rows: Array<{ pid: number; args: string }> = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    const match = /^\s*(\d+)\s+(.+)$/.exec(line);
+    if (match?.[1] && match[2]) rows.push({ pid: Number(match[1]), args: match[2] });
+  }
+  return rows;
+}
+
+/**
+ * The macOS bundle path covers its helpers and backend too; on Linux the Electron
+ * binary is named `arduino-ide` whether unzipped or mounted from an AppImage.
+ */
+const POSIX_IDE_PROCESS = /Arduino IDE\.app\/|(?:^|\/)arduino-ide(?:\s|$)/;
+const POSIX_SERIAL_MONITOR = /(?:^|\/)serial-monitor(?:\s|$)/;
 
 /**
  * `tasklist.exe` as a located tool, so the executable is minted by the locator
@@ -143,10 +179,12 @@ export function parseIdeWindowTitle(pid: number, title: string): IdeWindow | und
 }
 
 export interface IdeProcessReport {
-  /** 'unknown' off Windows, or when the process list could not be read. */
+  /** 'unknown' when the process list could not be read. */
   running: boolean | 'unknown';
   processCount: number;
   windows: IdeWindow[];
+  /** False where the process list has no titles, so an empty `windows` says nothing. */
+  windowTitles?: boolean;
   /** Programs known to hold serial ports, `serial-monitor.exe` among them. */
   portHolders: SuspectedHolder[];
   serialMonitorRunning: boolean | 'unknown';
@@ -168,10 +206,7 @@ export async function inspectIdeProcesses(
     serialMonitorRunning: 'unknown',
     notes: [],
   };
-  if (os.platform !== 'win32') {
-    unknown.notes.push('Process inspection is only implemented on Windows.');
-    return unknown;
-  }
+  if (os.platform !== 'win32') return inspectWithPs(unknown, os, runner, locator, signal);
   const tasklist = await locator.locate(WINDOWS_TASKLIST);
   if (!tasklist) {
     unknown.notes.push(`tasklist.exe was not found at ${tasklistPath(os)}.`);
@@ -209,4 +244,45 @@ export async function inspectIdeProcesses(
     report.notes.push('Could not list running programs to look for a Serial Monitor.');
   }
   return report;
+}
+
+async function inspectWithPs(
+  unknown: IdeProcessReport,
+  os: OsInfo,
+  runner: ProcessRunner,
+  locator: Pick<ToolchainLocator, 'locate'>,
+  signal?: AbortSignal,
+): Promise<IdeProcessReport> {
+  const noTitles = 'Window titles are not available here, so which sketch is open is unknown.';
+  const ps = await locator.locate(POSIX_PS);
+  if (!ps) {
+    unknown.notes.push('`ps` was not found at /bin/ps or /usr/bin/ps.');
+    return unknown;
+  }
+  let stdout: string;
+  try {
+    const run = await runner.run(ps.path, psArgv(), {
+      timeoutMs: TASKLIST_TIMEOUT_MS,
+      platform: os.platform,
+      ...(signal ? { signal } : {}),
+    });
+    if (run.code !== 0) throw new Error(`ps exited ${run.code}`);
+    stdout = run.stdout;
+  } catch {
+    unknown.notes.push('Could not list running programs.');
+    return unknown;
+  }
+
+  const rows = parsePsOutput(stdout);
+  const ide = rows.filter((r) => POSIX_IDE_PROCESS.test(r.args));
+  const monitors = rows.filter((r) => POSIX_SERIAL_MONITOR.test(r.args));
+  return {
+    running: ide.length > 0,
+    processCount: ide.length,
+    windows: [],
+    windowTitles: false,
+    portHolders: suspectsAmong(monitors.map((m) => ({ image: 'serial-monitor', pid: m.pid }))),
+    serialMonitorRunning: monitors.length > 0,
+    notes: ide.length > 0 ? [noTitles] : [],
+  };
 }

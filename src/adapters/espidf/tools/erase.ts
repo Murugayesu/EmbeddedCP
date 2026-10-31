@@ -16,12 +16,13 @@ import { toCliPath } from '../../../core/os/ports.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { eraseFlashArgv } from '../argv.js';
+import { assertResetModes } from '../chips.js';
 import type { SuspendedSession } from '../device.js';
-import { describeSessions, runOnDevice } from '../device.js';
+import { describePortMove, describeSessions, runOnDevice } from '../device.js';
 import type { PortSource } from '../ports.js';
-import { resolveEspPort } from '../ports.js';
+import { assertPortChosen, resolveEspPort } from '../ports.js';
 import type { EspToolDeps } from './deps.js';
-import { CHIP, isDryRun, PORT } from './deps.js';
+import { AFTER, BEFORE, CHIP, isDryRun, PORT } from './deps.js';
 
 /** A 16 MB chip erase takes well over a minute on the ROM loader. */
 const ERASE_TIMEOUT_MS = 300_000;
@@ -33,6 +34,8 @@ interface EraseData {
   args: string[];
   command: string;
   durationMs?: number;
+  /** The port a native-USB board came back on, when that is not `port`. */
+  portAfter?: string;
   suspendedSessions?: SuspendedSession[];
   outputTail?: string;
 }
@@ -49,15 +52,21 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
     input: z.object({
       port: PORT,
       chip: CHIP.optional(),
+      before: BEFORE,
+      after: AFTER,
     }),
     summarize: (data: EraseData) => summarizeErase(data),
     handler: async (args, tool): Promise<EraseData> => {
+      const reset = {
+        before: args.before ?? 'default-reset',
+        after: args.after ?? 'hard-reset',
+      } as const;
+      assertResetModes(args.chip, reset);
       const esptool = await deps.runtime.esptool();
       const resolved = await resolveEspPort(deps.ctx, args.port);
       const argv = eraseFlashArgv(esptool.dialect, {
         port: toCliPath(resolved.port),
-        before: 'default-reset',
-        after: 'hard-reset',
+        ...reset,
         ...(args.chip ? { chip: args.chip } : {}),
       });
       const plan: EraseData = {
@@ -68,6 +77,7 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         command: displayCommand(esptool.tool.path, argv),
       };
       if (isDryRun(args)) return plan;
+      assertPortChosen(resolved);
 
       const started = Date.now();
       // [R] Argv verified against esptool 4.12 and 5.0 --help; never yet run against a board.
@@ -85,6 +95,7 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         durationMs: Date.now() - started,
         outputTail: run.output.trim().split(/\r?\n/).slice(-4).join('\n'),
       };
+      if (run.portAfter) data.portAfter = run.portAfter;
       if (run.suspendedSessions.length > 0) data.suspendedSessions = run.suspendedSessions;
       return data;
     },
@@ -103,6 +114,7 @@ function summarizeErase(data: EraseData): string {
   }
   return [
     `Erased the flash of the chip on ${data.port} in ${Math.round((data.durationMs ?? 0) / 1000)}s. It will not boot until flashed again (esp_flash).`,
-    ...describeSessions(data.port, data.suspendedSessions ?? []),
+    ...describePortMove(data.port, data.portAfter),
+    ...describeSessions(data.port, data.suspendedSessions ?? [], data.portAfter),
   ].join('\n');
 }

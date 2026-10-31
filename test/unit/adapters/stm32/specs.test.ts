@@ -99,9 +99,25 @@ describe('the process lister', () => {
 });
 
 describe('other platforms', () => {
-  it('looks in the documented macOS application bundle', () => {
-    expect(STM32_PROGRAMMER_CLI.candidates(buildOsInfo('darwin'))[0]).toContain(
-      'STM32CubeProgrammer.app/Contents/MacOs/bin/STM32_Programmer_CLI',
+  it('looks in both documented macOS bundle layouts, Apple silicon first', () => {
+    expect(STM32_PROGRAMMER_CLI.candidates(buildOsInfo('darwin'))).toEqual([
+      '/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/Resources/bin/STM32_Programmer_CLI',
+      '/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/MacOs/bin/STM32_Programmer_CLI',
+    ]);
+  });
+
+  it('covers a user install, a root install and distribution packaging on Linux', () => {
+    const linux = buildOsInfo('linux', { homeDir: '/home/alice' });
+    const found = STM32_PROGRAMMER_CLI.candidates(linux);
+    expect(found[0]).toBe(
+      '/home/alice/STMicroelectronics/STM32Cube/STM32CubeProgrammer/bin/STM32_Programmer_CLI',
+    );
+    expect(found).toContain(
+      '/usr/local/STMicroelectronics/STM32Cube/STM32CubeProgrammer/bin/STM32_Programmer_CLI',
+    );
+    expect(found).toContain('/opt/stm32cubeprog/bin/STM32_Programmer_CLI');
+    expect(found).toContain(
+      '/home/alice/STMicroelectronics/STM32Cube/STM32CubeProgrammer/bin/STM32_Programmer.sh',
     );
   });
 });

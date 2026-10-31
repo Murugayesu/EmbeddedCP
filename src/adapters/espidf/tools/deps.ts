@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
 import type { AdapterContext } from '../../types.js';
+import { esp8266NotIdfError } from '../chips.js';
 import type { IdfFs } from '../files.js';
 import { readIfPresent } from '../files.js';
 import type { IdfRuntime } from '../runtime.js';
@@ -17,20 +18,36 @@ export interface EspToolDeps {
 }
 
 /**
- * Chip names esptool accepts. Validated here so a typo fails with the list of
- * valid names rather than esptool's argparse usage dump.
+ * A chip name, by shape only: newer esptool releases add chips this server has
+ * never heard of, so the table in `chips.ts` advises and esptool decides.
  */
 export const CHIP = z
   .string()
-  .regex(/^(esp32[a-z0-9]*|esp8266)$/, 'A chip name such as esp32, esp32s3 or esp32c3.')
-  .describe('Chip type, e.g. esp32, esp32s3, esp32c3. Omit to let esptool detect it.');
+  .regex(/^(esp32[a-z0-9]*|esp8266)$/, 'A chip name such as esp32, esp32s3 or esp8266.')
+  .describe('Chip type, e.g. esp32, esp32s3, esp32c3, esp8266. Omit to let esptool detect it.');
+
+export const BEFORE = z
+  .enum(['default-reset', 'usb-reset', 'no-reset'])
+  .optional()
+  .describe(
+    'How to enter download mode. default-reset works for USB bridges and native USB; ' +
+      'no-reset is for a chip already held in download mode with the BOOT button.',
+  );
+
+export const AFTER = z
+  .enum(['hard-reset', 'no-reset', 'soft-reset', 'watchdog-reset'])
+  .optional()
+  .describe(
+    'What to do afterwards. hard-reset runs the firmware; no-reset leaves the chip in the ' +
+      'bootloader; soft-reset is ESP8266 only; watchdog-reset suits USB-OTG boards that stay in the bootloader.',
+  );
 
 export const PORT = z
   .string()
   .optional()
   .describe(
-    'Serial port, e.g. COM5 or /dev/cu.usbserial-0001. Inferred only when exactly one ' +
-      'connected port is behind a CP210x, CH34x, FTDI or Espressif USB bridge.',
+    'Serial port, e.g. COM5 or /dev/cu.usbserial-0001. Required to open a board: a dry run ' +
+      'can suggest one when a single port is behind a CP210x, CH34x, FTDI or Espressif bridge.',
   );
 
 export function isDryRun(args: object): boolean {
@@ -82,6 +99,23 @@ export async function resolveProject(
     ? await resolveInsideRoots(buildDirArg, roots, { label: 'buildDir', mustExist: false })
     : deps.ctx.os.path.join(project, 'build');
   return { project, buildDir };
+}
+
+/**
+ * Stops a build of an ESP8266 project before idf.py fails on it obscurely. An
+ * ESP8266_RTOS_SDK project looks exactly like an ESP-IDF one (same CMake include,
+ * same `idf.py`), so only its configuration tells them apart.
+ *
+ * [R] `CONFIG_IDF_TARGET="esp8266"` is from ESP8266_RTOS_SDK's Kconfig; no such
+ * project has been built here.
+ */
+export async function refuseEsp8266Project(deps: EspToolDeps, project: string): Promise<void> {
+  for (const name of ['sdkconfig', 'sdkconfig.defaults']) {
+    const text = await readIfPresent(deps.files, deps.ctx.os.path.join(project, name));
+    if (text && /^CONFIG_IDF_TARGET(?:_ESP8266=y|="esp8266")\s*$/m.test(text)) {
+      throw esp8266NotIdfError(`${project} is an ESP8266 project (${name})`);
+    }
+  }
 }
 
 /** Throttles build progress to whole-percent steps; ninja prints a line per object. */

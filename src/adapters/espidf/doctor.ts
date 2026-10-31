@@ -156,7 +156,9 @@ export async function espidfDoctor(
             summary: `idf.py --version exited with code ${run.code}.`,
             detail: `${run.stderr}\n${run.stdout}`.trim().slice(-1500),
             remediation: [
-              'Open an ESP-IDF terminal from the Start menu and run idf.py --version; repair with EIM if it fails there too.',
+              ctx.os.platform === 'win32'
+                ? 'Open an ESP-IDF terminal from the Start menu and run idf.py --version; repair with EIM if it fails there too.'
+                : 'Source the activation script or export.sh in a terminal and run idf.py --version; repair the installation if it fails there too.',
             ],
           };
         }),

@@ -16,6 +16,9 @@ SDK type and call is confined to `src/mcp/` (four files). Adapters register
 through our own `ToolRegistrar` and receive our own `ToolContext`. Reverting to
 the 1.x line means rewriting those files and nothing else.
 
+**Note, 2026-10-31.** The four files are `src/mcp/registrar.ts`, `src/mcp/result.ts`,
+`src/server.ts` and `src/index.ts`, so two of them sit outside `src/mcp/`.
+
 **Verified:** `serveStdio` takes a server *factory*, not a transport instance,
 and returns a handle with `close()`. The tool handler's second argument exposes
 `mcpReq.signal`, `mcpReq._meta.progressToken` and `mcpReq.notify`.
@@ -118,8 +121,8 @@ builds of esbuild, rollup, the TypeScript 7 compiler and the serialport
 bindings, all of which then failed to load.
 
 The project's `.npmrc` sets `os=` and `cpu=` to empty, which resets the
-inherited value to "detect the host" and is correct on macOS, Windows and Linux
-CI alike. A platform must never be hardcoded there. The doctor's serial-backend
+inherited value to "detect the host" and suits macOS, Windows and Linux hosts
+alike. A platform must never be hardcoded there. The doctor's serial-backend
 check names this as a possible cause when the native binding will not load.
 
 ## 10. Portability constraints taken from how clients actually behave
@@ -135,7 +138,7 @@ not left to reviewer discipline, because every one of them fails *silently*.
 | No `anyOf`, `oneOf` or `allOf` at an input schema root | The Anthropic API rejects root-level combinators, and Claude Code silently flattens the schema. | Inputs are plain `z.object` shapes |
 | Always emit a text block | No client documents whether it reads `structuredContent`. Text is the only universally safe channel. | `okResult` and `errorResult` always emit one, with a test |
 | Cap result size server-side | There is no cross-client convention and no spec-level limit. The strictest mainstream client warns at 10k tokens and hard-caps at 25k. | `limits.maxResultChars` |
-| Stay well under thirty tools | Windsurf caps at 100 tools across all servers, Cursor reportedly around 40. This server is one of several a user has installed. | A roadmap constraint on adapter design |
+| Stay well under thirty tools | Windsurf caps at 100 tools across all servers, Cursor reportedly around 40. This server is one of several a user has installed. | A roadmap constraint on adapter design. Replaced by decision 12. |
 | Start in under ten seconds | Codex CLI's startup timeout defaults to 10s, and a cold `npx -y` download can exceed it. | Documented; global install recommended |
 
 Two client behaviours are worth knowing but cannot be relied on. VS Code is the
@@ -144,3 +147,146 @@ and it keys on `readOnlyHint` rather than `destructiveHint`. No client is
 verified to prompt because of `destructiveHint`. The annotations are set anyway
 because they are correct and cheap, but **the confirmation gate is enforced in
 this server**, never delegated to a client.
+
+## 11. Tools that open a device need a named target
+
+Dated 2026-10-31.
+
+A tool that picks its own port can overwrite the wrong board's firmware. A board can be
+plugged in after the last check, so an old observation says nothing about what is attached
+now.
+
+"Exactly one board matches" used to be enough for a tool to go ahead. It is not consent. A
+clone, a second project on the desk and a board in use all look like the board that was
+meant, and the bridge chip alone says nothing about what is behind it. So a real run now
+needs its target named, and an omitted target comes back as a list of candidates with
+nothing opened. A dry run writes nothing, so it may show a suggestion.
+
+| Adapter | Rule in the code |
+| --- | --- |
+| Arduino | `arduino_upload` needs `port`, or `noPort: true` for an uploader that really takes no port. |
+| ESP | Tools that open a port need `port`, or the configured default port. A detected port is only ever a suggestion. esptool's own port scan is never used. |
+| PlatformIO | `pio_upload` needs `port`, or a debug probe stated by the project or the caller. A project's `upload_port` does not count, because it may be a pattern or out of date. |
+| Pico | `pico_flash` needs `volume`, `serial`, or `method: "picotool"` for a board already in BOOTSEL. |
+| MicroPython | Tools that reach a board need `port`, or `drive`. mpremote's `connect auto` is never used. |
+| Serial | `serial_open` needs `port`, or the configured default port. |
+
+`stm32_*` and `probe_*` need the probe named on a real run, and a dry run can suggest the
+attached one. The chosen serial is passed to the tool, so a probe plugged in later cannot
+become the target.
+
+**Exceptions.** The README lists these. `arduino_chip_info` opens the one board that matches
+its FQBN. It writes nothing, but opening the port resets that board.
+
+**Note, 2026-10-31.** `arduino_chip_info` now follows the rule: a real run needs `port`, and
+a dry run can suggest the one match. The exception above no longer applies.
+
+**Verified:** by unit tests with scripted subprocesses, not against a real board.
+
+## 12. Going past the thirty-tool limit
+
+Dated 2026-10-31.
+
+Decision 10 set a limit of about thirty tools, because some clients cap the total across
+every server and drop the excess silently. The server now has 53.
+
+The limit could only have held by merging tools across toolchains or by leaving families
+out. The release has to cover Arduino, ESP, STM32, Raspberry Pi and other boards, so
+leaving them out was not an option. Each adapter is already small, at two to fourteen
+tools.
+
+`EMBEDDED_MCP_ADAPTERS` is the mitigation. It keeps the eight core tools and only the
+named adapters, so `arduino,espidf` is 29 tools and `pico,micropython` is 16.
+
+The cost is that Cursor with the defaults may lose tools silently, because it is reported
+to stop at about 40. That is why the setting is in the README and in the Cursor
+entry of `docs/clients.md`. An unknown id is ignored, and a value with no valid id enables
+everything, so a typo gives a larger tool list rather than an error.
+
+**Verified:** the count of 53, by reading the registrations. The Cursor cap is a report,
+not something measured here.
+
+## 13. PlatformIO as the broad-coverage path
+
+Dated 2026-10-31.
+
+The vendor adapters cover the boards people ask for most, but each one is a project. A
+separate adapter for LPC, Kinetis, i.MX RT, GD32V and K210 would not repay the work.
+PlatformIO reaches well over a thousand boards through one CLI on every OS, so it takes
+the long tail with four tools.
+
+It is a second path, not a replacement. `esp_flash` and `stm32_flash` stay, because they
+work without a PlatformIO project.
+
+The risk is that PlatformIO does more than this server asks. A project's `targets` setting
+can reach `fuses` or `erase`, and `upload_command`, `upload_flags` and `extra_scripts` can
+run anything. So `targets` is checked against an allowlist, destructive upload settings are
+refused, and whatever a project adds to the upload step is shown in the plan.
+
+**Verified:** PlatformIO Core 6.2.0's flags and build behaviour, by running `pio` directly.
+`pio_upload` itself has not been run: its tests script the subprocess.
+
+## 14. No remote execution in `rpi_deploy`
+
+Dated 2026-10-31.
+
+A deploy tool that restarts a service is the obvious design, and it was rejected.
+`rpi_deploy` copies files with `scp` and stops.
+
+A restart would make a remote command depend on a tool input. The adapter's useful
+property is that its only remote command is one constant, `sh -s`, with a fixed script on
+stdin, which makes it easy to audit. A restart step would also work only where `sudo`
+needs no password, and starting copied code is remote execution by another name.
+
+Copying can reach the same place, so the path rules matter as much. Remote paths are held
+to an allowlist, and dot-paths and system folders are refused, because copying into
+`~/.ssh`, `~/.bashrc` or `/etc/cron.d` runs code or grants access. A leading-dot source is
+refused too. Host keys are never relaxed, and `BatchMode=yes` turns a prompt into a
+failure.
+
+The cost is one extra step: the result tells the person to restart the service themselves.
+
+**Verified:** that `--` stops a `-o` style host being read as an option, on the OpenSSH
+clients available on Windows. No deploy has reached a real Pi.
+
+## 15. Fixtures moved to `test/fixtures`
+
+Dated 2026-10-31.
+
+Recorded tool output moved from a top-level `fixtures/` folder to `test/fixtures/`, so
+that test data sits with the tests that read it.
+
+Fixtures are not ordinary source, and two rules now apply to that path. Biome skips it,
+because a formatter would change recorded output. `.gitattributes` marks it `-text`,
+because Windows captures hold real CRLF line endings and the parsers are tested on exactly
+those bytes.
+
+They are not in the npm package, because the `files` list in `package.json` does not name
+them.
+
+## 16. probe-rs first, OpenOCD from fixed templates
+
+Dated 2026-10-31.
+
+The vendor tools leave a gap: nRF, SAM, LPC and RP2 chips, and anyone on macOS or Linux who
+will not install ST's tools. The probe adapter fills it. probe-rs is primary, because it is
+one binary for ST-Link, J-Link and CMSIS-DAP, it can list probes, and it takes a chip name
+rather than a script.
+
+OpenOCD is a flashing fallback only, with tighter limits. Its `-c` argument runs Tcl, and
+the `program` command parses a file path as Tcl a second time, so a free-form value could
+run anything. It is therefore driven from one fixed template with validated values, and
+paths holding Tcl metacharacters are refused. It also cannot list probes, and it opens the
+first one matching the interface. So nothing is inferred on that path: the interface must
+be named, plus the probe's serial or an explicit `anyProbe: true`.
+
+The backend is chosen once, before anything runs, and is never swapped after a failure.
+Flashing with a second tool after the first failed halfway would hide what happened.
+
+nrfutil is not used. Its reference pages could not be read when this was written, and
+second-hand reports say `device program` defaults to erasing the whole chip, which is too
+dangerous to get wrong from a forum post.
+
+**Verified:** OpenOCD's interface and target names by parsing config only, and the Tcl
+injection by replaying the `program` proc's lines in the real interpreter. `program` has
+never completed against a chip, and probe-rs has never been run here.

@@ -9,35 +9,58 @@
  *
  * Readout-protection regression, which also erases everything, is not offered
  * at all; the error for a protected chip tells the person how to do it.
+ *
+ * Over an ST-Link, the real run first asks the chip what it is and checks the
+ * codes against the device table, under the same lease. Sector 5 is 128 KB on an
+ * F4 and 1 KB on an F1, so a number that was right for the last board is the
+ * mistake to catch before anything is erased, not after. A dry run does not
+ * attach, so it cannot do this. Over a bootloader port the check is skipped: the
+ * UART bootloader answers one session per reset.
  */
 
 import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { EraseTarget } from '../argv.js';
-import { eraseArgv, MAX_SECTOR_CODE, MAX_SECTORS, normalizeSectors } from '../argv.js';
-import { warningLines } from '../parse.js';
-import type { ResolvedTarget, Stm32ToolDeps, SuspendedSession } from './common.js';
+import { eraseArgv, infoArgv, MAX_SECTOR_CODE, MAX_SECTORS, normalizeSectors } from '../argv.js';
+import type { SectorLocation } from '../devices.js';
 import {
+  checkSectors,
+  DEVICE_TABLE_SOURCE,
+  eraseUnit,
+  familyNotes,
+  findDevice,
+} from '../devices.js';
+import { parseDeviceInfo, warningLines } from '../parse.js';
+import type { ConnectArgs, ResolvedTarget, Stm32ToolDeps, SuspendedSession } from './common.js';
+import {
+  accessPortField,
   acquireDevice,
+  baudRateField,
   connectModeField,
   connectOptions,
   frequencyField,
   isDryRun,
+  portField,
   probeField,
   resolveTarget,
   stateAfterRelease,
   summarizeSessions,
+  targetLabel,
   vcpNote,
 } from './common.js';
 
 /** A full erase of a 2 MB part takes tens of seconds; sector erases far less. */
 const ERASE_TIMEOUT_MS = 300_000;
+const IDENTIFY_TIMEOUT_MS = 45_000;
 
 interface EraseData {
   executed: boolean;
   scope: 'all' | 'sectors';
   sectors?: number[];
+  /** Where each erased code really was, on chips the device table knows. */
+  erased?: SectorLocation[];
+  target: string;
   probe?: string;
   probeSource: ResolvedTarget['source'];
   board?: string;
@@ -57,7 +80,9 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
     title: 'Erase STM32 flash',
     description:
       'Erases flash sectors (or pages, on families that use pages) by number, or the whole chip ' +
-      'with all: true. Whole-chip erase is refused unless the server was started with ' +
+      'with all: true. Numbering differs by family, so call stm32_info first: it lists the codes ' +
+      'and addresses for the attached chip, and codes the chip does not have are refused. ' +
+      'Whole-chip erase is refused unless the server was started with ' +
       'EMBEDDED_MCP_ALLOW_MASS_ERASE=1. Cannot be undone. Call with dryRun: true first.',
     input: z.object({
       sectors: z
@@ -69,6 +94,9 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       probe: probeField,
       frequencyKHz: frequencyField,
       connectMode: connectModeField,
+      accessPort: accessPortField,
+      port: portField,
+      baudRate: baudRateField,
     }),
     destructive: 'high',
     summarize: (data: EraseData) => summarizeErase(data),
@@ -82,9 +110,17 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       const notes = [...target.notes];
       const held = vcpNote(target);
       if (held) notes.push(held);
+      if (dryRun && erase.kind === 'sectors') {
+        notes.push(
+          target.bootloader
+            ? 'Over a bootloader port these numbers are not checked against the chip; confirm them with stm32_info first.'
+            : 'A dry run does not attach, so these numbers are checked against the chip only on the real run.',
+        );
+      }
       const plan: EraseData = {
         executed: false,
         scope: erase.kind,
+        target: targetLabel(target),
         probeSource: target.source,
         vcpPorts: target.vcp.ports,
         args: argv,
@@ -99,7 +135,11 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       const lease = await acquireDevice(deps, target, 'flash');
       const started = Date.now();
       let stdout: string;
+      let checked: Preflight = { notes: [] };
       try {
+        if (!target.bootloader) {
+          checked = await preflight(deps, target, args, erase, tool.signal);
+        }
         ({ stdout } = await deps.runtime.run(argv, {
           timeoutMs: ERASE_TIMEOUT_MS,
           signal: tool.signal,
@@ -112,6 +152,8 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
 
       const data: EraseData = {
         ...plan,
+        notes: [...plan.notes, ...checked.notes],
+        ...(checked.located ? { erased: checked.located } : {}),
         executed: true,
         durationMs: Date.now() - started,
         output: stdout.trim().split(/\r?\n/).slice(-8).join('\n'),
@@ -124,6 +166,65 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       return data;
     },
   });
+}
+
+interface Preflight {
+  located?: SectorLocation[];
+  notes: string[];
+}
+
+/** Identifies the chip and refuses codes it does not have, before anything is erased. */
+async function preflight(
+  deps: Stm32ToolDeps,
+  target: ResolvedTarget,
+  args: ConnectArgs,
+  erase: EraseTarget,
+  signal: AbortSignal,
+): Promise<Preflight> {
+  const argv = infoArgv(connectOptions(target, args, 'hotplug'), { optionBytes: false });
+  const { stdout } = await deps.runtime.run(argv, {
+    timeoutMs: IDENTIFY_TIMEOUT_MS,
+    signal,
+    operation: 'connect',
+    connectMode: args.connectMode ?? 'hotplug',
+  });
+  const info = parseDeviceInfo(stdout);
+  const device = findDevice(info.deviceId);
+  if (!device) {
+    return {
+      notes: [
+        `Device id ${info.deviceId ?? 'unknown'} is not in the table from ${DEVICE_TABLE_SOURCE}, so the numbers could not be checked.`,
+      ],
+    };
+  }
+  if (device.layouts.length === 0) {
+    throw new EmbeddedError('INVALID_ARGUMENT', `${device.name} has no internal flash to erase.`, {
+      remediation: familyNotes(device),
+      details: { deviceId: info.deviceId },
+    });
+  }
+  const notes = familyNotes(device);
+  if (erase.kind === 'all') return { notes };
+
+  const check = checkSectors(device, info.flashSizeBytes, erase.sectors);
+  if (check.invalid.length > 0) {
+    const unit = eraseUnit(device);
+    throw new EmbeddedError(
+      'INVALID_ARGUMENT',
+      `This ${device.name} has no ${unit} ${check.invalid.join(', ')}. Nothing was erased.`,
+      {
+        hint: `${unit} numbers differ between STM32 families.`,
+        remediation: [`Valid ${unit}s here: ${check.validRanges.join(' or ')}.`],
+        details: { deviceId: info.deviceId, invalid: check.invalid },
+      },
+    );
+  }
+  if (check.ambiguous.length > 0) {
+    notes.push(
+      `${check.ambiguous.join(', ')} sit at different addresses depending on the dual-bank option byte; read the option bytes with stm32_info to tell which.`,
+    );
+  }
+  return { located: check.located, notes };
 }
 
 /** Exactly one of `sectors` and `all`; the schema cannot say so without a root combinator. */
@@ -164,9 +265,7 @@ export function eraseTarget(
 function summarizeErase(data: EraseData): string {
   const what =
     data.scope === 'all' ? 'the entire flash' : `sector(s) ${(data.sectors ?? []).join(', ')}`;
-  const target = data.probe
-    ? `ST-Link ${data.probe}${data.board ? ` (${data.board})` : ''}`
-    : 'whichever single ST-Link is attached when it runs';
+  const target = data.target;
   if (!data.executed) {
     return [
       'Dry run. Nothing was erased.',
@@ -178,6 +277,10 @@ function summarizeErase(data: EraseData): string {
   }
   return [
     `Erased ${what} through ${target} in ${Math.round((data.durationMs ?? 0) / 1000)}s.`,
+    ...(data.erased ?? []).map(
+      (s) => `  ${s.code}: 0x${s.address.toString(16).toUpperCase()}, ${s.sizeBytes} bytes`,
+    ),
+    ...data.notes,
     ...summarizeSessions(data.suspendedSessions, data.vcpPorts),
     ...(data.warnings ?? []),
   ].join('\n');

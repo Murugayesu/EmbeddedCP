@@ -1,0 +1,41 @@
+In file included from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2_common/pico_platform/include/pico/platform.h:19,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/common/pico_base/include/pico.h:22,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\variants\RASPBERRY_PI_PICO\double_tap_usb_boot.cpp:2:
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2_common/hardware_timer/include/hardware/timer.h: In function 'uint32_t time_us_32()':
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_regs/include/hardware/regs/addressmap.h:58:23: warning: type qualifiers ignored on cast result type [-Wignored-qualifiers]
+   58 | #define TIMER_BASE _u(0x40054000)
+      |                       ^~~~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_regs/include/hardware/platform_defs.h:16:15: note: in definition of macro '_u'
+   16 | #define _u(x) x ## u
+      |               ^
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_structs/include/hardware/structs/timer.h:103:38: note: in expansion of macro 'TIMER_BASE'
+  103 | #define timer_hw ((timer_hw_t *const)TIMER_BASE)
+      |                                      ^~~~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2_common/hardware_timer/include/hardware/timer.h:66:12: note: in expansion of macro 'timer_hw'
+   66 |     return timer_hw->timerawl;
+      |            ^~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2_common/hardware_timer/include/hardware/timer.h: In function 'bool time_reached(absolute_time_t)':
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_regs/include/hardware/regs/addressmap.h:58:23: warning: type qualifiers ignored on cast result type [-Wignored-qualifiers]
+   58 | #define TIMER_BASE _u(0x40054000)
+      |                       ^~~~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_regs/include/hardware/platform_defs.h:16:15: note: in definition of macro '_u'
+   16 | #define _u(x) x ## u
+      |               ^
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_structs/include/hardware/structs/timer.h:103:38: note: in expansion of macro 'TIMER_BASE'
+  103 | #define timer_hw ((timer_hw_t *const)TIMER_BASE)
+      |                                      ^~~~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2_common/hardware_timer/include/hardware/timer.h:117:19: note: in expansion of macro 'timer_hw'
+  117 |     uint32_t hi = timer_hw->timerawh;
+      |                   ^~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_regs/include/hardware/regs/addressmap.h:58:23: warning: type qualifiers ignored on cast result type [-Wignored-qualifiers]
+   58 | #define TIMER_BASE _u(0x40054000)
+      |                       ^~~~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_regs/include/hardware/platform_defs.h:16:15: note: in definition of macro '_u'
+   16 | #define _u(x) x ## u
+      |               ^
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2040/hardware_structs/include/hardware/structs/timer.h:103:38: note: in expansion of macro 'TIMER_BASE'
+  103 | #define timer_hw ((timer_hw_t *const)TIMER_BASE)
+      |                                      ^~~~~~~~~~
+C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/rp2_common/hardware_timer/include/hardware/timer.h:118:33: note: in expansion of macro 'timer_hw'
+  118 |     return (hi >= hi_target && (timer_hw->timerawl >= (uint32_t) target || hi != hi_target));
+      |                                 ^~~~~~~~

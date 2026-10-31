@@ -12,7 +12,7 @@ import type { DoctorCheck, DoctorReport } from '../../core/diagnostics.js';
 import { check, summarize, timedCheck } from '../../core/diagnostics.js';
 import { ARDUINO_CLI } from '../../core/toolchain/candidates.js';
 import type { AdapterContext } from '../types.js';
-import { ArduinoRuntime } from './locate.js';
+import { ArduinoRuntime, arduinoCliInstallStep } from './locate.js';
 
 /** Below this the global --json flag does not exist and no parser here works. */
 const MINIMUM_MAJOR = 1;
@@ -37,9 +37,7 @@ export async function arduinoDoctor(
           ...nearMisses.map((a) => `${a.path}: ${a.outcome}${a.detail ? ` (${a.detail})` : ''}`),
         ].join('\n'),
         remediation: [
-          ctx.os.platform === 'win32'
-            ? 'Install it with: winget install ArduinoSA.CLI'
-            : 'Install it with: brew install arduino-cli',
+          arduinoCliInstallStep(ctx.os),
           'Installing the Arduino IDE 2.x also provides it; this server finds the bundled copy.',
           'Or set ARDUINO_CLI_PATH to its full path and restart the MCP host.',
         ],
@@ -61,7 +59,9 @@ export async function arduinoDoctor(
           ? {}
           : {
               remediation: [
-                'Upgrade with: brew upgrade arduino-cli, or reinstall from arduino.cc.',
+                ctx.os.platform === 'darwin'
+                  ? 'Upgrade with: brew upgrade arduino-cli, or reinstall from arduino.cc.'
+                  : arduinoCliInstallStep(ctx.os),
                 'This adapter needs the global --json flag, which arrived in 1.0.',
               ],
             }),

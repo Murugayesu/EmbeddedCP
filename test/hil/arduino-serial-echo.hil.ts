@@ -2,7 +2,7 @@
  * Hardware in the loop: build, flash and talk to a real board through the
  * built server, following the sequence in HANDOFF.md §5.2.
  *
- * The board runs `fixtures/sketches/SerialEcho`, which prints
+ * The board runs `test/fixtures/sketches/SerialEcho`, which prints
  * `embedded-mcp serial-echo ready uptime=<n>` every second at 115200 baud and
  * answers `ping` with `pong`. That gives every step something observable: a
  * banner proves the read path, a small `uptime` proves a reset happened, and

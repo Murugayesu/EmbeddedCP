@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/esp32/tools/esp-rv32/2601/bin/../lib/gcc/riscv32-esp-elf/14.2.0/../../../../riscv32-esp-elf/bin/ld.exe: <BUILD>/FlashOver.ino.elf section `.flash.rodata' will not fit in region `drom0_0_seg'\r\n<ARDUINO15>/packages/esp32/tools/esp-rv32/2601/bin/../lib/gcc/riscv32-esp-elf/14.2.0/../../../../riscv32-esp-elf/bin/ld.exe: region `drom0_0_seg' overflowed by 7870600 bytes\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp32:esp32",
+      "version": "3.3.12"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

@@ -15,11 +15,11 @@ import type { ResolvedExecutable, RunResult } from '../../core/process/runner.js
 import { displayCommand } from '../../core/process/runner.js';
 import type { LocatedTool } from '../../core/toolchain/locator.js';
 import type { AdapterContext } from '../types.js';
-import { listProbesArgv } from './argv.js';
+import { listDfuArgv, listProbesArgv } from './argv.js';
 import { classifyFailure, failureError } from './errors.js';
 import { detectHolders } from './holders.js';
-import type { ProbeListing } from './parse.js';
-import { errorLines, parseDeviceInfo, parseProbeList } from './parse.js';
+import type { DfuDevice, ProbeListing } from './parse.js';
+import { errorLines, parseDeviceInfo, parseDfuList, parseProbeList } from './parse.js';
 import { PROCESS_LISTER, STM32_PROGRAMMER_CLI, STM32CUBEIDE_HEADLESS } from './specs.js';
 
 const LIST_TIMEOUT_MS = 20_000;
@@ -134,6 +134,20 @@ export class Stm32Runtime {
       ...(signal ? { signal } : {}),
     });
     return parseProbeList(result.stdout);
+  }
+
+  /** Never throws: a failed DFU scan must not hide the ST-Links already listed. */
+  async listDfu(signal?: AbortSignal): Promise<DfuDevice[]> {
+    try {
+      const result = await this.run(listDfuArgv(), {
+        timeoutMs: LIST_TIMEOUT_MS,
+        operation: 'DFU listing',
+        ...(signal ? { signal } : {}),
+      });
+      return parseDfuList(result.stdout);
+    } catch {
+      return [];
+    }
   }
 
   /**

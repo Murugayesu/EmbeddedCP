@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a new tool or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: What the assistant should be able to do, and what it should report back.
+    validations:
+      required: true
+  - type: dropdown
+    id: device-write
+    attributes:
+      label: Does it write to a device?
+      description: Anything that does needs a destructive tier and a dry run.
+      options:
+        - 'No'
+        - Yes, it writes to flash or memory
+        - Yes, it erases or unlocks something
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+  - type: markdown
+    attributes:
+      value: >
+        Some operations are left out on purpose and will not be added, because
+        they can permanently brick a device: eFuse burning, secure boot, flash
+        encryption, STM32 RDP level 2, Nordic APPROTECT and option-byte writes.
+        Arbitrary shell and free-form CLI arguments are also out.

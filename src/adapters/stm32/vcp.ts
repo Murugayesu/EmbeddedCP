@@ -29,16 +29,7 @@ export const ST_VENDOR_ID = '0483';
  * ST-Link product ids that carry a VCP, from `src/core/serial/usb-ids.ts`. The
  * plain V2 (3748) has none.
  */
-const STLINK_VCP_PRODUCTS = new Set([
-  '374b',
-  '374d',
-  '374e',
-  '374f',
-  '3752',
-  '3753',
-  '3754',
-  '3757',
-]);
+const STLINK_VCP_PRODUCTS = new Set(['374b', '374e', '374f', '3752', '3753', '3754', '3757']);
 
 export type VcpMatch = 'serial' | 'only-candidate' | 'none';
 

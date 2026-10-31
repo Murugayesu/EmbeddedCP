@@ -23,7 +23,7 @@ import type { BinarySize } from '../parse-build.js';
 import { parseBuildOutput } from '../parse-build.js';
 import type { IdfSetup } from '../runtime.js';
 import type { EspToolDeps } from './deps.js';
-import { ninjaProgress, resolveProject } from './deps.js';
+import { ninjaProgress, refuseEsp8266Project, resolveProject } from './deps.js';
 
 /**
  * Past roughly this many characters, the deepest ESP-IDF object paths under the
@@ -100,6 +100,7 @@ export function registerBuildTool(reg: ToolRegistrar, deps: EspToolDeps): void {
     summarize: (data: BuildData) => summarizeBuild(data),
     handler: async (args, tool): Promise<BuildData> => {
       const { project, buildDir } = await resolveProject(deps, args.project, args.buildDir);
+      await refuseEsp8266Project(deps, project);
       const setup = await deps.runtime.require();
       const notes: string[] = [];
       if (deps.ctx.os.platform === 'win32' && buildDir.length > WINDOWS_BUILD_DIR_WARN_CHARS) {
@@ -191,7 +192,7 @@ async function readTarget(deps: EspToolDeps, buildDir: string): Promise<string |
   }
 }
 
-/** `idf.py size --format json2`: shape verified on 5.5.5 (fixtures/esp-idf/5.5.5/win32/size.json2.json). */
+/** `idf.py size --format json2`: shape verified on 5.5.5 (test/fixtures/esp-idf/5.5.5/win32/size.json2.json). */
 async function memoryReport(
   deps: EspToolDeps,
   setup: IdfSetup,

@@ -1,0 +1,5 @@
+C:\pio-fixture\tmp\cctjLCoH.ltrans0.ltrans.o: In function `main':
+<artificial>:(.text.startup+0x86): undefined reference to `not_defined_anywhere()'
+collect2.exe: error: ld returned 1 exit status
+*** [.pio\build\uno\firmware.elf] Error 1
+========================== [FAILED] Took 1.40 seconds ==========================

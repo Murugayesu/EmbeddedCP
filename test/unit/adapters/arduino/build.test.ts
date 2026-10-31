@@ -38,7 +38,7 @@ beforeAll(async () => {
   sketch = path.join(root, 'Blink');
   await fs.mkdir(sketch, { recursive: true });
   await fs.copyFile(
-    new URL('../../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
+    new URL('../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
     path.join(sketch, 'Blink.ino'),
   );
 
@@ -207,11 +207,36 @@ describe('arduino_upload', () => {
     ]);
   });
 
-  it('infers the port when exactly one connected board matches the FQBN', async () => {
+  it('never chooses a port for a real upload, even when exactly one board matches', async () => {
     const h = harness(withBoards);
     const { envelope } = await call(h, 'arduino_upload', { sketch, fqbn: 'esp32:esp32:esp32' });
+
+    expect(envelope.ok).toBe(false);
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(envelope.error?.message).toContain('will not choose one');
+    expect(envelope.error?.remediation?.join('\n')).toContain('port: "/dev/cu.usbserial-0001"');
+    expect(envelope.error?.details?.candidates).toEqual([
+      expect.objectContaining({ port: '/dev/cu.usbserial-0001' }),
+    ]);
+    // Refused before anything else happened: no build, and certainly no upload.
+    expect(argsMatching(h, 'compile')).toHaveLength(0);
+    expect(argsMatching(h, 'upload')).toHaveLength(0);
+  });
+
+  it('lets a dry run show the one candidate, labelled as a suggestion', async () => {
+    const h = harness(withBoards);
+    const { envelope, summary } = await call(h, 'arduino_upload', {
+      sketch,
+      fqbn: 'esp32:esp32:esp32',
+      dryRun: true,
+    });
+
+    expect(envelope.data?.executed).toBe(false);
     expect(envelope.data?.port).toBe('/dev/cu.usbserial-0001');
-    expect(envelope.data?.portSource).toBe('detected');
+    expect(envelope.data?.portSource).toBe('suggested');
+    expect(summary).toContain('SUGGESTED port, not chosen');
+    expect(summary).toContain('A real upload will not use it unless it is passed as `port`');
+    expect(argsMatching(h, 'upload')).toHaveLength(0);
   });
 
   it('matches an FQBN that carries board options against the detected base FQBN', async () => {
@@ -219,6 +244,7 @@ describe('arduino_upload', () => {
     const { envelope } = await call(h, 'arduino_upload', {
       sketch,
       fqbn: 'esp32:esp32:esp32:FlashFreq=80',
+      dryRun: true,
     });
     expect(envelope.data?.port).toBe('/dev/cu.usbserial-0001');
   });

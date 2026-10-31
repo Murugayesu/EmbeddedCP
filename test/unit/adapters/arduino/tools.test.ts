@@ -12,6 +12,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { arduinoAdapter } from '../../../../src/adapters/arduino/index.js';
 import { MAX_TOOL_NAME_LENGTH } from '../../../../src/mcp/registrar.js';
+import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 import type { Harness } from './helpers.js';
 import {
   argsMatching,
@@ -21,6 +22,7 @@ import {
   fixture,
   makeFakeCli,
   tempDir,
+  win32Fixture,
 } from './helpers.js';
 
 let root: string;
@@ -36,7 +38,7 @@ beforeAll(async () => {
   sketch = path.join(root, 'Blink');
   await fs.mkdir(sketch, { recursive: true });
   await fs.copyFile(
-    new URL('../../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
+    new URL('../../../fixtures/sketches/Blink/Blink.ino', import.meta.url),
     path.join(sketch, 'Blink.ino'),
   );
 
@@ -253,7 +255,7 @@ describe('core tools', () => {
 
   it('builds `core install` with post-install scripts skipped', async () => {
     const h = harness((r) => r.on('arduino-cli', ['core', 'install']).reply({ stdout: '' }));
-    await call(h, 'arduino_install_core', { core: 'esp32:esp32@3.0.5', confirm: true });
+    await call(h, 'arduino_install_core', { core: 'arduino:samd@1.8.14', confirm: true });
     expect(argsMatching(h, 'core', 'install')[0]).toEqual([
       'core',
       'install',
@@ -261,8 +263,144 @@ describe('core tools', () => {
       '--json',
       '--no-color',
       '--',
-      'esp32:esp32@3.0.5',
+      'arduino:samd@1.8.14',
     ]);
+  });
+
+  it('touches no index for a core in the default one', async () => {
+    const h = harness((r) => r.on('arduino-cli', ['core', 'install']).reply({ stdout: '' }));
+    await call(h, 'arduino_install_core', { core: 'arduino:avr', confirm: true });
+    expect(argsMatching(h, 'core', 'update-index')).toHaveLength(0);
+  });
+
+  it('finds a well-known core by itself, refreshing the index before installing', async () => {
+    const h = harness((r) =>
+      r
+        .on('arduino-cli', ['core', 'update-index'])
+        .reply({ stdout: '{"updated_indexes":[]}' })
+        .on('arduino-cli', ['core', 'install'])
+        .reply({ stdout: '' }),
+    );
+    const { envelope } = await call(h, 'arduino_install_core', {
+      core: 'rp2040:rp2040',
+      confirm: true,
+    });
+
+    const order = h.runner.calls
+      .map((c) => c.args[1])
+      .filter((a) => a !== 'dump' && a !== '--json');
+    expect(order).toEqual(['update-index', 'install']);
+    const url =
+      'https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json';
+    for (const argv of [
+      argsMatching(h, 'core', 'update-index')[0],
+      argsMatching(h, 'core', 'install')[0],
+    ]) {
+      expect(argv?.[(argv?.indexOf('--additional-urls') ?? 0) + 1]).toBe(url);
+    }
+    expect(envelope.data).toMatchObject({ indexUpdated: true, additionalUrls: [url] });
+  });
+
+  it('takes a caller URL, and keeps it for later calls in this server', async () => {
+    const url = 'https://example.com/package_vendor_index.json';
+    const h = harness((r) =>
+      r
+        .on('arduino-cli', ['core', 'update-index'])
+        .reply({ stdout: '{}' })
+        .on('arduino-cli', ['core', 'install'])
+        .reply({ stdout: '' })
+        .on('arduino-cli', ['core', 'list'])
+        .reply({ stdout: fixture('core-list.json') }),
+    );
+    await call(h, 'arduino_install_core', {
+      core: 'vendor:thing',
+      additionalUrls: [url],
+      confirm: true,
+    });
+    await call(h, 'arduino_list_cores', { all: true });
+    const list = argsMatching(h, 'core', 'list')[0] ?? [];
+    expect(list[list.indexOf('--additional-urls') + 1]).toBe(url);
+  });
+
+  it('refuses a plain-http URL before anything runs', async () => {
+    const h = harness((r) => r);
+    const { envelope } = await call(h, 'arduino_install_core', {
+      core: 'vendor:thing',
+      additionalUrls: ['http://example.com/package_vendor_index.json'],
+      confirm: true,
+    });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(argsMatching(h, 'core')).toHaveLength(0);
+  });
+
+  it('goes on to install when an index cannot be refreshed, and says so', async () => {
+    const h = harness((r) =>
+      r
+        .on('arduino-cli', ['core', 'update-index'])
+        .reply({ code: 1, stderr: win32Fixture('core-update-index-unreachable.stderr.json') })
+        .on('arduino-cli', ['core', 'install'])
+        .reply({ stdout: '' }),
+    );
+    const { envelope, summary } = await call(h, 'arduino_install_core', {
+      core: 'esp32:esp32',
+      confirm: true,
+    });
+    expect(envelope.data).toMatchObject({
+      installed: true,
+      indexUpdated: false,
+      indexWarning: 'Some indexes could not be updated.',
+    });
+    expect(summary).toContain('could not be refreshed');
+  });
+
+  it('explains a core that is in no index, including why the refresh failed', async () => {
+    const h = harness((r) =>
+      r
+        .on('arduino-cli', ['core', 'update-index'])
+        .reply({ code: 1, stderr: win32Fixture('core-update-index-unreachable.stderr.json') })
+        .on('arduino-cli', ['core', 'install'])
+        .reply({ code: 7, stderr: win32Fixture('core-install-unknown-platform.stderr.json') }),
+    );
+    const { envelope } = await call(h, 'arduino_install_core', {
+      core: 'esp32:esp32',
+      confirm: true,
+    });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(envelope.error?.message).toContain('Refreshing the indexes also failed');
+    expect(envelope.error?.remediation?.join('\n')).toContain('package_esp32_index.json');
+  });
+
+  it('asks for a URL when the core is not one it knows', async () => {
+    const h = harness((r) =>
+      r
+        .on('arduino-cli', ['core', 'install'])
+        .reply({ code: 7, stderr: win32Fixture('core-install-unknown-platform.stderr.json') }),
+    );
+    const { envelope } = await call(h, 'arduino_install_core', {
+      core: 'nosuch:thing',
+      confirm: true,
+    });
+    expect(envelope.error?.remediation?.join('\n')).toContain('additionalUrls');
+  });
+
+  it('merges URLs from the arduino-cli config rather than hiding them', async () => {
+    const url = 'https://example.com/package_mine_index.json';
+    // Not `baseRunner`, whose empty config would answer first.
+    const runner = new FakeProcessRunner()
+      .on('arduino-cli', ['version'])
+      .reply({ stdout: fixture('version.json') })
+      .on('arduino-cli', ['config', 'dump'])
+      .reply({ stdout: JSON.stringify({ config: { board_manager: { additional_urls: [url] } } }) })
+      .on('arduino-cli', ['core', 'update-index'])
+      .reply({ stdout: '{}' })
+      .on('arduino-cli', ['core', 'install'])
+      .reply({ stdout: '' });
+    const h = createHarness({ cliPath, projectRoots: [root], runner });
+    await call(h, 'arduino_install_core', { core: 'teensy:avr', confirm: true });
+    const argv = argsMatching(h, 'core', 'install')[0] ?? [];
+    expect(argv[argv.indexOf('--additional-urls') + 1]).toBe(
+      `${url},https://www.pjrc.com/teensy/package_teensy_index.json`,
+    );
   });
 
   it('passes --no-overwrite through to the CLI', async () => {
@@ -294,8 +432,8 @@ describe('core tools', () => {
       core: 'nosuch:core',
       confirm: true,
     });
-    expect(envelope.error?.code).toBe('TOOL_FAILED');
-    expect(envelope.error?.message).toContain("Platform 'nosuch:core' not found");
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(envelope.error?.message).toContain('nosuch:core is not in any Board Manager index');
   });
 
   it('rejects something that is not a core identifier before running anything', async () => {

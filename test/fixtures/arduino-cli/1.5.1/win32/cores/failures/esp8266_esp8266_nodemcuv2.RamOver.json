@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/esp8266/tools/xtensa-lx106-elf-gcc/3.1.0-gcc10.3-e5f9fec/bin/../lib/gcc/xtensa-lx106-elf/10.3.0/../../../../xtensa-lx106-elf/bin/ld.exe: address 0x40f311e0 of <BUILD>/RamOver.ino.elf section `.bss' is not within region `dram0_0_seg'\r\n<ARDUINO15>/packages/esp8266/tools/xtensa-lx106-elf-gcc/3.1.0-gcc10.3-e5f9fec/bin/../lib/gcc/xtensa-lx106-elf/10.3.0/../../../../xtensa-lx106-elf/bin/ld.exe: address 0x40f311e0 of <BUILD>/RamOver.ino.elf section `.bss' is not within region `dram0_0_seg'\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp8266:esp8266",
+      "version": "3.1.2"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

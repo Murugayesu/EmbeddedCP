@@ -13,8 +13,14 @@
  * enough to carry a code and a concrete next step rather than a wall of gcc.
  *
  * Shapes verified against arduino-cli 1.5.1 output recorded in
- * fixtures/arduino-cli/1.5.1/darwin. The `used_libraries` fields read for the
+ * test/fixtures/arduino-cli/1.5.1/darwin. The `used_libraries` fields read for the
  * Windows long-path case were seen in a 1.5.1 run on Windows 11.
+ *
+ * Outside AVR the interesting failures look different, recorded on real builds
+ * for Xtensa, RISC-V and arm-none-eabi (test/fixtures/arduino-cli/1.5.1/win32/cores):
+ * a memory overflow usually never reaches arduino-cli's size check, because the
+ * linker stops first. The reason is then only in `compiler_err`, on a line that
+ * starts with the linker's whole path, and `diagnostics` is empty.
  */
 
 import type { OsInfo } from '../../core/os/platform.js';
@@ -51,6 +57,9 @@ export const COMPILE_CODES = {
   sizeOverflow: 'SIZE_OVERFLOW',
   linkFailed: 'LINK_FAILED',
   pathTooLong: 'PATH_TOO_LONG',
+  toolchainPathTooLong: 'TOOLCHAIN_PATH_TOO_LONG',
+  buildPathTooLong: 'BUILD_PATH_TOO_LONG',
+  noLedBuiltin: 'LED_BUILTIN_UNDEFINED',
 } as const;
 
 export interface ParseOptions {
@@ -74,7 +83,7 @@ export function parseCompileEnvelope(
   const scraped = scrapeCompilerErr(compilerErr).filter((d) => !isCoveredBy(d, structured));
   const diagnostics = [...structured, ...scraped];
 
-  const sections = readSections(builder?.executable_sections_size, compilerOut);
+  const sections = readSections(builder?.executable_sections_size, compilerOut, compilerErr);
 
   const overflow = raw.error === undefined ? undefined : sizeOverflowFrom(raw.error, sections);
   if (overflow) diagnostics.push(overflow);
@@ -153,10 +162,27 @@ function normalizeSeverity(severity: string | undefined): Diagnostic['severity']
 
 const MISSING_HEADER = /^(?:fatal error:\s*)?([\w./+-]+\.h(?:pp)?):\s*No such file or directory/i;
 const UNDEFINED_REFERENCE = /undefined reference to/i;
+/** The generic ESP32 Dev Module variant defines no LED_BUILTIN; seen compiling Blink for it. */
+const NO_LED_BUILTIN = /'LED_BUILTIN' was not declared/;
+/**
+ * Seen for real with a data directory about 200 characters deep. gcc looks up its
+ * own `device-specs`, and on Windows reports a path it cannot open as a missing
+ * file, which reads like a broken install rather than a long path.
+ */
+const TOOLCHAIN_PATH_TOO_LONG = /device-specs\/specs-[\w-]+: No such file or directory/;
+/**
+ * The same limit hit by the build directory: seen with a 226-character build path,
+ * where gcc could not create a dependency file deeper inside it. Reported only as
+ * `<built-in>: fatal error`, and until recognised reached the caller as "exit status 1".
+ */
+const BUILD_PATH_TOO_LONG = /opening dependency file .*: No such file or directory/;
 
 function recogniseCode(message: string): string | undefined {
   if (MISSING_HEADER.test(message)) return COMPILE_CODES.missingLibrary;
   if (UNDEFINED_REFERENCE.test(message)) return COMPILE_CODES.linkFailed;
+  if (NO_LED_BUILTIN.test(message)) return COMPILE_CODES.noLedBuiltin;
+  if (TOOLCHAIN_PATH_TOO_LONG.test(message)) return COMPILE_CODES.toolchainPathTooLong;
+  if (BUILD_PATH_TOO_LONG.test(message)) return COMPILE_CODES.buildPathTooLong;
   return undefined;
 }
 
@@ -171,11 +197,80 @@ const GCC_LINE =
   /^(?<file>(?:[A-Za-z]:)?[^:\n]+):(?<line>\d+)(?::(?<column>\d+))?:\s*(?:(?<severity>fatal error|error|warning|note):\s*)?(?<message>\S.*)$/;
 
 /** `collect2: error: ld returned 1 exit status` and friends: a failure with no file. */
-const TOOL_LINE = /^(?<tool>[\w.+-]+):\s*(?:fatal\s+)?error:\s*(?<message>\S.*)$/;
+const TOOL_LINE = /^(?<tool><built-in>|[\w.+-]+):\s*(?:fatal\s+)?error:\s*(?<message>\S.*)$/;
+
+/**
+ * The linker prints its own full path, which on Windows starts with a drive
+ * letter and so would otherwise read as `file:line`. Every core's gcc does this:
+ * `.../bin/ld.exe: region `FLASH' overflowed by 13977592 bytes`. RP2040 omits the
+ * space when the next word is a path.
+ */
+const LINKER_LINE = /^(?:.*[\\/])?ld(?:\.exe)?:\s*(?<message>\S.*)$/;
+const REGION_OVERFLOWED = /region [`']([\w.-]+)' overflowed by (\d+) bytes/;
+/**
+ * RAM exhaustion has several spellings, and only some cores print the "overflowed
+ * by" line as well: RP2040 says only "cannot move location counter backward" and
+ * Teensy only "is not within region". All recorded on real builds.
+ */
+const OUT_OF_MEMORY =
+  /will not fit in region|segment data does not fit|cannot move location counter backward|is not within region|overflowed with stack/;
+/**
+ * Neither says anything new: the first repeats the overflow once per section pair,
+ * the second only introduces the `undefined reference` line that follows it.
+ */
+const LINKER_NOISE = /section \S+ VMA .* overlaps section|: in function [`']/;
+
+/**
+ * With no debug info in the object, as STM32's core builds by default, the
+ * reference has a section offset where gcc's line number would be, so GCC_LINE
+ * cannot match it: `LinkErr.ino.cpp:(.text.setup+0x0): undefined reference to...`
+ */
+const UNRESOLVED_NO_LINE =
+  /^(?<file>(?:[A-Za-z]:)?[^:\n]+):\([^)]*\):\s*(?<message>undefined reference to .*)$/;
+
+/** Null when the line is not the linker's; empty when it is but adds nothing. */
+function linkerDiagnostic(
+  line: string,
+  regions: Set<string>,
+): { diagnostic?: Diagnostic; outOfMemory?: string } | null {
+  const message = LINKER_LINE.exec(line)?.groups?.message;
+  if (!message) return null;
+
+  const region = REGION_OVERFLOWED.exec(message);
+  if (region?.[1]) {
+    if (regions.has(region[1])) return {};
+    regions.add(region[1]);
+    const by = Number(region[2]);
+    return {
+      diagnostic: {
+        severity: 'error',
+        message:
+          by > 0
+            ? `The sketch does not fit: the ${region[1]} memory region is ${by} bytes too small.`
+            : `The sketch does not fit in the ${region[1]} memory region.`,
+        code: COMPILE_CODES.sizeOverflow,
+      },
+    };
+  }
+  if (OUT_OF_MEMORY.test(message)) return { outOfMemory: message };
+  if (LINKER_NOISE.test(message)) return {};
+  return {
+    diagnostic: { severity: 'error', message: `ld: ${message}`, code: COMPILE_CODES.linkFailed },
+  };
+}
 
 function scrapeCompilerErr(text: string): Diagnostic[] {
   const found: Diagnostic[] = [];
+  const regions = new Set<string>();
+  let outOfMemory: string | undefined;
   for (const line of text.split('\n')) {
+    const linker = linkerDiagnostic(line.trimEnd(), regions);
+    if (linker) {
+      if (linker.diagnostic) found.push(linker.diagnostic);
+      outOfMemory ??= linker.outOfMemory;
+      continue;
+    }
+
     const gcc = GCC_LINE.exec(line.trimEnd());
     if (gcc?.groups) {
       const { file, line: lineNo, column, severity, message } = gcc.groups;
@@ -193,19 +288,42 @@ function scrapeCompilerErr(text: string): Diagnostic[] {
       continue;
     }
 
+    const unresolved = UNRESOLVED_NO_LINE.exec(line.trimEnd())?.groups;
+    if (unresolved?.message && unresolved.file) {
+      found.push({
+        severity: 'error',
+        message: unresolved.message,
+        file: unresolved.file,
+        code: COMPILE_CODES.linkFailed,
+      });
+      continue;
+    }
+
     const tool = TOOL_LINE.exec(line.trimEnd());
     if (tool?.groups?.message) {
+      // Windows spells it `collect2.exe`, which is the same step.
+      const name = (tool.groups.tool ?? '').replace(/\.exe$/i, '');
       const diagnostic: Diagnostic = {
         severity: 'error',
-        message: `${tool.groups.tool}: ${tool.groups.message}`,
+        message: `${name}: ${tool.groups.message}`,
       };
       // ld reports the unresolved symbol on its own line; this one only says the
       // link step failed, so it carries the code that names the phase.
-      if (tool.groups.tool === 'collect2' || tool.groups.tool === 'ld') {
-        diagnostic.code = COMPILE_CODES.linkFailed;
-      }
+      const code = recogniseCode(tool.groups.message);
+      if (code) diagnostic.code = code;
+      else if (name === 'collect2' || name === 'ld') diagnostic.code = COMPILE_CODES.linkFailed;
       found.push(diagnostic);
     }
+  }
+
+  // Only when no region was named: then this is the single explanation there is,
+  // and it goes first because the first error is the one repeated to the caller.
+  if (outOfMemory && regions.size === 0) {
+    found.unshift({
+      severity: 'error',
+      message: `The sketch does not fit in this board's memory (linker: ${outOfMemory}).`,
+      code: COMPILE_CODES.sizeOverflow,
+    });
   }
   return found;
 }
@@ -221,13 +339,29 @@ const DYNAMIC_MEMORY =
   /Global variables use (\d+) bytes(?: \((\d+)%\))? of dynamic memory.*?(?:Maximum is (\d+) bytes\.)?$/m;
 
 /**
+ * esp8266:esp8266 3.1.2 reports neither the structured field nor the usual lines.
+ * Its `sizes.py` runs as a build step with stdout pointed at stderr, so on a
+ * successful build the only numbers are in `compiler_err`, as:
+ * `. Code in flash (default, ICACHE_FLASH_ATTR), used 232148 / 1048576 bytes (22%)`
+ */
+const ESP8266_USAGE = /^\. (.+?), used (\d+) \/ (\d+) bytes/gm;
+
+function esp8266SectionName(label: string): string {
+  if (label.startsWith('Code in flash')) return 'text';
+  if (label.startsWith('Instruction RAM')) return 'iram';
+  return 'data';
+}
+
+/**
  * `executable_sections_size` is null exactly when the build overflowed, which is
  * when the numbers matter most, so `compiler_out` is scraped as a fallback. The
- * two section names match the ones the structured field uses.
+ * two section names match the ones the structured field uses. Teensy's names are
+ * its own (FLASH, RAM1, RAM2) and are kept as they are.
  */
 function readSections(
   structured: Array<{ name?: string; size?: number; max_size?: number }> | undefined,
   compilerOut: string,
+  compilerErr: string,
 ): SectionSize[] {
   if (structured && structured.length > 0) {
     return structured.flatMap((s) =>
@@ -240,7 +374,16 @@ function readSections(
   if (text?.[1]) sections.push(makeSection('text', Number(text[1]), numberOrUndefined(text[3])));
   const data = DYNAMIC_MEMORY.exec(compilerOut);
   if (data?.[1]) sections.push(makeSection('data', Number(data[1]), numberOrUndefined(data[3])));
-  return sections;
+  if (sections.length > 0) return sections;
+
+  for (const match of compilerErr.matchAll(ESP8266_USAGE)) {
+    if (!match[1]) continue;
+    sections.push(
+      makeSection(esp8266SectionName(match[1]), Number(match[2]), numberOrUndefined(match[3])),
+    );
+  }
+  // sizes.py prints flash last; the other cores all lead with it.
+  return sections.reverse();
 }
 
 function makeSection(name: string, size: number, maxSize: number | undefined): SectionSize {
@@ -333,10 +476,25 @@ function remediationFor(diagnostics: Diagnostic[]): string[] {
             : 'Install the missing core with arduino_install_core.',
         );
         steps.add(
-          'A third-party core also needs its board-manager URL in the arduino-cli config first.',
+          'arduino_install_core knows the Board Manager URL of the well-known third-party cores; ' +
+            'for any other, pass its URL as additionalUrls.',
         );
         break;
       }
+      case COMPILE_CODES.noLedBuiltin:
+        steps.add(
+          'This board defines no LED_BUILTIN pin, which is true of generic boards such as the ' +
+            'ESP32 Dev Module. Define it for your hardware before it is used, e.g. ' +
+            '`#define LED_BUILTIN 2` at the top of the sketch.',
+        );
+        break;
+      case COMPILE_CODES.toolchainPathTooLong:
+        steps.add(
+          'The core is installed, but the compiler cannot open its own files: on Windows that ' +
+            'means the path to them is too long. Point directories.data in arduino-cli.yaml at a ' +
+            'shorter folder and install the core there.',
+        );
+        break;
       case COMPILE_CODES.pathTooLong:
         steps.add(
           'The library is installed, but its folder is too deep for the compiler on Windows ' +
@@ -348,9 +506,15 @@ function remediationFor(diagnostics: Diagnostic[]): string[] {
             'read from where the library lives, not from the build directory.',
         );
         break;
+      case COMPILE_CODES.buildPathTooLong:
+        steps.add(
+          'The build folder is too deep for the compiler on Windows, which fails on paths over ' +
+            '260 characters. Pass a shorter buildPath, or move the sketch to a shorter path.',
+        );
+        break;
       case COMPILE_CODES.sizeOverflow:
         steps.add('Remove code or data from the sketch, or pick a board with more flash.');
-        steps.add('Moving constant tables into PROGMEM frees RAM but not program storage.');
+        steps.add('On AVR, moving constant tables into PROGMEM frees RAM but not program storage.');
         break;
       case COMPILE_CODES.linkFailed:
         steps.add(

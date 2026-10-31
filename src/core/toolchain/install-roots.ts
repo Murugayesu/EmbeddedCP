@@ -11,6 +11,48 @@
 import type { OsInfo } from '../os/platform.js';
 
 /**
+ * Directories a Unix package manager puts commands in, for a host whose PATH was
+ * never set up. A GUI-launched MCP host often has only a minimal PATH, and a
+ * service can have none, so these cannot be left to the PATH scan.
+ *
+ * Ordered so a user's own install beats the system's, and the system's beats a
+ * sandboxed one: `/snap/bin` is last among the fixed paths because a strictly
+ * confined tool may not be able to reach `/dev`.
+ *
+ * Seen on a real machine: none of these; this code has only run on Windows. The
+ * locations are from each package manager's documentation. [R]
+ */
+export function unixBinDirs(os: OsInfo): string[] {
+  const j = (...parts: string[]) => os.path.join(...parts);
+  const home = os.homeDir;
+  const nix = [
+    j(home, '.nix-profile', 'bin'),
+    '/nix/var/nix/profiles/default/bin',
+    `/etc/profiles/per-user/${os.path.basename(home)}/bin`,
+  ];
+  const user = [j(home, '.local', 'bin'), j(home, 'bin')];
+
+  if (os.platform === 'darwin') {
+    // Homebrew on Apple silicon, then Intel, then MacPorts.
+    return ['/opt/homebrew/bin', '/usr/local/bin', '/opt/local/bin', ...user, ...nix];
+  }
+  if (os.platform === 'linux') {
+    return [
+      ...user,
+      '/usr/local/bin',
+      '/usr/bin',
+      '/bin',
+      '/home/linuxbrew/.linuxbrew/bin',
+      j(home, '.linuxbrew', 'bin'),
+      ...nix,
+      '/run/current-system/sw/bin',
+      '/snap/bin',
+    ];
+  }
+  return [];
+}
+
+/**
  * Arduino's data directory, holding `packages/<vendor>/tools/...`.
  *
  * `ARDUINO_DIRECTORIES_DATA` is arduino-cli's own override and wins when set;
@@ -26,7 +68,15 @@ export function arduinoDataDirs(os: OsInfo): string[] {
       : os.platform === 'darwin'
         ? j(home, 'Library', 'Arduino15')
         : j(home, '.arduino15');
-  return unique([os.env.ARDUINO_DIRECTORIES_DATA, fallback]);
+  // A snap's home is remapped, so its board packages are not in the real one. [R]
+  const snaps =
+    os.platform === 'linux'
+      ? [
+          j(home, 'snap', 'arduino-cli', 'current', '.arduino15'),
+          j(home, 'snap', 'arduino', 'current', '.arduino15'),
+        ]
+      : [];
+  return unique([os.env.ARDUINO_DIRECTORIES_DATA, fallback, ...snaps]);
 }
 
 /**

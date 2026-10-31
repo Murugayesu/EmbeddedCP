@@ -15,6 +15,7 @@ import type { LocatedTool, LocateSource } from '../../../core/toolchain/locator.
 import type { AdapterContext } from '../../types.js';
 import { isInside, resolveInsideRoots } from '../paths.js';
 import type { SuspectedHolder } from '../port-holder.js';
+import { isArduinoSerialMonitor } from '../port-holder.js';
 import type { IdeInstall } from './install.js';
 import { arduinoIdeSpec, listIdeInstalls, preferredInstallOrder } from './install.js';
 import type { IdeProcessReport, IdeWindow } from './processes.js';
@@ -62,6 +63,8 @@ export function sketchIdeState(
 ): { state: SketchIdeState; window?: IdeWindow } {
   if (report.running === 'unknown') return { state: 'unknown' };
   if (!report.running) return { state: 'ide-not-running' };
+  // With no titles at all, "not in a visible window" would be a claim nothing supports.
+  if (report.windowTitles === false) return { state: 'unknown' };
   const name = os.path.basename(sketchDir);
   const window = report.windows.find((w) => sameName(w.sketchName, name, os));
   if (!window) return { state: 'not-in-visible-ide-window' };
@@ -361,8 +364,8 @@ async function portConnected(ctx: AdapterContext, port: string): Promise<boolean
 export function serialMonitorHint(): string {
   return (
     'Ask the user to close the Arduino IDE Serial Monitor (or Plotter) before arduino_upload or ' +
-    'serial_open: while it runs, serial-monitor.exe holds the port it is connected to and both ' +
-    'fail on that port with "Access is denied". Which port it holds is not visible from outside.'
+    'serial_open: while it runs, its serial-monitor process holds the port it is connected to ' +
+    'and both fail on that port. Which port it holds is not visible from the process list.'
   );
 }
 
@@ -390,12 +393,12 @@ function buildHints(status: IdeStatus, processes: IdeProcessReport): string[] {
   }
   if (processes.serialMonitorRunning === true) hints.push(serialMonitorHint());
   for (const holder of processes.portHolders) {
-    if (holder.image.toLowerCase() === 'serial-monitor.exe') continue;
+    if (isArduinoSerialMonitor(holder.image)) continue;
     hints.push(
       `${holder.description} is running and may hold a serial port; close it before uploading to that port.`,
     );
   }
-  if (status.running === true && status.windows.length === 0) {
+  if (status.running === true && status.windows.length === 0 && processes.windowTitles !== false) {
     hints.push('The IDE is running but no sketch window title was visible (it may be starting).');
   }
   if (processes.windows.length > 0) {

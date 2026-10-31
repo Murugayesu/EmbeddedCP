@@ -55,6 +55,16 @@ export function parseOffset(raw: string | number): number | undefined {
   return Number.isSafeInteger(n) ? n : undefined;
 }
 
+/**
+ * An offset a person or model typed. Unlike `parseOffset`, this insists on the
+ * `0x` prefix: `8000` nearly always means 0x8000, the partition table, and
+ * reading it as decimal would write the image to the wrong place without a word.
+ */
+export function parseHexOffset(raw: string): number | undefined {
+  const t = raw.trim();
+  return /^0x[0-9a-fA-F]+$/.test(t) ? parseOffset(t) : undefined;
+}
+
 export async function loadFlashPlan(
   buildDir: string,
   files: IdfFs,
@@ -150,7 +160,12 @@ export async function loadFlashPlan(
   if (typeof extra?.chip === 'string' && /^esp[a-z0-9]+$/.test(extra.chip)) plan.chip = extra.chip;
   const before = canonicalReset(extra?.before, ['default-reset', 'usb-reset', 'no-reset']);
   if (before) plan.before = before as BeforeReset;
-  const after = canonicalReset(extra?.after, ['hard-reset', 'soft-reset', 'no-reset']);
+  const after = canonicalReset(extra?.after, [
+    'hard-reset',
+    'soft-reset',
+    'no-reset',
+    'watchdog-reset',
+  ]);
   if (after) plan.after = after as AfterReset;
   if (extra?.stub === false) plan.noStub = true;
   return plan;

@@ -7,7 +7,10 @@
  * goes to stderr.
  */
 
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { CliOverrides } from './core/config/load.js';
 import { loadConfig } from './core/config/load.js';
 import type { Config } from './core/config/schema.js';
@@ -123,8 +126,15 @@ Options:
 Environment:
   EMBEDDED_MCP_PROJECT_ROOTS   Directories the server may use, separated by the path separator.
   EMBEDDED_MCP_LOG_LEVEL       Same values as --log-level.
-  ARDUINO_CLI_PATH, OPENOCD_PATH, ESPTOOL_PATH, IDF_PATH, NRFUTIL_PATH,
-  STM32_PROGRAMMER_CLI_PATH    Explicit tool locations.
+  EMBEDDED_MCP_ADAPTERS        Comma-separated subset, to shrink the tool list, e.g. arduino,espidf.
+                               Any of: arduino, espidf, stm32, platformio, pico, micropython,
+                               probe, rpi.
+  EMBEDDED_MCP_DEFAULT_PORT    Port used when a serial or ESP tool is not given one.
+  EMBEDDED_MCP_CONFIRM         destructive (default), always or never.
+  EMBEDDED_MCP_ALLOW_MASS_ERASE  Set to 1 to permit a whole-chip erase.
+  ARDUINO_CLI_PATH, ESPTOOL_PATH, IDF_PATH, OPENOCD_PATH, PIO_PATH, PICOTOOL_PATH,
+  MPREMOTE_PATH, PROBE_RS_PATH, SSH_PATH, SCP_PATH, STM32_PROGRAMMER_CLI_PATH
+                               Explicit tool locations.
 `;
 
 export async function main(argv: readonly string[]): Promise<number> {
@@ -213,11 +223,27 @@ export async function main(argv: readonly string[]): Promise<number> {
   return 0;
 }
 
-const invokedDirectly =
-  process.argv[1] !== undefined &&
-  (import.meta.url === `file://${process.argv[1]}` || import.meta.url.endsWith('/dist/index.js'));
+/**
+ * Whether this process was started to run the server, rather than importing it.
+ *
+ * The wrong answer is silent: the process exits 0 having done nothing, which a
+ * client reports as a server that closed for no reason. So every way of starting
+ * it is recognised, and the path is resolved first, because a global install
+ * reaches this file through a symlink or a shim, and Windows spells `argv[1]` with
+ * backslashes that never match a file URL as text.
+ */
+function isEntryPoint(script: string | undefined): boolean {
+  if (script === undefined) return false;
+  if (import.meta.url.endsWith('/dist/index.js')) return true;
+  if (/^embedded-mcp(\.js|\.cmd)?$/i.test(path.basename(script))) return true;
+  try {
+    return pathToFileURL(realpathSync(script)).href === import.meta.url;
+  } catch {
+    return false;
+  }
+}
 
-if (invokedDirectly) {
+if (isEntryPoint(process.argv[1])) {
   main(process.argv.slice(2)).then(
     (code) => {
       if (code !== 0) process.exitCode = code;

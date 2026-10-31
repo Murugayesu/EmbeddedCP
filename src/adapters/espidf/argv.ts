@@ -6,7 +6,7 @@
  * forms outright ("argument operation: invalid choice: 'write-flash'"); esptool
  * 5 still accepts the old ones but prints a deprecation warning per use. Both
  * verified against 4.12.0 (IDF 5.5.5 venv) and 5.0.0 (Arduino ESP32 core 3.3),
- * see fixtures/esptool. Everything here is written in the v5 spelling and
+ * see test/fixtures/esptool. Everything here is written in the v5 spelling and
  * translated for v4, using explicit tables rather than a blanket replace,
  * because several v4 options (`--erase-all`, `--no-stub`, `--connect-attempts`)
  * were already hyphenated.
@@ -18,7 +18,7 @@ export type EsptoolDialect = 'v4' | 'v5';
 
 export type EsptoolCommand = 'write-flash' | 'erase-flash' | 'flash-id' | 'chip-id' | 'read-mac';
 export type BeforeReset = 'default-reset' | 'usb-reset' | 'no-reset';
-export type AfterReset = 'hard-reset' | 'soft-reset' | 'no-reset';
+export type AfterReset = 'hard-reset' | 'soft-reset' | 'no-reset' | 'watchdog-reset';
 
 const V4_COMMAND: Record<EsptoolCommand, string> = {
   'write-flash': 'write_flash',
@@ -140,6 +140,15 @@ export function idfBuildArgv(p: IdfProject): string[] {
 
 export function idfSetTargetArgv(p: IdfProject, target: string, preview: boolean): string[] {
   return [...idfGlobal(p), ...(preview ? ['--preview'] : []), 'set-target', target];
+}
+
+/**
+ * `--preview` widens the list to the targets that need it, so the two calls
+ * together say which is which. A global option: it exits before any project is
+ * looked at.
+ */
+export function idfListTargetsArgv(preview: boolean): string[] {
+  return [...(preview ? ['--preview'] : []), '--list-targets'];
 }
 
 /** `--format json2` and `--output-file` verified in `idf.py size --help` (5.5.5). */

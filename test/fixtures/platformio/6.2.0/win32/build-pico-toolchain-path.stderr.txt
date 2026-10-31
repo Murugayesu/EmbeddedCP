@@ -1,0 +1,148 @@
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\WMath.cpp:25:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\abi.cpp:19:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cassert:43,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/common/pico_base/include/pico/assert.h:14,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/common/pico_base/include/pico/types.h:12,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/mbed/targets/TARGET_RASPBERRYPI/TARGET_RP2040/pico-sdk/common/pico_base/include/pico.h:19,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\variants\RASPBERRY_PI_PICO\double_tap_usb_boot.cpp:2:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+*** [C:\pio-fixture\b\pico\FrameworkArduino\abi.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\WMath.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduinoVariant\double_tap_usb_boot.cpp.o] Error 1
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\Printable.h:22,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\IPAddress.h:23,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\IPAddress.cpp:20:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+*** [C:\pio-fixture\b\pico\FrameworkArduino\api\IPAddress.cpp.o] Error 1
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\Interrupts.cpp:19:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\Serial.cpp:23:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\USB\USBCDC.cpp:19:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\USB\PluggableUSBDevice.cpp:18:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\variants\RASPBERRY_PI_PICO\variant.cpp:1:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/Arduino.h:27,
+                 from src\main.cpp:1:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\Tone.cpp:1:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/Interrupts.h:24,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/api/ArduinoAPI.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino/Arduino.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\USB\USBSerial.cpp:18:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+*** [C:\pio-fixture\b\pico\src\main.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\USB\PluggableUSBDevice.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\Interrupts.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\Serial.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\USB\USBCDC.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\USB\USBSerial.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduinoVariant\variant.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\Tone.cpp.o] Error 1
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\String.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\Print.h:25,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\CanMsg.h:30,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\CanMsgRingbuffer.h:29,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\CanMsgRingbuffer.cpp:24:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+In file included from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\cstdlib:41,
+                 from c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\stdlib.h:36,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\String.h:27,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\Print.h:25,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\CanMsg.h:30,
+                 from C:\pio-fixture\c\packages\framework-arduino-mbed\cores\arduino\api\CanMsg.cpp:24:
+c:\pio-fixture\c\packages\toolchain-gccarmnoneeabi@1.90201.191206\arm-none-eabi\include\c++\9.2.1\arm-none-eabi\thumb\v6-m\nofp\bits\c++config.h:527:10: fatal error: bits/cpu_defines.h: No such file or directory
+  527 | #include <bits/cpu_defines.h>
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+*** [C:\pio-fixture\b\pico\FrameworkArduino\api\CanMsgRingbuffer.cpp.o] Error 1
+*** [C:\pio-fixture\b\pico\FrameworkArduino\api\CanMsg.cpp.o] Error 1
+========================== [FAILED] Took 2.78 seconds ==========================

@@ -1,0 +1,4 @@
+Usage: pio project init [OPTIONS]
+Try 'pio project init --help' for help.
+
+Error: Invalid value for '-b' / '--board': `nosuchboard_xyz`. Please search for board ID using `platformio boards` command

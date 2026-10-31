@@ -256,7 +256,19 @@ function extendForTier<T extends z.ZodObject>(schema: T, tier: DestructiveTier):
     .boolean()
     .optional()
     .describe('Resolve and validate everything, report the exact command, but do not run it.');
-  if (tier === 'normal') return schema.extend({ dryRun });
+  if (tier === 'normal') {
+    // Without this field the `always` policy could never be satisfied: the schema
+    // would strip the flag and every device write would be refused for good.
+    return schema.extend({
+      dryRun,
+      confirm: z
+        .boolean()
+        .optional()
+        .describe(
+          'Needed when the server runs with EMBEDDED_MCP_CONFIRM=always, or when the tool says so.',
+        ),
+    });
+  }
   return schema.extend({
     dryRun,
     confirm: z

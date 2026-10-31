@@ -1,20 +1,23 @@
 /**
- * Writing firmware to an STM32 through an ST-Link.
+ * Writing firmware to an STM32, through an ST-Link or the chip's ROM bootloader.
  *
  * Before anything runs: the file must sit inside a project root and be a format
  * the programmer understands, a raw `.bin` must come with an explicit address
- * (and nothing else may), and the probe is chosen unambiguously. `dryRun`
- * returns all of that plus the exact argument vector, and takes no lease, so it
- * never pauses a serial monitor.
+ * (and nothing else may), every address the file would write must be outside
+ * option bytes and OTP, and the probe is chosen unambiguously. `dryRun` returns
+ * all of that plus the exact argument vector, and takes no lease, so it never
+ * pauses a serial monitor.
  *
  * The real run holds the probe and its virtual COM port: an open monitor on a
  * Nucleo's VCP is suspended for the flash and resumed to show the new firmware
- * booting.
+ * booting. A UART bootloader port is held the same way; USB DFU has no monitor
+ * to pause, because the chip enumerates as a different device while in DFU mode.
  */
 
 import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
+import { assertFirmwareAllowed } from '../../../core/firmware/guard.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
 import type { FirmwareExtension, FlashRequest, ResetKind } from '../argv.js';
@@ -23,15 +26,19 @@ import type { DownloadSummary } from '../parse.js';
 import { parseDownload, warningLines } from '../parse.js';
 import type { ResolvedTarget, Stm32ToolDeps, SuspendedSession } from './common.js';
 import {
+  accessPortField,
   acquireDevice,
+  baudRateField,
   connectModeField,
   connectOptions,
   frequencyField,
   isDryRun,
+  portField,
   probeField,
   resolveTarget,
   stateAfterRelease,
   summarizeSessions,
+  targetLabel,
   vcpNote,
 } from './common.js';
 
@@ -43,6 +50,7 @@ interface FlashData {
   file: string;
   format: FirmwareExtension;
   address?: string;
+  target: string;
   probe?: string;
   probeSource: ResolvedTarget['source'];
   board?: string;
@@ -64,10 +72,12 @@ export function registerFlashTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
     name: 'stm32_flash',
     title: 'Flash firmware to an STM32',
     description:
-      'Writes a .elf, .hex, .srec or .bin file to an STM32 over SWD through an ST-Link, verifies ' +
-      'it and resets the chip. A .bin needs `address` (usually 0x08000000); the other formats ' +
-      'must not have one. The probe is inferred only when exactly one ST-Link is attached. ' +
-      'Call with dryRun: true first to see the exact command and target.',
+      'Writes a .elf, .hex, .srec or .bin file to an STM32 and verifies it: over SWD through an ' +
+      'ST-Link by default, or with no probe through the ROM bootloader by passing `port` (usb1 for ' +
+      'USB DFU, a serial port for UART). A .bin needs `address` (usually 0x08000000) inside ' +
+      'internal flash; the other formats must not have one. External flash is refused, and so is ' +
+      'any file that would write option bytes or OTP. A real run needs the ST-Link named by ' +
+      '`probe`; a dry run can suggest the attached one. Call with dryRun: true first.',
     input: z.object({
       file: z
         .string()
@@ -82,11 +92,15 @@ export function registerFlashTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
         .enum(['software', 'hardware', 'none'])
         .optional()
         .describe(
-          'How to start the new firmware. hardware pulses NRST (must be wired). Default software.',
+          'How to start the new firmware. hardware pulses NRST (must be wired, ST-Link only). ' +
+            'Default software, which over `port` jumps to the firmware instead.',
         ),
       probe: probeField,
       frequencyKHz: frequencyField,
       connectMode: connectModeField,
+      accessPort: accessPortField,
+      port: portField,
+      baudRate: baudRateField,
     }),
     destructive: 'normal',
     summarize: (data: FlashData) => summarizeFlash(data),
@@ -96,7 +110,14 @@ export function registerFlashTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       });
       const format = await firmwareFormat(file, deps.ctx.os.path.extname(file));
       // Checked before the probe is listed, so a bad address costs no subprocess.
-      loadAddress(format, args.address);
+      const address = loadAddress(format, args.address);
+      // The chip is unknown until something connects, so this covers every family.
+      await assertFirmwareAllowed({
+        file,
+        extension: format,
+        address,
+        target: { families: ['stm32'] },
+      });
       const dryRun = isDryRun(args);
       const cli = await deps.runtime.requireProgrammer();
       const target = await resolveTarget(deps, args, { dryRun, signal: tool.signal });
@@ -113,11 +134,17 @@ export function registerFlashTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
       const notes = [...target.notes];
       const held = vcpNote(target);
       if (held) notes.push(held);
+      if (target.bootloader) {
+        notes.push(
+          'The chip must already be in its ROM bootloader (BOOT0 high, then reset). Afterwards set BOOT0 back to 0, or the next power-up returns to the bootloader.',
+        );
+      }
 
       const plan: FlashData = {
         executed: false,
         file,
         format,
+        target: targetLabel(target),
         probeSource: target.source,
         vcpPorts: target.vcp.ports,
         verify: request.verify,
@@ -189,9 +216,7 @@ async function firmwareFormat(file: string, extension: string): Promise<Firmware
 }
 
 function summarizeFlash(data: FlashData): string {
-  const target = data.probe
-    ? `ST-Link ${data.probe}${data.board ? ` (${data.board})` : ''}`
-    : 'whichever single ST-Link is attached when it runs';
+  const target = data.target;
   if (!data.executed) {
     return [
       'Dry run. Nothing was written to the chip.',

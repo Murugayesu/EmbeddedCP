@@ -3,10 +3,10 @@
  *
  * Three things make this the riskiest tool in the adapter, and all are handled
  * before anything is written. The port is a physical device that the wrong
- * guess can write firmware to, so a port is either given explicitly or inferred
- * only when exactly one connected board matches the requested FQBN. The sketch
- * path is checked against the allowed roots, like every other path this server
- * takes. And the binary must be a build of the sketch as it is now.
+ * guess can write firmware to, so a real upload never chooses one: it needs an
+ * explicit port, see `upload-target.ts`. The sketch path is checked against the
+ * allowed roots, like every other path this server takes. And the binary must be
+ * a build of the sketch as it is now.
  *
  * That last one is why this compiles by default. `arduino-cli upload` flashes
  * whatever is in the build directory, and a failed compile leaves the previous
@@ -31,6 +31,19 @@
  * serial session of ours on the same port is suspended for the upload and
  * resumed afterwards, because avrdude and esptool fail on a port someone else
  * has open with a message that names neither the monitor nor the port.
+ *
+ * Native-USB boards (Leonardo, Zero, MKR, RP2040, ESP32-S3 in CDC mode) drop off
+ * the bus for the upload and can return on another port. That is success, not
+ * failure: arduino-cli reports it in `updated_upload_port`, this returns it as
+ * `portAfter`, and a monitor that was on the old port is reopened on the new one,
+ * since the coordinator can only resume on the name the session started with.
+ *
+ * Some boards have no port: a Pico in BOOTSEL, an UNO R4 Minima in DFU. Those
+ * uploaders pick the device themselves, so an upload there writes to whichever
+ * matching board is waiting. That is never inferred from a port being absent; the
+ * caller has to say `noPort: true`, and `upload-profile.ts` must agree the
+ * uploader really does not take one. esptool, told nothing, would auto-detect and
+ * write to the first chip it reaches.
  */
 
 import path from 'node:path';
@@ -41,28 +54,32 @@ import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolContext, ToolRegistrar } from '../../../mcp/registrar.js';
 import type { CompileRequest, UploadRequest } from '../argv.js';
 import { compileArgv, uploadArgv } from '../argv.js';
-import type { BuildReport, BuildSnapshot } from '../build-guard.js';
+import { assertAdditionalUrls } from '../board-manager.js';
+import type { BuildSnapshot } from '../build-guard.js';
 import {
   assertFreshBuild,
   assertUnchanged,
   formatDiagnostic,
   snapshotBuild,
 } from '../build-guard.js';
+import { assertFqbn } from '../chip/board.js';
 import type { UploadRun } from '../cli.js';
-import type { CompileOutcome, SectionSize } from '../parse.js';
+import type { CompileOutcome } from '../parse.js';
 import { COMPILE_CODES } from '../parse.js';
 import { resolveInsideRoots } from '../paths.js';
-import { findSuspectedPortHolders } from '../port-holder.js';
-import type { DetectedPort } from '../wire.js';
+import { findSuspectedPortHolders, isArduinoSerialMonitor } from '../port-holder.js';
+import { portlessLeaseKey } from '../upload-profile.js';
 import { DEFAULT_COMPILE_TIMEOUT_MS, runCompile } from './compile.js';
 import type { ArduinoToolDeps } from './deps.js';
-import { callOptions } from './deps.js';
+import { additionalUrlsField, callOptions } from './deps.js';
+import type { SuspendedSession, UploadData } from './upload-summary.js';
+import { summarizeUpload } from './upload-summary.js';
+import { assertNoErase, assertTargetArgs, readProfile, resolveTarget } from './upload-target.js';
 
 const UPLOAD_TIMEOUT_MS = 180_000;
 const PORT_LIST_TIMEOUT_MS = 30_000;
 /** `compile --show-properties` took 2.7 s on Windows; it loads every installed platform. */
 const BUILD_PATH_TIMEOUT_MS = 60_000;
-const MAX_PORT_LENGTH = 256;
 const MAX_DIAGNOSTICS_IN_ERROR = 50;
 /**
  * How long to queue behind another flash or probe of this server on the same
@@ -73,45 +90,6 @@ const MAX_DIAGNOSTICS_IN_ERROR = 50;
  */
 export const UPLOAD_PORT_WAIT_MS = 30_000;
 
-interface SuspendedSession {
-  sessionId: string;
-  /** Where the session stood once the upload had finished and the lease was released. */
-  stateAfter: string;
-}
-
-interface UploadData {
-  executed: boolean;
-  sketch: string;
-  fqbn: string;
-  port: string;
-  portSource: 'argument' | 'detected';
-  /** True when the current sources are (or would be) compiled first, in this call. */
-  compileFirst: boolean;
-  /** The compile argument vector, when compiling first. */
-  compileArgs?: string[];
-  compileDisplay?: string;
-  /** The upload argument vector exactly as it would be, or was, executed. */
-  args: string[];
-  display: string;
-  /**
-   * The binary that was, or would be, flashed. Absent on a dry run that
-   * compiles first, because that binary does not exist until the compile runs.
-   */
-  build?: BuildReport;
-  /** Memory use of the build that was flashed, when this call compiled it. */
-  sections?: SectionSize[];
-  compileWarnings?: number;
-  durationMs?: number;
-  compileMs?: number;
-  uploadMs?: number;
-  /** The uploader's own output, without arduino-cli's JSON around it. Usually empty. */
-  output?: string;
-  /** Where the board is after the upload, when that differs from `port`. */
-  portAfter?: string;
-  /** Our serial sessions on this port that were paused for the upload. */
-  suspendedSessions?: SuspendedSession[];
-}
-
 export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): void {
   reg.tool({
     name: 'arduino_upload',
@@ -120,16 +98,39 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       'Compiles the sketch from its current sources and, only if that succeeds, uploads exactly ' +
       'that build to a connected board. A failed compile returns BUILD_FAILED with diagnostics ' +
       'and writes nothing. With compile: false it uploads existing binaries instead, and refuses ' +
-      'with BUILD_STALE if they are not a build of the current sources for this FQBN. Give the ' +
-      'port explicitly; it is only inferred when exactly one connected board matches the FQBN. ' +
-      'Call with dryRun: true first to see the exact commands and target.',
+      'with BUILD_STALE if they are not a build of the current sources for this FQBN. ' +
+      'A real upload needs an explicit port and never chooses one, even when only one board ' +
+      'matches; without it the call fails and lists the candidates. Confirm the board with the ' +
+      'user, because the upload replaces its firmware. Native-USB boards may come back on ' +
+      'another port; that is reported as portAfter. A board in DFU or BOOTSEL mode that has no ' +
+      'port needs noPort: true instead. Call with dryRun: true first to see the exact commands; ' +
+      'a dry run may suggest a port.',
     input: z.object({
       sketch: z.string().min(1).describe('Path to the sketch folder.'),
       fqbn: z.string().min(1).describe('Fully qualified board name, e.g. arduino:avr:uno.'),
       port: z
         .string()
         .optional()
-        .describe('Serial port, e.g. /dev/cu.usbmodem1101 or COM5. Required if two boards match.'),
+        .describe(
+          'Port as arduino_list_boards reports it, e.g. /dev/cu.usbmodem1101, COM5 or UF2_Board. ' +
+            'Required for a real upload unless noPort is true. Only a dry run may omit it.',
+        ),
+      protocol: z
+        .string()
+        .optional()
+        .describe(
+          'Protocol of a port that is not serial: dfu, teensy, uf2conv or network, as ' +
+            'arduino_list_boards reports it. Omit for a serial port.',
+        ),
+      noPort: z
+        .boolean()
+        .optional()
+        .describe(
+          'Upload with no port, for a board in DFU or BOOTSEL mode that has none. The uploader ' +
+            'then writes to whichever matching board it finds, so use it only with the target ' +
+            'attached and no other such board in bootloader mode. Refused for uploaders that ' +
+            'take a port.',
+        ),
       compile: z
         .boolean()
         .optional()
@@ -150,29 +151,33 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
         .array(z.string())
         .optional()
         .describe('Extra library collection folders, as for arduino_compile. Pass the same list.'),
+      additionalUrls: additionalUrlsField,
     }),
     destructive: 'normal',
     summarize: (data: UploadData) => summarizeUpload(data),
     handler: async (args, tool): Promise<UploadData> => {
       const roots = deps.ctx.config.projectRoots;
       const sketch = await resolveInsideRoots(args.sketch, roots, { label: 'sketch' });
-      const { cli } = await deps.runtime.require();
+      const fqbn = assertFqbn(args.fqbn);
+      assertTargetArgs(args);
+      const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
+      const { cli, indexes } = await deps.runtime.require();
+      const additionalUrls = indexes.forCall({ explicit });
       const compileFirst = args.compile !== false;
       const dryRun = (args as { dryRun?: boolean }).dryRun === true;
 
-      const resolved = args.port
-        ? { port: assertPort(args.port), source: 'argument' as const }
-        : {
-            port: await inferPort(
-              await cli.boardList({}, callOptions(tool, PORT_LIST_TIMEOUT_MS)),
-              args.fqbn,
-            ),
-            source: 'detected' as const,
-          };
+      const profile = await readProfile(cli, fqbn, tool);
+      assertNoErase(fqbn, profile);
+      const target = await resolveTarget(args, fqbn, profile, {
+        dryRun,
+        listPorts: () => cli.boardList({}, callOptions(tool, PORT_LIST_TIMEOUT_MS)),
+      });
 
+      const request: UploadRequest = { sketch, fqbn, additionalUrls };
       // arduino-cli reports and accepts `COM23`; the `\\.\COM23` device-namespace
       // form a native open needs is not something to hand a CLI's flag parser.
-      const request: UploadRequest = { sketch, fqbn: args.fqbn, port: toCliPath(resolved.port) };
+      if (target.port) request.port = toCliPath(target.port);
+      if (target.protocol) request.protocol = target.protocol;
       if (args.programmer) request.programmer = args.programmer;
       if (args.verify) request.verify = true;
 
@@ -187,13 +192,15 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       const plan: UploadData = {
         executed: false,
         sketch,
-        fqbn: args.fqbn,
-        port: resolved.port,
-        portSource: resolved.source,
+        fqbn,
+        portSource: target.source,
         compileFirst,
         args: [],
         display: '',
       };
+      if (target.port) plan.port = target.port;
+      if (profile?.tool) plan.uploader = profile.tool;
+      if (profile?.portMayChange) plan.portMayChange = true;
       const setUploadCommand = (buildPath: string) => {
         request.buildPath = buildPath;
         plan.args = uploadArgv(request);
@@ -201,13 +208,16 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       };
       const findBuildPath = async () =>
         explicitBuildPath ??
-        (await cli.buildPathFor(sketch, args.fqbn, callOptions(tool, BUILD_PATH_TIMEOUT_MS)));
+        (await cli.buildPathFor(sketch, fqbn, {
+          ...callOptions(tool, BUILD_PATH_TIMEOUT_MS),
+          additionalUrls,
+        }));
 
       let snapshot: BuildSnapshot;
       const started = Date.now();
 
       if (compileFirst) {
-        const compileRequest: CompileRequest = { sketch, fqbn: args.fqbn };
+        const compileRequest: CompileRequest = { sketch, fqbn, additionalUrls };
         if (explicitBuildPath) compileRequest.buildPath = explicitBuildPath;
         if (args.libraries && args.libraries.length > 0) {
           compileRequest.libraries = await Promise.all(
@@ -233,7 +243,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
         );
         plan.compileMs = Date.now() - started;
         if (!outcome.success) {
-          throw buildFailed(sketch, args.fqbn, outcome, plan.compileDisplay, args.libraries);
+          throw buildFailed(sketch, fqbn, outcome, plan.compileDisplay, args.libraries);
         }
         if (!outcome.buildPath) {
           throw new EmbeddedError(
@@ -243,7 +253,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
             { remediation: ['Pass buildPath explicitly and call arduino_upload again.'] },
           );
         }
-        snapshot = await snapshotBuild(outcome.buildPath, sketch);
+        snapshot = await snapshotBuild(outcome.buildPath, sketch, profile?.imageExtensions);
         if (!snapshot.report.artifact) {
           throw new EmbeddedError(
             'ARTIFACT_INVALID',
@@ -255,17 +265,25 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
             },
           );
         }
+        // A successful compile is not enough on its own: the directory is shared
+        // between boards, so the file found has to be one this compile produced.
+        await assertFreshBuild({
+          snapshot,
+          sketch,
+          fqbn,
+          lastCompile: deps.builds.last(sketch, fqbn),
+        });
         plan.sections = outcome.sections;
         plan.compileWarnings = outcome.diagnostics.filter((d) => d.severity === 'warning').length;
         setUploadCommand(outcome.buildPath);
       } else {
         const buildPath = await findBuildPath();
-        snapshot = await snapshotBuild(buildPath, sketch);
+        snapshot = await snapshotBuild(buildPath, sketch, profile?.imageExtensions);
         await assertFreshBuild({
           snapshot,
           sketch,
-          fqbn: args.fqbn,
-          lastCompile: deps.builds.last(sketch, args.fqbn),
+          fqbn,
+          lastCompile: deps.builds.last(sketch, fqbn),
         });
         setUploadCommand(buildPath);
       }
@@ -276,7 +294,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       // The coordinator keys the lease by `portKey`, the same identity serial
       // sessions carry, so `COM23`, `\\.\COM23` and `com23` all find a monitor
       // opened under any of those spellings.
-      const lease = await deps.ctx.ports.acquire(resolved.port, 'flash', {
+      const lease = await deps.ctx.ports.acquire(target.port ?? portlessLeaseKey(fqbn), 'flash', {
         timeoutMs: UPLOAD_PORT_WAIT_MS,
         suspendSessions: true,
       });
@@ -293,7 +311,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
           await lease.release();
         }
       } catch (err) {
-        throw await namePortHolder(err, deps, request.port, tool);
+        throw await namePortHolder(err, deps, request.port ?? 'the port', tool);
       }
 
       const finished = Date.now();
@@ -304,11 +322,18 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
         uploadMs: finished - uploadStarted,
       };
       if (result.uploaderOutput) data.output = result.uploaderOutput.slice(0, 2000);
-      if (result.updatedPort && !samePort(result.updatedPort.address, resolved.port)) {
+      if (
+        result.updatedPort &&
+        target.port !== undefined &&
+        !samePort(result.updatedPort.address, target.port)
+      ) {
         data.portAfter = result.updatedPort.address;
       }
       if (lease.suspendedSessions.length > 0) {
-        data.suspendedSessions = stateAfterRelease(deps, lease.suspendedSessions);
+        const sessions = stateAfterRelease(deps, lease.suspendedSessions);
+        data.suspendedSessions = data.portAfter
+          ? await followMovedPort(deps, sessions, data.portAfter)
+          : sessions;
       }
       return data;
     },
@@ -372,7 +397,7 @@ async function namePortHolder(
   // The coordinator's own PORT_BUSY_EXTERNAL already names a holder from its lock file.
   if (err.details?.reason !== 'port-busy') return err;
 
-  const suspects = await findSuspectedPortHolders(deps.ctx.os, deps.ctx.runner, tool.signal);
+  const suspects = await findSuspectedPortHolders(deps.ctx.os, deps.ctx.runner, tool.signal, port);
   const first = suspects[0];
   if (!first) return err;
 
@@ -382,11 +407,13 @@ async function namePortHolder(
   return new EmbeddedError(
     'PORT_BUSY_EXTERNAL',
     `${port} is held open by another program, so nothing was written to the board. ` +
-      `${capitalise(first.description)} is running and probably has ${port} open.`,
+      (first.certain
+        ? `${capitalise(first.description)} has ${port} open.`
+        : `${capitalise(first.description)} is running and probably has ${port} open.`),
     {
       ...(err.hint ? { hint: err.hint } : {}),
       remediation: [
-        first.image.toLowerCase() === 'serial-monitor.exe'
+        isArduinoSerialMonitor(first.image)
           ? `The Arduino IDE Serial Monitor is probably open on ${port}: close it (or the ` +
             'Serial Plotter), then call arduino_upload again.'
           : `Close ${first.description} if it is connected to ${port}, then call arduino_upload again.`,
@@ -418,189 +445,38 @@ function stateAfterRelease(deps: ArduinoToolDeps, sessionIds: string[]): Suspend
 }
 
 /**
- * The FQBN a board is detected as never carries board options, while the one a
- * caller passes often does (`arduino:avr:uno:cpu=atmega328`). Comparing only
- * packager:arch:board is what makes those match.
+ * A monitor resumes on the port it was opened with, so one left behind by a board
+ * that moved is reopened where the board now is, at the same speed. Reading it
+ * again is what the caller opened it for, and a failure here must not turn a good
+ * upload into a failed call: the summary says the session is lost instead.
  */
-function baseFqbn(fqbn: string): string {
-  return fqbn.split(':').slice(0, 3).join(':');
-}
-
-function inferPort(ports: DetectedPort[], fqbn: string): string {
-  const wanted = baseFqbn(fqbn);
-  const candidates = ports.filter((p) =>
-    p.matchingBoards.some((b) => b.fqbn !== undefined && baseFqbn(b.fqbn) === wanted),
-  );
-
-  const first = candidates[0];
-  if (candidates.length === 1 && first) return first.address;
-
-  if (candidates.length === 0) {
-    throw new EmbeddedError(
-      'PORT_NOT_FOUND',
-      `No connected board is detected as ${fqbn}, and no port was given.`,
-      {
-        remediation: [
-          'Run arduino_list_boards to see what is connected.',
-          'Pass the port explicitly if the board is a clone that discovery does not identify.',
-          'Check the USB cable carries data, and that the board driver is installed.',
-        ],
-        details: { fqbn, detectedPorts: ports.map((p) => p.address) },
-      },
-    );
-  }
-
-  throw new EmbeddedError(
-    'PORT_AMBIGUOUS',
-    `${candidates.length} connected boards match ${fqbn}, so the target is ambiguous.`,
-    {
-      hint: 'Uploading to the wrong one would overwrite firmware the user did not mean to replace.',
-      remediation: [
-        `Pass one of these as \`port\`: ${candidates.map((c) => c.address).join(', ')}`,
-        'Unplug the boards you are not targeting if you cannot tell them apart.',
-      ],
-      details: {
-        fqbn,
-        candidates: candidates.map((c) => ({
-          port: c.address,
-          board: c.matchingBoards[0]?.name,
-          serialNumber: c.properties?.serialNumber,
-        })),
-      },
-    },
-  );
-}
-
-/**
- * The port reaches avrdude as one argv element, so shell metacharacters are
- * inert. What is rejected here is what would confuse the CLI's own flag parsing
- * or point at something that is not a device.
- */
-function assertPort(port: string): string {
-  const trimmed = port.trim();
-  const usable =
-    trimmed.length > 0 &&
-    trimmed.length <= MAX_PORT_LENGTH &&
-    !trimmed.startsWith('-') &&
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting them is the point.
-    !/[\u0000-\u001f\u007f]/.test(trimmed);
-  if (usable) return trimmed;
-
-  throw new EmbeddedError('INVALID_ARGUMENT', `\`${port}\` is not a usable serial port.`, {
-    remediation: [
-      'Use the port exactly as arduino_list_boards reports it, e.g. /dev/cu.usbmodem1101 or COM5.',
-    ],
-    details: { port },
-  });
-}
-
-function seconds(ms: number | undefined): string {
-  return `${Math.round((ms ?? 0) / 1000)}s`;
-}
-
-function describeBuild(build: BuildReport | undefined): string | undefined {
-  const artifact = build?.artifact;
-  if (!build || !artifact) return undefined;
-  return (
-    `${path.basename(artifact.path)} (${artifact.size} bytes, built ${artifact.modified}, ` +
-    `sha256 ${artifact.sha256.slice(0, 12)}) from ${build.buildPath}`
-  );
-}
-
-function describeSections(sections: SectionSize[] | undefined): string | undefined {
-  if (!sections || sections.length === 0) return undefined;
-  return sections
-    .map((s) =>
-      s.maxSize === undefined
-        ? `${s.name} ${s.size} bytes`
-        : `${s.name} ${s.size} of ${s.maxSize} bytes (${s.percentUsed}%)`,
-    )
-    .join(', ');
-}
-
-/** avrdude's quiet mode prints nothing on success; with -v these are its closing lines. */
-const UPLOADER_RESULT_LINE = /bytes of flash (?:written|verified)|verified|verification/i;
-
-function summarizeUpload(data: UploadData): string {
-  const name = path.basename(data.sketch);
-  const portLine =
-    data.portSource === 'detected'
-      ? 'The port was inferred: exactly one connected board matched the FQBN.'
-      : 'The port was given explicitly.';
-
-  if (!data.executed) {
-    const lines = ['Dry run. Nothing was written to the board.'];
-    if (data.compileFirst) {
-      lines.push(
-        `Would compile ${name} for ${data.fqbn} from its current sources, then upload that ` +
-          `build to ${data.port} only if the compile succeeds.`,
-        portLine,
-        `Compile: ${data.compileDisplay ?? ''}`,
-      );
-    } else {
-      lines.push(
-        `Would upload the existing build of ${name} to ${data.port} as ${data.fqbn}, without ` +
-          'compiling. It was checked against the current sources and matches.',
-        `Binary: ${describeBuild(data.build) ?? 'unknown'}`,
-        portLine,
-      );
+async function followMovedPort(
+  deps: ArduinoToolDeps,
+  sessions: SuspendedSession[],
+  port: string,
+): Promise<SuspendedSession[]> {
+  const known = deps.ctx.serial.list();
+  const followed: SuspendedSession[] = [];
+  for (const session of sessions) {
+    if (session.stateAfter === 'open') {
+      followed.push(session);
+      continue;
     }
-    lines.push(`Command: ${data.display}`, 'Call again with dryRun omitted to run it.');
-    return lines.join('\n');
+    const before = known.find((s) => s.sessionId === session.sessionId);
+    try {
+      const opened = await deps.ctx.serial.open(port, {
+        baud: before?.baud ?? deps.ctx.config.defaults.baud,
+        ...(before?.label ? { label: before.label } : {}),
+      });
+      followed.push({ ...session, movedTo: { port, sessionId: opened.sessionId } });
+    } catch (err) {
+      deps.ctx.logger.warn('could not reopen a serial session on the port a board moved to', {
+        sessionId: session.sessionId,
+        port,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      followed.push(session);
+    }
   }
-
-  const timing = data.compileFirst
-    ? `${seconds(data.durationMs)} (compile ${seconds(data.compileMs)}, upload ${seconds(data.uploadMs)})`
-    : seconds(data.durationMs);
-  const lines = [`Uploaded ${name} to ${data.port} as ${data.fqbn} in ${timing}.`];
-  const binary = describeBuild(data.build);
-  if (binary) lines.push(`Flashed ${binary}.`);
-  if (data.compileFirst) {
-    const sizes = describeSections(data.sections);
-    lines.push(
-      `Built from the current sources in this call${sizes ? `: ${sizes}` : ''}.` +
-        (data.compileWarnings ? ` ${data.compileWarnings} compiler warning(s).` : ''),
-    );
-  } else {
-    lines.push(
-      'Uploaded existing binaries without compiling, after checking they match the sources.',
-    );
-  }
-  if (data.portAfter) {
-    lines.push(
-      `The board came back as ${data.portAfter} after the upload; use that port from now on.`,
-    );
-  }
-  const resultLines = (data.output ?? '')
-    .split('\n')
-    .filter((line) => UPLOADER_RESULT_LINE.test(line))
-    .map((line) => line.trim());
-  lines.push(...resultLines);
-  if (data.args.includes('--verify') && resultLines.length === 0) {
-    // A mismatch fails the upload, so reaching here means none was found.
-    lines.push('Verification was requested and the uploader reported no mismatch.');
-  }
-  lines.push(...summarizeSessions(data));
-  return lines.join('\n');
-}
-
-function summarizeSessions(data: UploadData): string[] {
-  const suspended = data.suspendedSessions ?? [];
-  if (suspended.length === 0) return [];
-  const resumed = suspended.filter((s) => s.stateAfter === 'open');
-  const lost = suspended.filter((s) => s.stateAfter !== 'open');
-  const lines: string[] = [];
-  if (resumed.length > 0) {
-    lines.push(
-      `Paused serial session(s) ${resumed.map((s) => s.sessionId).join(', ')} on ${data.port} ` +
-        'for the upload, then resumed them; read one to see the board boot.',
-    );
-  }
-  for (const s of lost) {
-    lines.push(
-      `Serial session ${s.sessionId} on ${data.port} was paused for the upload but is now ` +
-        `${s.stateAfter}; read it for the reason, or open the port again.`,
-    );
-  }
-  return lines;
+  return followed;
 }

@@ -1,0 +1,24 @@
+{
+  "compiler_out": "Sketch uses 39008 bytes (14%) of program storage space. Maximum is 262144 bytes.\nGlobal variables use 3940 bytes (12%) of dynamic memory, leaving 28828 bytes for local variables. Maximum is 32768 bytes.\n",
+  "compiler_err": "",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "arduino:renesas_uno",
+      "version": "1.6.0"
+    },
+    "executable_sections_size": [
+      {
+        "name": "text",
+        "size": 39008,
+        "max_size": 262144
+      },
+      {
+        "name": "data",
+        "size": 3940,
+        "max_size": 32768
+      }
+    ]
+  },
+  "success": true
+}

@@ -1,0 +1,52 @@
+{
+  "boards": [
+    {
+      "name": "Adafruit Feather M4 CAN",
+      "platform": {
+        "metadata": {
+          "id": "adafruit:samd",
+          "maintainer": "Adafruit",
+          "website": "https://adafruit.com",
+          "email": "info@adafruit.com",
+          "indexed": true
+        },
+        "release": {
+          "name": "Adafruit SAMD Boards",
+          "version": "1.7.17",
+          "types": [
+            "Adafruit"
+          ],
+          "help": {
+            "online": "https://forums.adafruit.com"
+          },
+          "missing_metadata": true,
+          "compatible": true
+        }
+      }
+    },
+    {
+      "name": "Adafruit Feather M4 Express",
+      "platform": {
+        "metadata": {
+          "id": "adafruit:samd",
+          "maintainer": "Adafruit",
+          "website": "https://adafruit.com",
+          "email": "info@adafruit.com",
+          "indexed": true
+        },
+        "release": {
+          "name": "Adafruit SAMD Boards",
+          "version": "1.7.17",
+          "types": [
+            "Adafruit"
+          ],
+          "help": {
+            "online": "https://forums.adafruit.com"
+          },
+          "missing_metadata": true,
+          "compatible": true
+        }
+      }
+    }
+  ]
+}

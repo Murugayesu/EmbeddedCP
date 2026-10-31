@@ -1,0 +1,8 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0                  
+      -------------------------------------------------------------------
+
+
+
+Error: Target device not found.
+Establishing connection with the device failed.

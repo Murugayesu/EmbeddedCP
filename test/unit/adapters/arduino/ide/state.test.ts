@@ -23,9 +23,9 @@ const mac = buildOsInfo('darwin', { homeDir: '/Users/user' });
 
 describe('fileUriToPath', () => {
   it('decodes the IDE’s encoded drive colon and spaces into a Windows path', () => {
-    expect(
-      fileUriToPath('file:///c%3A/Users/Jane%20Doe/Documents/Arduino/mcp_uno_demo', win),
-    ).toBe('C:\\Users\\Jane Doe\\Documents\\Arduino\\mcp_uno_demo');
+    expect(fileUriToPath('file:///c%3A/Users/Jane%20Doe/Documents/Arduino/mcp_uno_demo', win)).toBe(
+      'C:\\Users\\Jane Doe\\Documents\\Arduino\\mcp_uno_demo',
+    );
   });
 
   it('decodes parentheses, as in a "Demo (2)" download folder', () => {
@@ -68,9 +68,7 @@ describe('recent sketches (recorded IDE 2.3.10 files)', () => {
   it('lists recentRoots in file order, most recent first', () => {
     const roots = parseRecentWorkspace(ideFixture('recentworkspace.json'));
     expect(roots.length).toBeGreaterThan(5);
-    expect(roots[0]).toBe(
-      'file:///c%3A/Users/User%20Name/Documents/Arduino/demo_display_uno',
-    );
+    expect(roots[0]).toBe('file:///c%3A/Users/User%20Name/Documents/Arduino/demo_display_uno');
   });
 
   it('keys last-opened times by decoded path and rounds fractional milliseconds', () => {

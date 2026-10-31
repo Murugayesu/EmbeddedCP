@@ -6,7 +6,7 @@
  * untouched, so "edit, compile fails, upload" flashes the old firmware and
  * reports success. An assistant that missed the compile error would then
  * believe its new code is running. This was reproduced against arduino-cli
- * 1.5.1; the sequence is written up in fixtures/arduino-cli/1.5.1/win32.
+ * 1.5.1; the sequence is written up in test/fixtures/arduino-cli/1.5.1/win32.
  *
  * `arduino_upload` therefore compiles first by default, and flashes only what
  * that compile produced. For an upload of existing binaries (`compile: false`)
@@ -105,22 +105,40 @@ export interface BuildSnapshot {
   report: BuildReport;
   artifactMtimeMs?: number;
   optionsMtimeMs?: number;
+  /** Which outputs were looked for, so a later re-read compares the same file. */
+  imageExtensions?: readonly string[];
 }
 
 /**
- * The flashable output arduino-cli names after the sketch's main file, in the
- * order a platform's upload recipe uses them: `.hex` for AVR, `.bin` for ESP32
- * and SAMD's bossac, `.uf2` for RP2040. `with_bootloader` variants are only for
- * burning through a programmer and are not what `upload` flashes.
+ * The flashable output arduino-cli names after the sketch's main file, for when
+ * the upload recipe does not say. A build usually leaves several, and they differ
+ * by core: in the real matrix SAMD, Renesas and megaAVR all have both `.hex` and
+ * `.bin` and flash different ones. So the recipe's own answer, from
+ * `upload-profile.ts`, is used when there is one, and it is the only file looked
+ * for. Falling back would report another board's leftover as what was flashed:
+ * the default build directory is shared between boards, and a `.hex` and a `.uf2`
+ * have been seen side by side there. arduino-cli 1.5.1 wiped the directory on every
+ * board change when this was tested, but that is its own cleanup, not a guarantee.
+ * `with_bootloader`, `merged` and `partitions` variants are not what `upload`
+ * flashes as the application; only `<sketch>.ino<ext>` is tried.
  */
 const PRIMARY_EXTENSIONS = ['.hex', '.bin', '.uf2', '.elf'];
 const MAIN_FILE_EXTENSIONS = ['.ino', '.pde'];
 
-export async function snapshotBuild(buildPath: string, sketch: string): Promise<BuildSnapshot> {
-  const name = path.basename(sketch);
-  const snapshot: BuildSnapshot = { report: { buildPath } };
+function imagesToTry(imageExtensions: readonly string[]): readonly string[] {
+  const named = imageExtensions[0];
+  return named ? [named] : PRIMARY_EXTENSIONS;
+}
 
-  for (const ext of PRIMARY_EXTENSIONS) {
+export async function snapshotBuild(
+  buildPath: string,
+  sketch: string,
+  imageExtensions: readonly string[] = [],
+): Promise<BuildSnapshot> {
+  const name = path.basename(sketch);
+  const snapshot: BuildSnapshot = { report: { buildPath }, imageExtensions };
+
+  for (const ext of imagesToTry(imageExtensions)) {
     const found = await firstExisting(
       MAIN_FILE_EXTENSIONS.map((m) => `${name}${m}${ext}`),
       buildPath,
@@ -286,7 +304,7 @@ export async function assertFreshBuild(input: FreshnessInput): Promise<void> {
 export async function assertUnchanged(snapshot: BuildSnapshot, sketch: string): Promise<void> {
   const before = snapshot.report.artifact;
   if (!before) return;
-  const now = await snapshotBuild(snapshot.report.buildPath, sketch);
+  const now = await snapshotBuild(snapshot.report.buildPath, sketch, snapshot.imageExtensions);
   if (now.report.artifact?.sha256 === before.sha256) return;
   throw new EmbeddedError(
     'BUILD_STALE',

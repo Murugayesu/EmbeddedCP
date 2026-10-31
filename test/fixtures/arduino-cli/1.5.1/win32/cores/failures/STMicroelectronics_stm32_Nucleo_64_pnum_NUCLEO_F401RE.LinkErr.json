@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/STMicroelectronics/tools/xpack-arm-none-eabi-gcc/14.2.1-1.1/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld.exe: <BUILD>\\sketch\\LinkErr.ino.cpp.o: in function `setup':\r\nLinkErr.ino.cpp:(.text.setup+0x0): undefined reference to `notDefinedAnywhere()'\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "STMicroelectronics:stm32",
+      "version": "3.0.0"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

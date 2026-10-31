@@ -1,0 +1,20 @@
+{
+  "fqbn": "arduino:megaavr:nona4809",
+  "build_properties": [
+    "tools.avrdude.upload.network_pattern=\"{network_cmd}\" -address {serial.port} -port 65280 -username arduino -password \"{network.password}\" -sketch \"{build.path}/{build.project_name}.bin\" -upload /sketch -d -v",
+    "tools.avrdude.upload.params.noverify=-V",
+    "tools.avrdude.upload.params.quiet=-q -q",
+    "tools.avrdude.upload.params.verbose=-v",
+    "tools.avrdude.upload.pattern=\"{cmd.path}\" \"-C{config.path}\" {upload.verbose} {upload.verify} -patmega4809 -cjtag2updi -P{serial.port}  -b115200 -e -D \"-Uflash:w:{build.path}/{build.project_name}.hex:i\" \"-Ufuse2:w:0x01:m\" \"-Ufuse5:w:0xC9:m\" \"-Ufuse8:w:0x00:m\" {upload.extra_files}",
+    "tools.avrdude.upload.verify=",
+    "upload.extra_params=-P{serial.port}",
+    "upload.maximum_data_size=6144",
+    "upload.maximum_size=49152",
+    "upload.protocol=jtag2updi",
+    "upload.speed=115200",
+    "upload.tool.default=avrdude",
+    "upload.tool.network=arduino_ota",
+    "upload.tool=avrdude",
+    "upload.use_1200bps_touch=true"
+  ]
+}

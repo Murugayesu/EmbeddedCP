@@ -1,0 +1,24 @@
+{
+  "compiler_out": "Sketch uses 288414 bytes (22%) of program storage space. Maximum is 1310720 bytes.\nGlobal variables use 22128 bytes (6%) of dynamic memory, leaving 305552 bytes for local variables. Maximum is 327680 bytes.\n",
+  "compiler_err": "",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp32:esp32",
+      "version": "3.3.12"
+    },
+    "executable_sections_size": [
+      {
+        "name": "text",
+        "size": 288414,
+        "max_size": 1310720
+      },
+      {
+        "name": "data",
+        "size": 22128,
+        "max_size": 327680
+      }
+    ]
+  },
+  "success": true
+}

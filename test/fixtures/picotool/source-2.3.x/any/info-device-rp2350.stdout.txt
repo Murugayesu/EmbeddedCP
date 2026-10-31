@@ -1,0 +1,6 @@
+Device Information
+ type:              RP2350
+ revision:          A2
+ package:           QFN60
+ flash size:        4096K
+ current cpu:       ARM

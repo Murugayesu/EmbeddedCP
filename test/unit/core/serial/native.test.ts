@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { silentLogger } from '../../../../src/core/logging.js';
+import { buildOsInfo } from '../../../../src/core/os/platform.js';
+import type { NativeBackendHost } from '../../../../src/core/serial/backends/native.js';
 import { NativeSerialBackend } from '../../../../src/core/serial/backends/native.js';
+import { hostFs } from '../os/fake-host-fs.js';
 
 /**
  * A stand-in for the `serialport` binding that models the two places bytes
@@ -74,17 +77,76 @@ class FakePort {
   }
 }
 
-function backend(): NativeSerialBackend {
+function backend(host: NativeBackendHost = { os: buildOsInfo('win32') }): NativeSerialBackend {
   FakePort.last = undefined;
   FakePort.openError = undefined;
   FakePort.flushError = undefined;
-  return new NativeSerialBackend(silentLogger(), async () => ({ SerialPort: FakePort }));
+  return new NativeSerialBackend(silentLogger(), async () => ({ SerialPort: FakePort }), host);
 }
 
 function port(): FakePort {
   if (!FakePort.last) throw new Error('no port was constructed');
   return FakePort.last;
 }
+
+describe('open failures on Linux, from the binding error strings', () => {
+  // Messages as built by serialport_unix.cpp in @serialport/bindings-cpp. They
+  // carry no `code`, so the text is all there is. Read, not seen on Linux. [R]
+  const DENIED = 'Error: Permission denied, cannot open /dev/ttyUSB0';
+  const LOCKED = 'Error Resource temporarily unavailable Cannot lock port';
+  const GONE = 'Error: No such file or directory, cannot open /dev/ttyUSB0';
+  const dev = { uid: 1000, gids: [1000], user: 'dev' };
+
+  async function linuxBackend() {
+    return backend({
+      os: buildOsInfo('linux'),
+      fs: await hostFs('host-pc-phantom-ttys.json'),
+      identity: dev,
+    });
+  }
+
+  it('turns a denial into the command that fixes this machine', async () => {
+    const b = await linuxBackend();
+    FakePort.openError = new Error(DENIED);
+    await expect(b.open('/dev/ttyUSB0', { baud: 115_200 })).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+      hint: '/dev/ttyUSB0 is owned by group dialout.',
+      remediation: expect.arrayContaining(['Run: sudo usermod -aG dialout dev']),
+    });
+  });
+
+  it('still reports a denial when the group cannot be read', async () => {
+    const b = await linuxBackend();
+    FakePort.openError = new Error(DENIED);
+    await expect(b.open('/dev/ttyACM7', { baud: 115_200 })).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    });
+  });
+
+  it('reads a failed flock as another program holding the port', async () => {
+    const b = await linuxBackend();
+    FakePort.openError = new Error(LOCKED);
+    await expect(b.open('/dev/ttyUSB0', { baud: 115_200 })).rejects.toMatchObject({
+      code: 'PORT_BUSY_EXTERNAL',
+    });
+  });
+
+  it('reports a missing node as missing', async () => {
+    const b = await linuxBackend();
+    FakePort.openError = new Error(GONE);
+    await expect(b.open('/dev/ttyUSB0', { baud: 115_200 })).rejects.toMatchObject({
+      code: 'PORT_NOT_FOUND',
+    });
+  });
+
+  it('keeps reading EACCES as busy on Windows, where that is what it means', async () => {
+    const b = backend();
+    FakePort.openError = Object.assign(new Error('Access denied'), { code: 'EACCES' });
+    await expect(b.open('COM22', { baud: 115_200 })).rejects.toMatchObject({
+      code: 'PORT_BUSY_EXTERNAL',
+    });
+  });
+});
 
 describe('NativeSerialBackend.open', () => {
   it('starts a session with what the board sends after the open, not output queued before it', async () => {

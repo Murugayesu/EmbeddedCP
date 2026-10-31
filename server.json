@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.OWNER/embedded-mcp",
+  "title": "Embedded MCP",
+  "description": "Discover boards, build firmware, flash it and read serial output with your existing toolchains.",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "embedded-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "EMBEDDED_MCP_PROJECT_ROOTS",
+          "description": "Folders the server may build and flash from, separated by ; on Windows and : elsewhere.",
+          "isRequired": true,
+          "format": "string"
+        },
+        {
+          "name": "EMBEDDED_MCP_ADAPTERS",
+          "description": "Comma-separated toolchains to enable, or auto for all of them.",
+          "isRequired": false,
+          "format": "string",
+          "default": "auto"
+        }
+      ]
+    }
+  ]
+}

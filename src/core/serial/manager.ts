@@ -14,6 +14,10 @@
 import type { Config } from '../config/schema.js';
 import { EmbeddedError } from '../errors.js';
 import type { Logger } from '../logging.js';
+import type { HostFs } from '../os/host-fs.js';
+import { realHostFs } from '../os/host-fs.js';
+import type { OsInfo } from '../os/platform.js';
+import { resolvedPortKey } from '../os/port-identity.js';
 import { isValidPortName, portKey, preferCallout } from '../os/ports.js';
 import { SerialSession } from './session.js';
 import type {
@@ -42,6 +46,13 @@ export interface SerialManagerDeps {
   logger: Logger;
   /** Tried in order when `serial.backend` is `auto`. */
   backends: SerialBackend[];
+  /**
+   * Needed to key a session the way the coordinator keys a lease. Without it a
+   * monitor opened on a `/dev/serial/by-id` name is invisible to a flash taking
+   * `/dev/ttyUSB0`, and is not suspended.
+   */
+  os?: OsInfo;
+  fs?: Pick<HostFs, 'realpath'>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   /** Off by default so tests drive `sweepIdle()` themselves. */
@@ -69,7 +80,10 @@ export class SerialSessionManager implements SerialSessionManagerApi {
     // The macOS dial-in node blocks until carrier detect, which for a board that
     // asserts nothing means the open never returns.
     const resolved = preferCallout(port.trim());
-    const key = portKey(resolved);
+    const os = this.deps.os;
+    const key = os
+      ? await resolvedPortKey(resolved, { os, fs: this.deps.fs ?? realHostFs })
+      : portKey(resolved);
 
     const existing = this.liveSessions().find((s) => s.portKey === key);
     if (existing) {
@@ -98,6 +112,7 @@ export class SerialSessionManager implements SerialSessionManagerApi {
     const session = new SerialSession({
       id: `session-${++this.counter}`,
       port: resolved,
+      portKey: key,
       options: this.withDefaults(options),
       backend,
       logger: this.deps.logger,

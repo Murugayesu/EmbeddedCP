@@ -1,0 +1,21 @@
+{
+  "fqbn": "arduino:avr:leonardo",
+  "build_properties": [
+    "tools.avrdude.upload.network_pattern=\"{network_cmd}\" -address {serial.port} -port {upload.network.port} -sketch \"{build.path}/{build.project_name}.hex\" -upload {upload.network.endpoint_upload} -sync {upload.network.endpoint_sync} -reset {upload.network.endpoint_reset} -sync_exp {upload.network.sync_return}",
+    "tools.avrdude.upload.params.noverify=-V",
+    "tools.avrdude.upload.params.quiet=-q -q",
+    "tools.avrdude.upload.params.verbose=-v",
+    "tools.avrdude.upload.pattern=\"{cmd.path}\" \"-C{config.path}\" {upload.verbose} {upload.verify} -patmega32u4 -cavr109 \"-P{serial.port}\" -b57600 -D \"-Uflash:w:{build.path}/{build.project_name}.hex:i\"",
+    "tools.avrdude.upload.verify=",
+    "upload.disable_flushing=true",
+    "upload.maximum_data_size=2560",
+    "upload.maximum_size=28672",
+    "upload.protocol=avr109",
+    "upload.speed=57600",
+    "upload.tool.default=avrdude",
+    "upload.tool.network=arduino_ota",
+    "upload.tool=avrdude",
+    "upload.use_1200bps_touch=true",
+    "upload.wait_for_upload_port=true"
+  ]
+}

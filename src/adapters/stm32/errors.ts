@@ -8,8 +8,9 @@
  * those, in the order a person at a desk can do them, for both an on-board
  * ST-Link (Nucleo, Discovery) and a separate dongle wired to a Blue Pill.
  *
- * Only "No debug probe detected" is a verified string (2.22.0, no probe
- * attached). The rest match ST's documented wording loosely on purpose.
+ * "No debug probe detected", "Target device not found." and "Cannot open port"
+ * are verified strings (2.22.0 and 2.20.0, with nothing answering on that
+ * interface). The rest match ST's documented wording loosely on purpose.
  */
 
 import { EmbeddedError } from '../../core/errors.js';
@@ -25,6 +26,10 @@ export type FailureKind =
   | 'download-failed'
   | 'address'
   | 'file'
+  | 'no-dfu-device'
+  | 'serial-port'
+  | 'bootloader-silent'
+  | 'needs-external-loader'
   | 'unknown';
 
 export interface Failure {
@@ -34,6 +39,11 @@ export interface Failure {
 }
 
 const RULES: Array<[FailureKind, RegExp]> = [
+  ['no-dfu-device', /Target device not found|No STM32 device in DFU mode/i],
+  ['serial-port', /Cannot open port/i],
+  // [R] As ST users report it; not reproducible without a board in boot mode.
+  ['bootloader-silent', /Activating device: KO|Timeout error occured while waiting/i],
+  ['needs-external-loader', /external (?:memory )?loader|\.stldr/i],
   ['old-firmware', /old ST-?LINK firmware|ST-?LINK firmware.*(?:upgrade|update)/i],
   [
     'probe-busy',
@@ -99,6 +109,56 @@ export function failureError(failure: Failure, ctx: FailureContext): EmbeddedErr
   };
 
   switch (failure.kind) {
+    case 'no-dfu-device':
+      return new EmbeddedError('BOOT_MODE', 'No STM32 in USB DFU mode was found.', {
+        ...base,
+        hint: 'A chip only appears as 0483:df11 while its ROM bootloader is running.',
+        remediation: [
+          'Enter DFU mode: hold BOOT0 high, tap RESET (NRST), then release BOOT0. On a Black Pill, hold the BOOT0 button, tap NRST, release BOOT0.',
+          'Connect the USB port that is wired to the chip itself, not a USB-serial adapter or an ST-Link connector.',
+          'Windows: if it shows as "STM32 BOOTLOADER" with a warning, run Drivers\\DFU_Driver\\STM32Bootloader.bat from the STM32CubeProgrammer install.',
+          'Linux: copy Drivers/rules/*.rules from the install to /etc/udev/rules.d, then reconnect.',
+          'STM32F103 (Blue Pill) has no USB DFU in ROM: use the UART bootloader on PA9/PA10, or an ST-Link.',
+          'Run stm32_list_probes, which also lists devices in DFU mode.',
+        ],
+        retryable: true,
+      });
+
+    case 'serial-port':
+      return new EmbeddedError('PORT_OPEN_FAILED', `The serial port could not be opened.${said}`, {
+        ...base,
+        remediation: [
+          'Check the port name with port_list; it changes when the adapter moves to another USB socket.',
+          'Close anything else using the port. An open serial monitor in this server is paused for you, one in another program is not.',
+        ],
+        retryable: true,
+      });
+
+    case 'bootloader-silent':
+      return new EmbeddedError('BOOT_MODE', `The chip's UART bootloader did not answer.${said}`, {
+        ...base,
+        hint: 'The ROM bootloader only listens after a reset with BOOT0 high, and only on specific pins.',
+        remediation: [
+          'Set BOOT0 high (Blue Pill: move the BOOT0 jumper to 1) and press RESET, then try again. The bootloader answers one session per reset.',
+          'Wire the adapter crossed: its TX to the chip RX and its RX to the chip TX. On an STM32F103 that is USART1, PA10 (RX) and PA9 (TX), with GND common.',
+          'Try a lower rate with baudRate: 57600 on long wires. After flashing, put BOOT0 back to 0.',
+        ],
+        retryable: true,
+      });
+
+    case 'needs-external-loader':
+      return new EmbeddedError(
+        'NEVER_ALLOWED',
+        `This image needs an external loader, which this server does not take.${said}`,
+        {
+          ...base,
+          hint: 'A loader runs on the target with full access, so it is not accepted as an argument.',
+          remediation: [
+            'Program external flash from the STM32CubeProgrammer window, or from STM32_Programmer_CLI yourself, with the loader for your board.',
+          ],
+        },
+      );
+
     case 'no-probe':
       return new EmbeddedError(
         'PROBE_NOT_FOUND',

@@ -1,0 +1,18 @@
+{
+  "fqbn": "esp8266:esp8266:nodemcuv2",
+  "build_properties": [
+    "tools.esptool.upload.network_pattern=\"{network_cmd}\" -I \"<ARDUINO15>\\packages\\esp8266\\hardware\\esp8266\\3.1.2/tools/espota.py\" -i \"{serial.port}\" -p \"{network.port}\" \"--auth={network.password}\" -f \"{build.path}/{build.project_name}.bin\"",
+    "tools.esptool.upload.params.quiet=",
+    "tools.esptool.upload.params.verbose=",
+    "tools.esptool.upload.pattern=\"{cmd}\" -I \"<ARDUINO15>\\packages\\esp8266\\hardware\\esp8266\\3.1.2/tools/upload.py\" --chip esp8266 --port \"{serial.port}\" --baud \"115200\" \"{upload.verbose}\"  --before default_reset --after hard_reset write_flash 0x0 \"{build.path}/{build.project_name}.bin\"",
+    "tools.esptool.upload.protocol=esp",
+    "upload.erase_cmd=",
+    "upload.maximum_data_size=81920",
+    "upload.resetmethod=--before default_reset --after hard_reset",
+    "upload.speed=115200",
+    "upload.tool.default=esptool",
+    "upload.tool.network=esptool__pluggable_network",
+    "upload.tool=esptool",
+    "upload.wait_for_upload_port=true"
+  ]
+}

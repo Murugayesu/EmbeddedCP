@@ -1,0 +1,15 @@
+src\main.cpp:2:10: fatal error: missing_header_probe.h: No such file or directory
+
+******************************************************************************
+* Looking for missing_header_probe.h dependency? Check our library registry!
+*
+* CLI  > platformio lib search "header:missing_header_probe.h"
+* Web  > https://registry.platformio.org/search?q=header:missing_header_probe.h
+*
+******************************************************************************
+
+ #include "missing_header_probe.h"
+          ^~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+*** [.pio\build\uno\src\main.cpp.o] Error 1
+========================== [FAILED] Took 0.88 seconds ==========================

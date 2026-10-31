@@ -9,6 +9,10 @@
  * so that mode additionally requires `confirm: true`, enforced here because a
  * tool has one tier and the common case should not need confirming.
  *
+ * Images mode is also how binaries from PlatformIO or the Arduino IDE get here,
+ * so it takes the flash settings those tools pass. Project mode does not: ESP-IDF
+ * already chose them, and a second opinion could only disagree with the build.
+ *
  * `dryRun` resolves port, files and offsets and returns the exact esptool
  * command without taking a port lease, so a dry run never pauses a monitor.
  */
@@ -19,24 +23,23 @@ import { EmbeddedError } from '../../../core/errors.js';
 import { toCliPath } from '../../../core/os/ports.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
-import { resolveInsideRoots } from '../../arduino/index.js';
-import type { EsptoolConnection, FlashImage, FlashSettings } from '../argv.js';
+import type { EsptoolConnection, FlashSettings } from '../argv.js';
 import { hex, writeFlashArgv } from '../argv.js';
+import { assertFlashSettings, assertResetModes } from '../chips.js';
 import type { SuspendedSession } from '../device.js';
-import { describeSessions, runOnDevice } from '../device.js';
-import { loadFlashPlan, parseOffset } from '../flasher-args.js';
+import { describePortMove, describeSessions, runOnDevice } from '../device.js';
+import { loadFlashPlan } from '../flasher-args.js';
+import type { SizedImage } from '../images.js';
+import { checkImages } from '../images.js';
 import { parseWriteSummary } from '../parse-esptool.js';
 import type { PortSource } from '../ports.js';
-import { resolveEspPort } from '../ports.js';
+import { assertPortChosen, resolveEspPort } from '../ports.js';
 import type { EspToolDeps } from './deps.js';
-import { CHIP, isDryRun, PORT, resolveProject } from './deps.js';
+import { AFTER, BEFORE, CHIP, isDryRun, PORT, resolveProject } from './deps.js';
 
 const FLASH_TIMEOUT_MS = 300_000;
 /** ESP-IDF's own default (`idf.py flash` and its printed esptool line use 460800). */
 export const DEFAULT_FLASH_BAUD = 460_800;
-/** The flash sector size; a write at an unaligned offset erases the bytes before it. */
-const SECTOR = 0x1000;
-const MAX_FLASH_BYTES = 128 * 1024 * 1024;
 
 interface FlashData {
   executed: boolean;
@@ -45,10 +48,14 @@ interface FlashData {
   portSource: PortSource;
   chip?: string;
   images: Array<{ offset: string; file: string; bytes: number }>;
+  /** Things to show a person before they confirm. */
+  notes: string[];
   args: string[];
   command: string;
   esptool: { path: string; version?: string; dialect: string };
   durationMs?: number;
+  /** The port a native-USB board came back on, when that is not `port`. */
+  portAfter?: string;
   verified?: number;
   suspendedSessions?: SuspendedSession[];
   outputTail?: string;
@@ -60,7 +67,8 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
     title: 'Flash firmware to an ESP chip',
     description:
       'Writes a built ESP-IDF project (give `project`; reads build/flasher_args.json, no rebuild) ' +
-      'or raw binaries at offsets (give `images`; also needs confirm: true) using esptool. ' +
+      'or raw binaries at offsets (give `images`, for PlatformIO, Arduino or prebuilt .bin files ' +
+      'on any chip including the ESP8266; also needs confirm: true) using esptool. ' +
       'The board is reset into download mode and back automatically; an open serial session ' +
       'on the port is paused and resumed. Call with dryRun: true first to see the exact command.',
     destructive: 'normal',
@@ -75,7 +83,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
           z.object({
             offset: z
               .string()
-              .describe('Flash offset, e.g. "0x10000". Must be a multiple of 0x1000.'),
+              .describe('Flash offset in hex, e.g. "0x10000". Must be a multiple of 0x1000.'),
             path: z.string().min(1).describe('Binary file to write there.'),
           }),
         )
@@ -85,6 +93,22 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         .describe('Raw binaries to write. Can overwrite the bootloader; requires confirm: true.'),
       port: PORT,
       chip: CHIP.optional(),
+      flashMode: z
+        .enum(['keep', 'qio', 'qout', 'dio', 'dout'])
+        .optional()
+        .describe('With `images`: SPI mode to set in the image header. Omit to keep it.'),
+      flashFreq: z
+        .string()
+        .regex(/^(keep|\d+m)$/, 'keep, or a frequency such as 40m.')
+        .optional()
+        .describe('With `images`: SPI frequency, e.g. 40m. Omit to keep it. Differs by chip.'),
+      flashSize: z
+        .string()
+        .regex(/^(keep|detect|\d+(KB|MB)(-c1)?)$/, 'keep, detect, or a size such as 4MB.')
+        .optional()
+        .describe('With `images`: flash size, e.g. 4MB, or detect. Omit to keep it.'),
+      before: BEFORE,
+      after: AFTER,
       baud: z
         .number()
         .int()
@@ -115,7 +139,8 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
       const mode = args.project !== undefined ? 'project' : 'images';
       if (mode === 'images') requireRawConfirmation(deps, args.confirm, dryRun);
 
-      let images: Array<FlashImage & { bytes: number }>;
+      let images: SizedImage[];
+      let notes: string[] = [];
       let settings: FlashSettings = {};
       const connection: Omit<EsptoolConnection, 'port'> = {
         baud: args.baud ?? DEFAULT_FLASH_BAUD,
@@ -123,8 +148,25 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         after: 'hard-reset',
       };
       if (args.project !== undefined) {
+        if (args.flashMode || args.flashFreq || args.flashSize) {
+          throw new EmbeddedError(
+            'INVALID_ARGUMENT',
+            'flashMode, flashFreq and flashSize only apply to `images`.',
+            { remediation: ['A project uses what its build chose; change it in menuconfig.'] },
+          );
+        }
         const { buildDir } = await resolveProject(deps, args.project, args.buildDir);
         const plan = await loadFlashPlan(buildDir, deps.files, deps.ctx.os.path);
+        if (args.chip && plan.chip && args.chip !== plan.chip) {
+          throw new EmbeddedError(
+            'BOARD_MISMATCH',
+            `This build is for ${plan.chip}, not ${args.chip}.`,
+            {
+              remediation: [`Run esp_set_target with ${args.chip} and rebuild, or omit \`chip\`.`],
+              details: { built: plan.chip, requested: args.chip },
+            },
+          );
+        }
         images = plan.images;
         settings = plan.settings;
         if (plan.before) connection.before = plan.before;
@@ -133,9 +175,25 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         const chip = args.chip ?? plan.chip;
         if (chip) connection.chip = chip;
       } else {
-        images = await resolveImages(deps, args.images ?? []);
+        const checked = await checkImages(args.images ?? [], {
+          files: deps.files,
+          roots: deps.ctx.config.projectRoots,
+          chip: args.chip,
+        });
+        images = checked.images;
+        notes = checked.notes;
+        if (args.flashMode) settings.flashMode = args.flashMode;
+        if (args.flashFreq) settings.flashFreq = args.flashFreq;
+        if (args.flashSize) settings.flashSize = args.flashSize;
+        assertFlashSettings(args.chip, settings);
         if (args.chip) connection.chip = args.chip;
       }
+      if (args.before) connection.before = args.before;
+      if (args.after) connection.after = args.after;
+      assertResetModes(connection.chip, {
+        ...(connection.before ? { before: connection.before } : {}),
+        ...(connection.after ? { after: connection.after } : {}),
+      });
 
       const esptool = await deps.runtime.esptool();
       const resolved = await resolveEspPort(deps.ctx, args.port);
@@ -151,6 +209,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         port: resolved.port,
         portSource: resolved.source,
         images: images.map((i) => ({ offset: hex(i.offset), file: i.file, bytes: i.bytes })),
+        notes,
         args: argv,
         command: displayCommand(esptool.tool.path, argv),
         esptool: {
@@ -161,6 +220,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         ...(connection.chip ? { chip: connection.chip } : {}),
       };
       if (dryRun) return plan;
+      assertPortChosen(resolved);
 
       const started = Date.now();
       // [R] Argv verified against esptool 4.12 and 5.0 --help; never yet run against a board.
@@ -181,6 +241,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         verified: summary.verified,
         outputTail: run.output.trim().split(/\r?\n/).slice(-6).join('\n'),
       };
+      if (run.portAfter) data.portAfter = run.portAfter;
       if (run.suspendedSessions.length > 0) data.suspendedSessions = run.suspendedSessions;
       return data;
     },
@@ -212,55 +273,6 @@ function requireRawConfirmation(
   );
 }
 
-async function resolveImages(
-  deps: EspToolDeps,
-  raw: Array<{ offset: string; path: string }>,
-): Promise<Array<FlashImage & { bytes: number }>> {
-  const roots = deps.ctx.config.projectRoots;
-  const images: Array<FlashImage & { bytes: number }> = [];
-  for (const entry of raw) {
-    const offset = parseOffset(entry.offset);
-    if (offset === undefined || offset % SECTOR !== 0 || offset >= MAX_FLASH_BYTES) {
-      throw new EmbeddedError(
-        'ADDRESS_INVALID',
-        `\`${entry.offset}\` is not a usable flash offset.`,
-        {
-          hint: 'An offset that is not a multiple of 0x1000 makes esptool erase the bytes before it.',
-          remediation: [
-            'Use a hex offset aligned to 0x1000, e.g. 0x1000 (bootloader on ESP32), 0x8000, 0x10000.',
-          ],
-          details: { offset: entry.offset },
-        },
-      );
-    }
-    const file = await resolveInsideRoots(entry.path, roots, { label: 'image' });
-    const stat = await deps.files.stat(file);
-    if (!stat?.isFile || stat.size === 0) {
-      throw new EmbeddedError('ARTIFACT_INVALID', `${file} is not a non-empty file.`, {
-        remediation: ['Pass the path of a .bin produced by a build.'],
-        details: { file },
-      });
-    }
-    images.push({ offset, file, bytes: stat.size });
-  }
-  const sorted = [...images].sort((a, b) => a.offset - b.offset);
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = sorted[i - 1];
-    const cur = sorted[i];
-    if (prev && cur && prev.offset + prev.bytes > cur.offset) {
-      throw new EmbeddedError(
-        'ADDRESS_INVALID',
-        `The image at ${hex(prev.offset)} overlaps the one at ${hex(cur.offset)}.`,
-        {
-          remediation: ['Check the offsets; each image must end before the next one starts.'],
-          details: { first: prev.file, second: cur.file },
-        },
-      );
-    }
-  }
-  return images;
-}
-
 function summarizeFlash(data: FlashData): string {
   const list = data.images
     .map((i) => `${i.offset} ${path.basename(i.file)} (${i.bytes} bytes)`)
@@ -270,6 +282,7 @@ function summarizeFlash(data: FlashData): string {
     return [
       'Dry run. Nothing was written to the board.',
       `Would write ${list} to ${data.port}${data.chip ? ` (${data.chip})` : ''} with ${via}.`,
+      ...data.notes.map((n) => `WARNING: ${n}`),
       data.portSource === 'detected'
         ? 'The port was inferred: it is the only connected ESP-style USB serial port.'
         : `The port came from the ${data.portSource === 'config' ? 'server configuration' : 'call'}.`,
@@ -282,8 +295,10 @@ function summarizeFlash(data: FlashData): string {
   return [
     `Flashed ${list} to ${data.port} in ${Math.round((data.durationMs ?? 0) / 1000)}s` +
       `${data.verified ? `; ${data.verified} image(s) verified by hash` : ''}. The board was reset and is running the new firmware.`,
-    ...describeSessions(data.port, data.suspendedSessions ?? []),
-    `To watch it, call serial_open on ${data.port} at 115200 baud with dtr: false and rts: false: ` +
+    ...data.notes.map((n) => `WARNING: ${n}`),
+    ...describePortMove(data.port, data.portAfter),
+    ...describeSessions(data.port, data.suspendedSessions ?? [], data.portAfter),
+    `To watch it, call serial_open on ${data.portAfter ?? data.port} at 115200 baud with dtr: false and rts: false: ` +
       'on ESP boards those lines drive EN and IO0, and asserting one alone holds the chip in reset or the bootloader.',
   ].join('\n');
 }

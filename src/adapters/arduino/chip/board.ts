@@ -9,7 +9,7 @@
  * baud and ATmegaBOOT, a Mega gets the `wiring` protocol and an 8 KiB boot
  * section, without a table here going stale.
  *
- * Verified on arduino-cli 1.5.1 (fixtures/avrdude/6.3.0-arduino17/win32): the
+ * Verified on arduino-cli 1.5.1 (test/fixtures/avrdude/6.3.0-arduino17/win32): the
  * command needs no sketch and no board, exits 0 in about 1.4 s, and puts
  * `key=value` strings in `build_properties`. `compile --show-properties` was the
  * first candidate but refuses to run without a sketch. Two values are left
@@ -29,15 +29,58 @@ export function boardPropertiesArgv(fqbn: string): string[] {
 /** packager:arch:board, then optional `key=value` options separated by commas. */
 const FQBN = /^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.=,-]+)?$/;
 
+/**
+ * An option that makes `arduino_upload`, a `normal` tier tool, erase the chip, with
+ * the only value that does not. `EraseFlash=all` sets `upload.erase_cmd=-e`, which
+ * esptool's upload pattern then runs: the whole flash, NVS and all, gone with no
+ * confirmation. `esp_erase_flash` is the `high` tier route to that.
+ *
+ * Read from every menu in the boards.txt of arduino:avr 1.8.6, arduino:zephyr
+ * 0.56.0, atmel-avr-xminis:avr 0.6.0, esp32:esp32 3.3.0 and teensy:avr 1.62.0. This
+ * is the only one that erases or changes protection: the `bootloader.*` fuses and
+ * lock bits that arduino:avr's `cpu` menu sets are read only by burn-bootloader,
+ * which no tool runs. Cores not listed were not read, so an erase in those is caught
+ * by what it does, not its name: see `erases` in `upload-profile.ts`.
+ *
+ * Matched without regard to case because the rule is about the option, not about
+ * how arduino-cli happens to compare its name today.
+ */
+const ERASING_OPTION = { name: 'eraseflash', safeValue: 'none' };
+
 export function assertFqbn(fqbn: string): string {
   const trimmed = fqbn.trim();
-  if (FQBN.test(trimmed) && !trimmed.startsWith('-')) return trimmed;
+  if (FQBN.test(trimmed) && !trimmed.startsWith('-')) {
+    assertNoErasingOption(trimmed);
+    return trimmed;
+  }
   throw new EmbeddedError('INVALID_ARGUMENT', `\`${fqbn}\` is not a fully qualified board name.`, {
     remediation: [
       'Use the form packager:arch:board, e.g. arduino:avr:uno or arduino:avr:nano:cpu=atmega328old.',
     ],
     details: { fqbn },
   });
+}
+
+function assertNoErasingOption(fqbn: string): void {
+  const options = fqbn.split(':')[3] ?? '';
+  for (const option of options.split(',')) {
+    const [name, value] = option.split('=', 2);
+    if (name?.toLowerCase() !== ERASING_OPTION.name) continue;
+    if (value?.toLowerCase() === ERASING_OPTION.safeValue) continue;
+    throw new EmbeddedError(
+      'INVALID_ARGUMENT',
+      `\`${option}\` would erase the whole flash during the upload, so ${fqbn} was refused. ` +
+        'Nothing was built or written.',
+      {
+        hint: 'An upload here replaces the sketch; it does not take the data stored on the board with it.',
+        remediation: [
+          `Drop \`${option}\` from the FQBN.`,
+          'If the whole flash really has to go, confirm with the user and call esp_erase_flash.',
+        ],
+        details: { fqbn, option },
+      },
+    );
+  }
 }
 
 export function parseBuildProperties(json: string): {
@@ -121,7 +164,7 @@ export function planFromProperties(
       `The platform for ${fqbn} names avrdude but arduino-cli did not report where it is installed.`,
       {
         remediation: [
-          'Reinstall the core with arduino_core_install; it installs avrdude alongside it.',
+          'Reinstall the core with arduino_install_core; it installs avrdude alongside it.',
         ],
         details: { fqbn },
       },
@@ -160,12 +203,44 @@ export function planFromProperties(
 function unsupported(fqbn: string, why: string): EmbeddedError {
   return new EmbeddedError(
     'UNSUPPORTED_PROJECT',
-    `arduino_chip_info cannot read ${fqbn}: ${why}.`,
+    `arduino_chip_info cannot read ${fqbn}: ${why}. Nothing was opened or read.`,
     {
       remediation: [
         'This tool reads AVR boards with a serial bootloader: UNO, Nano, Mega, Pro Mini and the like.',
       ],
       details: { fqbn },
+    },
+  );
+}
+
+/** The tool that does for other chip families what `arduino_chip_info` does for AVR. */
+function toolForFamily(fqbn: string): { family: string; tool: string } | undefined {
+  const [, arch = '', board = ''] = fqbn.toLowerCase().split(':');
+  if (arch.startsWith('esp32') || arch.startsWith('esp8266')) {
+    return { family: 'an ESP', tool: 'esp_chip_info' };
+  }
+  if (arch === 'stm32') return { family: 'an STM32', tool: 'stm32_info' };
+  if (arch.includes('rp2040') || board.includes('rp2040')) {
+    return { family: 'an RP2040 or RP2350', tool: 'pico_info' };
+  }
+  return undefined;
+}
+
+/**
+ * Decided from the FQBN alone, before asking arduino-cli anything, so the answer
+ * is the same whether or not the core is installed, and an ESP or a Pico never
+ * gets as far as a port being looked for.
+ */
+export function refuseOtherFamilies(fqbn: string): void {
+  const other = toolForFamily(fqbn);
+  if (!other) return;
+  throw new EmbeddedError(
+    'UNSUPPORTED_PROJECT',
+    `arduino_chip_info reads AVR chips only, and ${fqbn} is ${other.family} board. Nothing was ` +
+      'opened or read.',
+    {
+      remediation: [`Use ${other.tool} to identify this chip.`],
+      details: { fqbn, tool: other.tool },
     },
   );
 }

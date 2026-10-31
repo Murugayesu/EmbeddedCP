@@ -8,6 +8,8 @@
  * an unknown key is kept verbatim, a missing one is simply absent.
  */
 
+import type { RdpScheme } from './devices.js';
+
 export interface StLinkFirmware {
   raw: string;
   /** 2 or 3: the ST-Link hardware generation. */
@@ -111,6 +113,39 @@ export function parseFirmware(raw: string): StLinkFirmware {
   return out;
 }
 
+export interface DfuDevice {
+  /** The name to pass as `port`, lowercased: `usb1`. */
+  port: string;
+  serial?: string;
+  productId?: string;
+  deviceId?: string;
+  firmware?: string;
+}
+
+/**
+ * Parses `-l usb`. The empty answer is a real capture; the populated block is
+ * written from ST's documented output and has not been seen. [R]
+ */
+export function parseDfuList(stdout: string): DfuDevice[] {
+  const out: DfuDevice[] = [];
+  let current: DfuDevice | undefined;
+  for (const line of lines(stdout)) {
+    const kv = KEY_VALUE.exec(line);
+    if (!kv?.[1] || !kv[2]) continue;
+    const key = kv[1].toLowerCase();
+    if (key === 'device index') {
+      current = { port: kv[2].toLowerCase() };
+      out.push(current);
+    } else if (current) {
+      if (key === 'serial number') current.serial = kv[2];
+      if (key === 'product id') current.productId = kv[2];
+      if (key === 'device id') current.deviceId = kv[2];
+      if (key === 'firmware version') current.firmware = kv[2];
+    }
+  }
+  return out;
+}
+
 export interface DeviceInfo {
   probeSerial?: string;
   probeFirmware?: string;
@@ -156,7 +191,8 @@ export function parseDeviceInfo(stdout: string): DeviceInfo {
   set('swdFrequencyKHz', number(pick(fields, /freq/i)));
   set('connectMode', pick(fields, /^Connect mode$/i));
   set('resetMode', pick(fields, /^Reset mode$/i));
-  set('deviceId', pick(fields, /^Device ID$/i));
+  // The UART bootloader names it `Chip ID`. [R]
+  set('deviceId', pick(fields, /^Device ID$/i) ?? pick(fields, /^Chip ID$/i));
   set('revision', pick(fields, /^Revision ID$/i));
   set('deviceName', pick(fields, /^Device name$/i));
   set('flashSizeBytes', sizeInBytes(pick(fields, /^Flash size$/i)));
@@ -185,7 +221,7 @@ export interface OptionByte {
   description?: string;
 }
 
-export type RdpLevel = 0 | 1 | 2;
+export type RdpLevel = 0 | 0.5 | 1 | 2;
 
 export interface ReadoutProtection {
   level?: RdpLevel;
@@ -211,22 +247,74 @@ export function parseOptionBytes(stdout: string): OptionByte[] {
 
 /**
  * The readout-protection level, from the CLI's own wording when present and
- * from the byte otherwise. 0xAA is level 0 on nearly every family; the F1
- * (Blue Pill) uses 0xA5. 0xCC is level 2 everywhere; any other value is 1.
+ * from the byte otherwise.
+ *
+ * The encodings differ by family, per the value tables in CubeProgrammer's
+ * database: most use 0xAA/0xCC; the F1 has 0xA5 and no level 2; TrustZone parts
+ * (L5, U5, U3, WBA) add level 0.5 at 0x55; C5 uses 0xED/0x72/0xD1; and WB0 and
+ * WL3 use 0xFF for open and 0xAA for protected, the reverse of everyone else.
+ * Passing the device's scheme is what keeps 0xAA from being read as "open" there.
  */
-export function readoutProtection(bytes: OptionByte[]): ReadoutProtection | undefined {
+export function readoutProtection(
+  bytes: OptionByte[],
+  scheme?: RdpScheme,
+): ReadoutProtection | undefined {
   const rdp = bytes.find((b) => /^RDP(_LEVEL)?$/i.test(b.name));
   if (!rdp) return undefined;
   const out: ReadoutProtection = { raw: rdp.value };
   if (rdp.description) out.description = rdp.description;
-  const worded = /Level\s*([012])/i.exec(rdp.description ?? '');
+  const worded = /Level\s*(0\.5|[012])/i.exec(rdp.description ?? '');
   if (worded?.[1]) {
     out.level = Number(worded[1]) as RdpLevel;
     return out;
   }
+  if (/not read-protected/i.test(rdp.description ?? '')) {
+    out.level = 0;
+    return out;
+  }
   const value = Number.parseInt(rdp.value, 16);
   if (Number.isNaN(value)) return out;
-  out.level = value === 0xaa || value === 0xa5 ? 0 : value === 0xcc ? 2 : 1;
+  out.level = levelFromByte(value, scheme);
+  return out;
+}
+
+function levelFromByte(value: number, scheme: RdpScheme | undefined): RdpLevel {
+  switch (scheme) {
+    case 'f1':
+      return value === 0xa5 || value === 0 ? 0 : 1;
+    case 'wb0':
+      if (value === 0xff || value === 0xffffffff || value === 0) return 0;
+      return value === 0xabacabad ? 2 : 1;
+    case 'c5':
+      if (value === 0xed) return 0;
+      return value === 0x72 || value === 0xd1 ? 2 : 1;
+    case 'tz':
+      if (value === 0x55) return 0.5;
+      return value === 0xaa ? 0 : value === 0xcc ? 2 : 1;
+    default:
+      if (value === 0xaa || value === 0xa5) return 0;
+      return value === 0xcc ? 2 : 1;
+  }
+}
+
+export interface ProductState {
+  raw: string;
+  /** False once debug access is restricted. */
+  open: boolean;
+  description?: string;
+}
+
+/**
+ * H5, H7R/S and V8 have no RDP option byte: they use a product state instead,
+ * so a chip with no RDP line is not necessarily unprotected. The open value is
+ * 0xED on H5/V8 and 0x39 on H7R/S, per CubeProgrammer's database.
+ */
+export function productState(bytes: OptionByte[]): ProductState | undefined {
+  const state = bytes.find((b) => /^PRODUCT_STATE$/i.test(b.name));
+  if (!state) return undefined;
+  const value = Number.parseInt(state.value, 16);
+  const out: ProductState = { raw: state.value, open: value === 0xed || value === 0x39 };
+  if (state.description) out.description = state.description;
   return out;
 }
 

@@ -1,0 +1,12 @@
+{
+  "fqbn": "teensy:avr:teensy41",
+  "build_properties": [
+    "tools.teensyloader.upload.params.quiet=",
+    "tools.teensyloader.upload.params.verbose=-verbose",
+    "tools.teensyloader.upload.pattern=\"{cmd.path}/teensy_post_compile\" \"-file={build.project_name}\" \"-path={build.path}\" \"-tools={cmd.path}\" \"-board=TEENSY41\" -reboot \"-port={serial.port}\" \"-portlabel={serial.port.label}\" \"-portprotocol={serial.port.protocol}\"",
+    "upload.protocol=teensy",
+    "upload.tool.default=teensyloader",
+    "upload.tool.teensy=teensyloader",
+    "upload.tool=teensyloader"
+  ]
+}

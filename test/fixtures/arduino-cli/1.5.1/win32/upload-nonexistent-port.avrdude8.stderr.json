@@ -1,0 +1,7 @@
+{
+  "error": "Failed uploading: uploading error: exit status 1",
+  "output": {
+    "stdout": "",
+    "stderr": "Error: cannot open port \\\\.\\COM250: The system cannot find the file specified.\r\r\n\r\nError: unable to open port COM250 for programmer arduino\r\n"
+  }
+}

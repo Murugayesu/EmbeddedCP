@@ -1,0 +1,17 @@
+{
+  "fqbn": "rp2040:rp2040:rpipico",
+  "build_properties": [
+    "tools.uf2conv.upload.network_pattern=\"{network_cmd}\" -I \"<ARDUINO15>\\packages\\rp2040\\hardware\\rp2040\\6.3.1/tools/espota.py\" -i \"{serial.port}\" -p \"{network.port}\" \"--auth={network.password}\" -f \"{build.path}/{build.project_name}.bin\"",
+    "tools.uf2conv.upload.params.quiet=",
+    "tools.uf2conv.upload.params.verbose=",
+    "tools.uf2conv.upload.pattern=\"{cmd}\" -I \"<ARDUINO15>\\packages\\rp2040\\hardware\\rp2040\\6.3.1/tools/uf2conv.py\" --serial \"{serial.port}\" --family RP2040 --deploy \"{build.path}/{build.project_name}.uf2\"",
+    "tools.uf2conv.upload.protocol=uf2",
+    "upload.erase_cmd=",
+    "upload.maximum_data_size=262144",
+    "upload.maximum_size=2093056",
+    "upload.tool.default=uf2conv",
+    "upload.tool.network=uf2conv-network",
+    "upload.tool=uf2conv",
+    "upload.wait_for_upload_port=true"
+  ]
+}

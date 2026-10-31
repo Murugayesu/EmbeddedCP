@@ -42,6 +42,16 @@ describe('configuration precedence', () => {
     expect(config.toolPaths.openocd).toBeUndefined();
   });
 
+  it('refuses a mistyped adapter rather than enabling every adapter', async () => {
+    await expect(loadConfig(osFor({ EMBEDDED_MCP_ADAPTERS: 'arduino,espidff' }))).rejects.toThrow();
+    await expect(loadConfig(osFor({ EMBEDDED_MCP_ADAPTERS: 'typo' }))).rejects.toThrow();
+  });
+
+  it('narrows to the adapters named, including the newer ones', async () => {
+    const { config } = await loadConfig(osFor({ EMBEDDED_MCP_ADAPTERS: 'arduino, pico' }));
+    expect(config.adapters).toEqual(['arduino', 'pico']);
+  });
+
   it('accepts an explicit tool path from the environment', async () => {
     const { config } = await loadConfig(osFor({ ARDUINO_CLI_PATH: '/opt/custom/arduino-cli' }));
     expect(config.toolPaths['arduino-cli']).toBe('/opt/custom/arduino-cli');

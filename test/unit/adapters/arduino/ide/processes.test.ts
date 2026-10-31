@@ -9,10 +9,13 @@ import {
   ideTasklistArgv,
   inspectIdeProcesses,
   parseIdeWindowTitle,
+  parsePsOutput,
   parseVerboseTasklist,
+  psArgv,
   splitCsvRow,
 } from '../../../../../src/adapters/arduino/ide/processes.js';
 import { parseSketchYamlDefaults } from '../../../../../src/adapters/arduino/ide/sketch-yaml.js';
+import { sketchIdeState } from '../../../../../src/adapters/arduino/ide/status.js';
 import { buildOsInfo } from '../../../../../src/core/os/platform.js';
 import { markResolved } from '../../../../../src/core/process/runner.js';
 import type { LocatedTool } from '../../../../../src/core/toolchain/locator.js';
@@ -34,6 +37,17 @@ function stubLocator(found: boolean) {
             probedAt: 0,
           }
         : undefined,
+  };
+}
+
+function posixLocator() {
+  return {
+    locate: async (): Promise<LocatedTool | undefined> => ({
+      id: 'posix-ps',
+      path: markResolved('/bin/ps'),
+      source: 'well-known',
+      probedAt: 0,
+    }),
   };
 }
 
@@ -60,9 +74,7 @@ describe('tasklist CSV', () => {
     const rows = parseVerboseTasklist(ideFixture('tasklist-v-ide-running.stdout.csv'));
     expect(rows).toHaveLength(11);
     const titled = rows.filter((r) => r.windowTitle);
-    expect(titled).toEqual([
-      { pid: 45748, windowTitle: 'demo_display_uno | Arduino IDE 2.3.10' },
-    ]);
+    expect(titled).toEqual([{ pid: 45748, windowTitle: 'demo_display_uno | Arduino IDE 2.3.10' }]);
   });
 
   it('treats the INFO line for "no match" as no processes, not as a row', () => {
@@ -144,10 +156,71 @@ describe('inspectIdeProcesses', () => {
     expect(runner.calls).toEqual([]);
   });
 
-  it('does not inspect processes off Windows', async () => {
+  it('does not run tasklist off Windows', async () => {
+    const runner = new FakeProcessRunner().default({ stdout: '' });
+    await inspectIdeProcesses(buildOsInfo('darwin'), runner, posixLocator());
+    expect(runner.calls.map((c) => c.command)).toEqual(['/bin/ps']);
+  });
+});
+
+/** Hand-written from `ps` documentation and the IDE's packaging; never captured [R]. */
+const PS_MAC = [
+  '  501 /Applications/Arduino IDE.app/Contents/MacOS/Arduino IDE',
+  '  502 /Applications/Arduino IDE.app/Contents/Frameworks/Arduino IDE Helper (Renderer).app/Contents/MacOS/Arduino IDE Helper (Renderer) --type=renderer',
+  '  610 /Users/u/Library/Arduino15/packages/builtin/tools/serial-monitor/0.15.0/serial-monitor',
+  '  700 /sbin/launchd',
+].join('\n');
+const PS_LINUX = [
+  '  1200 /tmp/.mount_arduinXk2/arduino-ide',
+  '  1201 /tmp/.mount_arduinXk2/arduino-ide --type=zygote',
+  '  1300 bash',
+].join('\n');
+
+describe('inspectIdeProcesses on macOS and Linux [R]', () => {
+  it('uses ps with a fixed, untruncated argument vector', () => {
+    expect(psArgv()).toEqual(['-A', '-ww', '-o', 'pid=', '-o', 'args=']);
+    expect(parsePsOutput(PS_LINUX)[0]).toEqual({
+      pid: 1200,
+      args: '/tmp/.mount_arduinXk2/arduino-ide',
+    });
+  });
+
+  it('finds the IDE and its Serial Monitor on macOS, with paths containing spaces', async () => {
+    const runner = new FakeProcessRunner().default({ stdout: PS_MAC });
+    const report = await inspectIdeProcesses(buildOsInfo('darwin'), runner, posixLocator());
+    expect(report).toMatchObject({ running: true, processCount: 2, serialMonitorRunning: true });
+    expect(report.portHolders[0]).toMatchObject({ image: 'serial-monitor', pid: 610 });
+  });
+
+  it('finds an IDE running from a mounted AppImage on Linux', async () => {
+    const runner = new FakeProcessRunner().default({ stdout: PS_LINUX });
+    const report = await inspectIdeProcesses(buildOsInfo('linux'), runner, posixLocator());
+    expect(report).toMatchObject({ running: true, processCount: 2, serialMonitorRunning: false });
+  });
+
+  it('gives definite negatives when neither is running', async () => {
+    const runner = new FakeProcessRunner().default({ stdout: '  1 /sbin/init\n' });
+    const report = await inspectIdeProcesses(buildOsInfo('linux'), runner, posixLocator());
+    expect(report).toMatchObject({ running: false, serialMonitorRunning: false, notes: [] });
+  });
+
+  it('says plainly that it cannot see which sketch is open, instead of implying none is', async () => {
+    const runner = new FakeProcessRunner().default({ stdout: PS_MAC });
+    const os = buildOsInfo('darwin');
+    const report = await inspectIdeProcesses(os, runner, posixLocator());
+    expect(report).toMatchObject({ windows: [], windowTitles: false });
+    expect(report.notes.join(' ')).toContain('Window titles are not available');
+    expect(sketchIdeState('/Users/u/Blink', report, [], os).state).toBe('unknown');
+  });
+
+  it('says "unknown" when ps fails or is not at a known path', async () => {
+    const failing = new FakeProcessRunner().default({ code: 1 });
+    const broken = await inspectIdeProcesses(buildOsInfo('linux'), failing, posixLocator());
+    expect(broken.running).toBe('unknown');
+
     const runner = new FakeProcessRunner();
-    const report = await inspectIdeProcesses(buildOsInfo('darwin'), runner, stubLocator(true));
-    expect(report.running).toBe('unknown');
+    const absent = await inspectIdeProcesses(buildOsInfo('linux'), runner, stubLocator(false));
+    expect(absent.running).toBe('unknown');
     expect(runner.calls).toEqual([]);
   });
 });

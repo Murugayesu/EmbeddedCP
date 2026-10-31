@@ -1,0 +1,12 @@
+{
+  "compiler_out": "",
+  "compiler_err": ". Variables and constants in RAM (global, static), used 28104 / 80192 bytes (35%)\r\n║   SEGMENT  BYTES    DESCRIPTION\r\n╠══ DATA     1496     initialized variables\r\n╠══ RODATA   920      constants       \r\n╚══ BSS      25688    zeroed variables\r\n. Instruction RAM (IRAM_ATTR, ICACHE_RAM_ATTR), used 59667 / 65536 bytes (91%)\r\n║   SEGMENT  BYTES    DESCRIPTION\r\n╠══ ICACHE   32768    reserved space for flash instruction cache\r\n╚══ IRAM     26899    code in IRAM    \r\n. Code in flash (default, ICACHE_FLASH_ATTR), used 232148 / 1048576 bytes (22%)\r\n║   SEGMENT  BYTES    DESCRIPTION\r\n╚══ IROM     232148   code in flash   \r\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "esp8266:esp8266",
+      "version": "3.1.2"
+    }
+  },
+  "success": true
+}

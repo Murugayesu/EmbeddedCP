@@ -1,0 +1,25 @@
+{
+  "_origin": "HAND-WRITTEN from Documentation/ABI/stable/sysfs-bus-usb. An ST-Link/V2 with no serial function and a Nucleo's V2-1 whose VCP works, neither openable through usbfs. Not a capture.",
+  "files": {
+    "/sys/bus/usb/devices/1-4/idVendor": "0483\n",
+    "/sys/bus/usb/devices/1-4/idProduct": "3748\n",
+    "/sys/bus/usb/devices/1-4/product": "STM32 STLink\n",
+    "/sys/bus/usb/devices/1-4/busnum": "1\n",
+    "/sys/bus/usb/devices/1-4/devnum": "9\n",
+    "/sys/bus/usb/devices/1-4:1.0/bInterfaceClass": "ff\n",
+    "/sys/bus/usb/devices/1-5/idVendor": "0483\n",
+    "/sys/bus/usb/devices/1-5/idProduct": "374b\n",
+    "/sys/bus/usb/devices/1-5/product": "STM32 STLink\n",
+    "/sys/bus/usb/devices/1-5/busnum": "1\n",
+    "/sys/bus/usb/devices/1-5/devnum": "10\n",
+    "/sys/bus/usb/devices/1-5:1.0/bInterfaceClass": "ff\n",
+    "/sys/bus/usb/devices/1-5:1.2/tty/ttyACM1/dev": "166:1\n"
+  },
+  "links": {
+    "/sys/bus/usb/devices/1-5:1.2/driver": "../../../../../../bus/usb/drivers/cdc_acm"
+  },
+  "denied": [
+    "/dev/bus/usb/001/009",
+    "/dev/bus/usb/001/010"
+  ]
+}

@@ -19,7 +19,6 @@ import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import type { Logger } from '../logging.js';
 import type { OsInfo } from '../os/platform.js';
-import { isBatchScript } from '../os/platform.js';
 import type { ProcessRunner, ResolvedExecutable } from '../process/runner.js';
 import { markResolved } from '../process/runner.js';
 import type { DirectoryScan, VersionedLocation } from './versioned.js';
@@ -311,7 +310,6 @@ export class ToolchainLocator {
     if (os.platform === 'win32') {
       return hasRunnableWindowsExtension(candidate, os) ? 'ok' : 'not-in-pathext';
     }
-    if (isBatchScript(candidate)) return 'ok';
     try {
       await fs.access(candidate, constants.X_OK);
       return 'ok';

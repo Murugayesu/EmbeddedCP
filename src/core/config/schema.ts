@@ -10,7 +10,16 @@
 import { z } from 'zod';
 import { LOG_LEVELS } from '../logging.js';
 
-export const ADAPTER_IDS = ['arduino', 'espidf', 'stm32'] as const;
+export const ADAPTER_IDS = [
+  'arduino',
+  'espidf',
+  'stm32',
+  'platformio',
+  'pico',
+  'micropython',
+  'probe',
+  'rpi',
+] as const;
 export type AdapterId = (typeof ADAPTER_IDS)[number];
 
 export const SERIAL_BACKENDS = ['auto', 'native', 'arduino-cli'] as const;
@@ -30,6 +39,12 @@ export const ConfigSchema = z.object({
       nrfutil: z.string().optional(),
       'arm-none-eabi-gcc': z.string().optional(),
       python: z.string().optional(),
+      pio: z.string().optional(),
+      picotool: z.string().optional(),
+      mpremote: z.string().optional(),
+      'probe-rs': z.string().optional(),
+      ssh: z.string().optional(),
+      scp: z.string().optional(),
     })
     .prefault({}),
   /** Directories the server may build and flash from. Empty means nothing is allowed. */

@@ -1,0 +1,5 @@
+UF2 Bootloader 0.9.2 lib/nrfx (v2.0.0) lib/tinyusb (0.16.0) lib/uf2 (remotes/origin/configupdate-9-gadbb8c7)
+Model: Adafruit Feather nRF52840 Express
+Board-ID: nRF52840-Feather-revD
+SoftDevice: S140 version 6.1.1
+Date: Jan  1 2025

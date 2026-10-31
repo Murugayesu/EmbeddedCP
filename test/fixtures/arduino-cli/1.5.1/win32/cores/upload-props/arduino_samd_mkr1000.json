@@ -1,0 +1,18 @@
+{
+  "fqbn": "arduino:samd:mkr1000",
+  "build_properties": [
+    "tools.bossac.upload.network_pattern=\"{network_cmd}\" -address {serial.port} -port 65280 -username arduino -password \"{network.password}\" -sketch \"{build.path}/{build.project_name}.bin\" -upload /sketch -b ",
+    "tools.bossac.upload.params.quiet=",
+    "tools.bossac.upload.params.verbose=-i -d",
+    "tools.bossac.upload.pattern=\"{path}/{cmd}\" {upload.verbose} --port={serial.port.file} -U true -i -e -w -v \"{build.path}/{build.project_name}.bin\" -R",
+    "upload.maximum_data_size=32768",
+    "upload.maximum_size=262144",
+    "upload.native_usb=true",
+    "upload.protocol=sam-ba",
+    "upload.tool.default=bossac",
+    "upload.tool.network=arduino_ota",
+    "upload.tool=bossac",
+    "upload.use_1200bps_touch=true",
+    "upload.wait_for_upload_port=true"
+  ]
+}

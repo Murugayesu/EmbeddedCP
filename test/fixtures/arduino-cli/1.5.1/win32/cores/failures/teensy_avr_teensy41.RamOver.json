@@ -1,0 +1,13 @@
+{
+  "compiler_out": "",
+  "compiler_err": "<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: address 0x20f432e0 of <BUILD>/RamOver.ino.elf section `.bss' is not within region `DTCM'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: address 0x20f432e0 of <BUILD>/RamOver.ino.elf section `.bss' is not within region `DTCM'\r\n<ARDUINO15>/packages/teensy/tools/teensy-compile/15.2.1/arm/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/bin/ld.exe: section .bss.dma VMA [20200000,2020307f] overlaps section .bss VMA [20000ac0,20f432df]\r\ncollect2.exe: error: ld returned 1 exit status\n",
+  "builder_result": {
+    "build_path": "<BUILD>",
+    "board_platform": {
+      "id": "teensy:avr",
+      "version": "1.62.0"
+    }
+  },
+  "success": false,
+  "error": "Error during build: exit status 1"
+}

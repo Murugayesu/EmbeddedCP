@@ -1,0 +1,27 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.22.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : 003A00123456789012345678
+ST-LINK FW  : V3J13M4
+Board       : NUCLEO-H563ZI
+Voltage     : 3.29V
+SWD freq    : 8000 KHz
+Connect mode: Hot Plug
+Reset mode  : Software reset
+Device ID   : 0x484
+Revision ID : Rev Z
+Device name : STM32H56x/573
+Flash size  : 2 MBytes
+Device type : MCU
+Device CPU  : Cortex-M33
+BL Version  : 0xE3
+
+UPLOADING OPTION BYTES DATA ...
+
+OPTION BYTES BANK: 0
+
+   Product state:
+
+     PRODUCT_STATE: 0x72 (Closed, Debug disabled, regression is possible)
+

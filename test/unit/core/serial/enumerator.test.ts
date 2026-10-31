@@ -23,6 +23,7 @@ import { driverError, SerialPortEnumerator } from '../../../../src/core/serial/e
 import { MacosUsbProbe } from '../../../../src/core/serial/probes/macos-ioreg.js';
 import { WindowsPnpProbe } from '../../../../src/core/serial/probes/windows-pnp.js';
 import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
+import { hostFs } from '../os/fake-host-fs.js';
 
 const native = vi.hoisted(() => ({ ports: [] as unknown[] }));
 vi.mock('serialport', () => ({
@@ -30,13 +31,22 @@ vi.mock('serialport', () => ({
 }));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const win32Fixtures = path.resolve(here, '../../../../fixtures/os/win32');
-const darwinFixtures = path.resolve(here, '../../../../fixtures/os/darwin');
+const win32Fixtures = path.resolve(here, '../../../fixtures/os/win32');
+const darwinFixtures = path.resolve(here, '../../../fixtures/os/darwin');
 const loadWin = (name: string) => fs.readFile(path.join(win32Fixtures, name), 'utf8');
 const loadMac = (name: string) => fs.readFile(path.join(darwinFixtures, name), 'utf8');
 
 const windows = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });
 const darwin = buildOsInfo('darwin');
+const linux = buildOsInfo('linux');
+
+async function linuxEnumerator(...fixtures: string[]) {
+  const fs = await hostFs(...fixtures);
+  return { fs, enumerator: new SerialPortEnumerator(silentLogger(), { os: linux, hostFs: fs }) };
+}
+
+/** What `serialport` reports on a PC: no USB ids, and a port for every 8250 slot. */
+const phantomTtys = Array.from({ length: 32 }, (_, i) => ({ path: `/dev/ttyS${i}` }));
 
 async function windowsEnumerator(fixture: string) {
   const runner = new FakeProcessRunner()
@@ -83,7 +93,7 @@ describe('listing ports', () => {
     const [port] = await enumerator.list();
 
     expect(port?.path).toBe('/dev/cu.usbserial-0001');
-    expect(port?.chip).toBe('CP2102/CP2104');
+    expect(port?.chip).toContain('CP2102');
     expect(port?.vendorId).toBe('10c4');
     expect(port?.likelyBoard).toBe(true);
     expect(port?.source).toEqual(['serialport']);
@@ -187,8 +197,8 @@ describe('devices with no serial port', () => {
     await expect(enumerator.devicesWithoutPorts()).resolves.toEqual([]);
   });
 
-  it('has nothing to say on a platform with no probe', async () => {
-    const enumerator = new SerialPortEnumerator(silentLogger(), { os: buildOsInfo('linux') });
+  it('has nothing to say with no probe', async () => {
+    const enumerator = new SerialPortEnumerator(silentLogger(), { os: linux, probe: null });
     await expect(enumerator.devicesWithoutPorts()).resolves.toEqual([]);
   });
 
@@ -216,6 +226,138 @@ describe('devices with no serial port', () => {
     // is that the Bluetooth pseudo-ports never count as its serial node.
     expect(found).toHaveLength(1);
     expect(found[0]?.chip).toBe('ST-Link/V2-1');
+  });
+});
+
+describe('Linux, from hand-written fixtures', () => {
+  it('uses the sysfs probe by default', async () => {
+    const { enumerator } = await linuxEnumerator('sysfs-healthy-boards.json');
+    const ports = await enumerator.list();
+    expect(ports.map((p) => p.path)).toEqual(['/dev/ttyUSB0', '/dev/ttyACM0']);
+    expect(ports[0]?.source).toEqual(['linux-sysfs']);
+    expect(ports[0]?.chip).toBe('CH340');
+  });
+
+  it('diagnoses brltty, with its fix ahead of the general advice', async () => {
+    const { enumerator } = await linuxEnumerator('sysfs-ch340-taken-by-brltty.json');
+    const [device] = await enumerator.devicesWithoutPorts();
+    expect(device?.chip).toBe('CH340');
+    expect(device?.reason).toMatch(/brltty/);
+    expect(device?.driver.status).toBe('error');
+    expect(device?.source).toBe('linux-sysfs');
+    expect(device?.remediation[1]).toContain('sudo apt remove brltty');
+  });
+
+  it('reports a missing module as a missing driver', async () => {
+    const { enumerator } = await linuxEnumerator('sysfs-cp2102-no-driver.json');
+    const [device] = await enumerator.devicesWithoutPorts();
+    expect(device?.driver.status).toBe('missing');
+    expect(device?.remediation[0]).toContain('modprobe cp210x');
+  });
+
+  it('reports a probe missing its udev rule, though it was never going to have a port', async () => {
+    const { enumerator } = await linuxEnumerator('sysfs-stlink-usb-denied.json');
+    const found = await enumerator.devicesWithoutPorts();
+    expect(found).toHaveLength(1);
+    expect(found[0]?.chip).toBe('ST-Link/V2');
+    expect(found[0]?.reason).toContain('/dev/bus/usb/001/009');
+  });
+
+  it('keeps two identical chips apart when only one is broken', async () => {
+    // Linux reports each device with its own ttys, so the vid:pid fallback that
+    // Windows composites need would hide the broken one here.
+    const { enumerator } = await linuxEnumerator(
+      'sysfs-healthy-boards.json',
+      'sysfs-ch340-taken-by-brltty.json',
+    );
+    const found = await enumerator.devicesWithoutPorts();
+    expect(found).toHaveLength(1);
+    expect(found[0]?.reason).toMatch(/brltty/);
+  });
+
+  it('offers the by-id name that survives a replug', async () => {
+    native.ports = [
+      {
+        path: '/dev/ttyACM0',
+        vendorId: '2341',
+        productId: '0043',
+        pnpId: 'usb-Arduino_REDACTED-if00',
+      },
+    ];
+    const { enumerator } = await linuxEnumerator('host-pc-phantom-ttys.json');
+    const [port] = await enumerator.list();
+    expect(port?.aliases).toEqual(['/dev/serial/by-id/usb-Arduino_REDACTED-if00']);
+  });
+
+  it('drops a by-id name that would not pass as a port', async () => {
+    native.ports = [{ path: '/dev/ttyACM0', vendorId: '2341', pnpId: '../../etc/passwd' }];
+    const { enumerator } = await linuxEnumerator('host-pc-phantom-ttys.json');
+    const [port] = await enumerator.list();
+    expect(port?.aliases).toBeUndefined();
+  });
+
+  it('explains an empty list under WSL2', async () => {
+    const { enumerator } = await linuxEnumerator('host-wsl2.json');
+    expect(await enumerator.emptyListHint()).toContain('usbipd');
+  });
+
+  it('has no such hint on an ordinary host', async () => {
+    const { enumerator } = await linuxEnumerator('host-pc-phantom-ttys.json');
+    expect(await enumerator.emptyListHint()).toBeUndefined();
+  });
+});
+
+describe('UARTs with no USB identity', () => {
+  it('hides the phantom ports of a PC', async () => {
+    native.ports = phantomTtys;
+    const { enumerator } = await linuxEnumerator('host-pc-phantom-ttys.json');
+    expect(await enumerator.list()).toEqual([]);
+    expect(await enumerator.list({ includeAll: true })).toHaveLength(32);
+  });
+
+  it('shows the header UART of a Pi, and only that one', async () => {
+    native.ports = [{ path: '/dev/ttyS0' }, { path: '/dev/ttyAMA0' }];
+    const { enumerator } = await linuxEnumerator('host-pi4.json');
+    const ports = await enumerator.list();
+    expect(ports.map((p) => p.path)).toEqual(['/dev/ttyS0']);
+    expect(ports[0]?.friendlyName).toContain('GPIO UART');
+    expect(ports[0]?.aliases).toEqual(['/dev/serial0']);
+  });
+
+  it('adds the header UART when no other source listed it', async () => {
+    const { enumerator } = await linuxEnumerator('host-pi4.json');
+    const [port] = await enumerator.list();
+    expect(port?.path).toBe('/dev/ttyS0');
+    expect(port?.source).toEqual(['host-board']);
+  });
+
+  it('does not look for a Pi on another operating system', async () => {
+    const fs = await hostFs('host-pi4.json');
+    const enumerator = new SerialPortEnumerator(silentLogger(), {
+      os: darwin,
+      probe: null,
+      hostFs: fs,
+    });
+    await enumerator.list();
+    expect(fs.reads).toEqual([]);
+  });
+});
+
+describe('safety with real hardware attached', () => {
+  it('lists and diagnoses without opening anything', async () => {
+    // `SerialPort` here has `list` and nothing else, so a `new SerialPort` would
+    // throw, and the fake filesystem throws on any read under /dev.
+    native.ports = [{ path: '/dev/ttyACM0', vendorId: '2341', productId: '0043' }];
+    const { enumerator, fs } = await linuxEnumerator(
+      'sysfs-stlink-usb-denied.json',
+      'sysfs-ch340-taken-by-brltty.json',
+      'host-pi4.json',
+    );
+    await enumerator.list({ refresh: true, includeAll: true });
+    await enumerator.devicesWithoutPorts({ refresh: true });
+    await enumerator.usbDevices({ refresh: true });
+    expect(fs.reads.length).toBeGreaterThan(0);
+    expect(fs.deviceReads).toEqual([]);
   });
 });
 

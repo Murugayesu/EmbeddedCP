@@ -15,10 +15,24 @@
 import type { Config } from '../core/config/schema.js';
 import { arduinoAdapter } from './arduino/index.js';
 import { espidfAdapter } from './espidf/index.js';
+import { micropythonAdapter } from './micropython/index.js';
+import { picoAdapter } from './pico/index.js';
+import { platformioAdapter } from './platformio/index.js';
+import { probeAdapter } from './probe/index.js';
+import { rpiAdapter } from './rpi/index.js';
 import { stm32Adapter } from './stm32/index.js';
 import type { AdapterId, ToolchainAdapter } from './types.js';
 
-const ALL: readonly ToolchainAdapter[] = [arduinoAdapter, espidfAdapter, stm32Adapter];
+const ALL: readonly ToolchainAdapter[] = [
+  arduinoAdapter,
+  espidfAdapter,
+  stm32Adapter,
+  platformioAdapter,
+  picoAdapter,
+  micropythonAdapter,
+  probeAdapter,
+  rpiAdapter,
+];
 
 export function allAdapters(): readonly ToolchainAdapter[] {
   return ALL;

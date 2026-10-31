@@ -9,11 +9,20 @@
  * failures people actually hit into a specific error code and a next step.
  *
  * avrdude has no machine-readable output, so these are text patterns. Two were
- * captured on Windows 11 with a real UNO R3 (fixtures/arduino-cli/1.5.1/win32):
+ * captured on Windows 11 with a real UNO R3 (test/fixtures/arduino-cli/1.5.1/win32):
  * "The system cannot find the file specified" with the board unplugged, and
  * "Access is denied" with the Arduino IDE Serial Monitor holding the port. The
- * other forms are documented avrdude 6.3 output that could not be provoked on
- * the capture machine and are marked [R] where they are matched.
+ * other forms are marked [R] where they are matched.
+ *
+ * The wording depends on the avrdude a core ships, and a current `arduino:avr`
+ * ships 8.0, which reads nothing like 6.3. Compared at tags v6.3, v7.3 and v8.0
+ * of avrdudes/avrdude, and captured from 8.0.0-arduino1 for the missing port:
+ *
+ *   6.3   avrdude: ser_open(): can't open device "\\.\COM22": <reason>
+ *   8.0   Error: cannot open port \\.\COM250: <reason>
+ *
+ * The reason on POSIX is `strerror(errno)` in every version (ser_posix.c), so
+ * the English texts below come from the C library, not from avrdude.
  */
 
 import type { ErrorCode } from '../../core/errors.js';
@@ -37,22 +46,32 @@ export interface AvrdudeFailure {
   evidence: string;
 }
 
-/** `ser_open(): can't open device "\\.\COM22": The system cannot find the file specified.` */
-const OPEN_FAILED = /ser_open\(\):\s*can't open device\s+"([^"]*)":\s*(.*)$/;
+/** 6.3 quotes the device; 7.x and 8.0 do not, and may prefix `Error:` or a function name. */
+const OPEN_FAILED =
+  /(?:ser_open\(\):\s*can't open device\s+"([^"]*)"|cannot open port\s+(.+?)):\s+(.*)$/;
 
 /** Captured on Windows; the POSIX strerror text is [R]. */
 const DEVICE_MISSING =
-  /cannot find the file specified|cannot find the path specified|No such file or directory/i;
-/** Captured on Windows with the IDE monitor open; the Linux and macOS EBUSY texts are [R]. */
-const DEVICE_BUSY = /Access is denied|Device or resource busy|Resource busy/i;
+  /cannot find the file specified|cannot find the path specified|No such file or directory|FileNotFoundError/i;
+/**
+ * "Access is denied" was captured on Windows with the IDE monitor open. The
+ * Linux and macOS EBUSY texts are [R], as are the last two, which are pyserial's
+ * words for a port another process locked.
+ */
+const DEVICE_BUSY =
+  /Access is denied|Device or resource busy|Resource busy|Resource temporarily unavailable|exclusively lock/i;
 /** [R] EACCES on Linux, where the user is not in the dialout or uucp group. */
 const DEVICE_FORBIDDEN = /Permission denied/i;
 
-/** [R] avrdude 6.3 stk500v1, as used by the UNO, Nano and Mega bootloaders. */
+/**
+ * [R] stk500v1, as used by the UNO, Nano and Mega bootloaders. From 7.0 the
+ * function name left the message text, so the phrase is what is matched. stk500v2
+ * is the Mega's protocol.
+ */
 const NOT_IN_SYNC =
-  /stk500_getsync\(\)[^\n]*not in sync|stk500_recv\(\):\s*programmer is not responding|stk500v2_ReceiveMessage\(\):\s*timeout/i;
-/** [R] avrdude 6.3 after writing, when reading the flash back disagrees. */
-const VERIFY_MISMATCH = /verification error/i;
+  /not in sync: resp=|programmer is not responding|stk500v2_ReceiveMessage\(\)[^\n]*timeout/i;
+/** [R] "verification error" in 6.3, "verification mismatch" from 7.0. */
+const VERIFY_MISMATCH = /verification (?:error|mismatch)/i;
 
 /**
  * Classifies avrdude's output, or returns undefined when nothing is recognised.
@@ -66,7 +85,15 @@ export function classifyAvrdude(output: string, port: string): AvrdudeFailure | 
 
   for (const line of lines) {
     const open = OPEN_FAILED.exec(line);
-    if (open) return openFailure(line.trim(), open[1] ?? port, open[2] ?? '', port);
+    if (open) {
+      return portOpenFailure(
+        'avrdude',
+        line.trim(),
+        open[1] ?? open[2] ?? port,
+        open[3] ?? '',
+        port,
+      );
+    }
   }
 
   // A port that could not be opened is never also out of sync, so the order
@@ -93,7 +120,12 @@ export function normaliseUploaderText(text: string): string {
     .trim();
 }
 
-function openFailure(
+/**
+ * Why a serial port would not open. Shared with the other uploaders: the OS
+ * error is the same whichever program asked.
+ */
+export function portOpenFailure(
+  tool: string,
   evidence: string,
   device: string,
   reason: string,
@@ -106,7 +138,7 @@ function openFailure(
       kind: 'port-not-found',
       code: 'PORT_NOT_FOUND',
       message:
-        `No device is connected on ${port}: avrdude could not open it because the port does ` +
+        `No device is connected on ${port}: ${tool} could not open it because the port does ` +
         'not exist. Nothing was written to the board.',
       remediation: [
         `The board is no longer connected on ${port} (or was never on that port). Check the USB ` +
@@ -125,7 +157,7 @@ function openFailure(
       kind: 'port-busy',
       code: 'PORT_BUSY_EXTERNAL',
       message:
-        `${port} is held open by another program, so avrdude could not open it. Nothing was ` +
+        `${port} is held open by another program, so ${tool} could not open it. Nothing was ` +
         'written to the board.',
       hint: windows
         ? 'Windows does not say which program holds a COM port. Naming it would need a handle ' +
@@ -164,7 +196,7 @@ function openFailure(
   return {
     kind: 'port-open-failed',
     code: 'PORT_OPEN_FAILED',
-    message: `avrdude could not open ${port}: ${reason.trim() || 'no reason given'}. Nothing was written to the board.`,
+    message: `${tool} could not open ${port}: ${reason.trim() || 'no reason given'}. Nothing was written to the board.`,
     remediation: [
       'Run port_list to check the port still exists, then try the upload again.',
       'Unplug the board and plug it back in if the port is listed but cannot be opened.',

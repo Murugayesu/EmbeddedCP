@@ -95,7 +95,13 @@ describe('taking a lock', () => {
 
   it('keeps a colon out of the filename, which Windows would reject', async () => {
     const dir = await makeDir();
-    expect(path.basename(makeLocks(dir).pathFor('dev:usbmodem1101'))).toBe('dev_usbmodem1101.lock');
+    expect(path.basename(makeLocks(dir).pathFor('dev:usbmodem1101'))).toBe(
+      'port-dev_usbmodem1101.lock',
+    );
+    // Older Windows treats `com7.lock` as the device, so the lock would write to it.
+    for (const key of ['com7', 'com1', 'lpt1', 'nul', 'con', 'aux', 'prn']) {
+      expect(path.basename(makeLocks(dir).pathFor(key))).toMatch(/^port-/);
+    }
   });
 });
 

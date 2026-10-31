@@ -1,0 +1,2 @@
+0x42005338: app_main at C:/Users/<user>/AppData/Local/Temp/claude/scratch/proj-esp32c3/main/hello_world_main.c:17
+0x4200e16c: main_task at C:/esp/v5.5.5/esp-idf/components/freertos/app_startup.c:186

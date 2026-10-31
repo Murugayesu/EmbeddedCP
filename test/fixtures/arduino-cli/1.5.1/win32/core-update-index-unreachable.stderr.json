@@ -1,0 +1,7 @@
+{
+  "error": "Some indexes could not be updated.",
+  "warnings": [
+    "Error initializing instance: Some indexes could not be updated.",
+    "Error initializing instance: Loading index file: loading json index file <ARDUINO15>\\package_nope_index.json: open <ARDUINO15>\\package_nope_index.json: The system cannot find the file specified."
+  ]
+}

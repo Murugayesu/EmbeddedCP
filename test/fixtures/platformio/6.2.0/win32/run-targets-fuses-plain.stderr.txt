@@ -1,0 +1,2 @@
+Error: Dynamic fuses generation for atmega328p is not supported. Please specify fuses in platformio.ini
+========================== [FAILED] Took 3.61 seconds ==========================

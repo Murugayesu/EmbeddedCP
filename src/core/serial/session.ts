@@ -46,6 +46,8 @@ const MAX_UNTIL_LENGTH = 200;
 export interface SerialSessionDeps {
   id: string;
   port: string;
+  /** The identity of the device behind `port`, when a symlink makes it differ from the name. */
+  portKey?: string;
   options: SerialOpenOptions;
   backend: SerialBackend;
   logger: Logger;
@@ -85,7 +87,7 @@ export class SerialSession {
   constructor(deps: SerialSessionDeps) {
     this.id = deps.id;
     this.port = deps.port;
-    this.portKey = portKey(deps.port);
+    this.portKey = deps.portKey ?? portKey(deps.port);
     this.options = deps.options;
     this.backend = deps.backend;
     this.logger = deps.logger;
