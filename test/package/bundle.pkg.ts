@@ -8,15 +8,20 @@
 
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 const run = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 const distEntry = path.join(repoRoot, 'dist', 'index.js');
+
+const { doctorEnv } = (await import(
+  pathToFileURL(path.join(repoRoot, 'scripts/lib/verify-install.mjs')).href
+)) as { doctorEnv(home: string): NodeJS.ProcessEnv };
 
 async function readDist(): Promise<string> {
   return fs.readFile(distEntry, 'utf8');
@@ -48,8 +53,13 @@ describe('the built bundle', () => {
   });
 
   it('runs the doctor and emits valid JSON on stdout, with logs on stderr', async () => {
+    // Everyone runs this test, some with a board in use, so it must find no
+    // toolchain to probe. What it proves is about stdout, not about what is installed.
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-doctor-'));
+    onTestFinished(() => fs.rm(home, { recursive: true, force: true }));
     const { stdout } = await run(process.execPath, [distEntry, '--doctor', '--json'], {
-      env: { ...process.env, EMBEDDED_MCP_LOG_LEVEL: 'debug' },
+      cwd: home,
+      env: { ...doctorEnv(home), EMBEDDED_MCP_LOG_LEVEL: 'debug' },
     }).catch((err: { code?: unknown; signal?: unknown; stdout?: string; stderr?: string }) => {
       throw new Error(
         `doctor exited code=${String(err.code)} signal=${String(err.signal)}\nstderr=${err.stderr}\nstdout=${err.stdout}`,
@@ -57,9 +67,14 @@ describe('the built bundle', () => {
     });
     // Any stray log line on stdout would break this parse, which is the same
     // failure mode that would break the protocol stream.
-    const parsed = JSON.parse(stdout) as { server: { version: string }; reports: unknown[] };
+    const parsed = JSON.parse(stdout) as {
+      server: { version: string };
+      reports: unknown[];
+      toolchains: { id: string; found: boolean }[];
+    };
     expect(parsed.server.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(Array.isArray(parsed.reports)).toBe(true);
+    expect(parsed.toolchains.filter((tool) => tool.found)).toEqual([]);
   });
 
   it('rejects an unknown flag rather than starting up', async () => {
