@@ -183,8 +183,8 @@ in `drive`. With one mounted and no `drive` given, `mpy_ls` says which drive it 
 | --- | --- | --- |
 | `mpy_info` | `none` | **Stops the program** on the board named by `port`, and does not restart it. Reports firmware, board and free memory. With no `port` it opens nothing and lists candidates. |
 | `mpy_ls` | `none` | **Stops the program** over a serial port, and does not restart it. Lists a directory. Reading a CIRCUITPY drive disturbs nothing. |
-| `mpy_put` | `normal` | Copies a file or folder to the board, overwriting files of the same name. It cannot delete. |
-| `mpy_run` | `normal` | Runs a local `.py` file or a short snippet without saving it, and returns output and tracebacks. Not for CircuitPython. |
+| `mpy_put` | `normal` | Copies a file or folder to the board, overwriting files of the same name. It cannot delete. A `boot.py` or `main.py` is `high` and needs `confirm: true`. |
+| `mpy_run` | `normal` | Runs a local `.py` file or a short snippet without saving it, and returns output and tracebacks. The `code` snippet form is `high` and needs `confirm: true`. Not for CircuitPython. |
 
 ## Debug probes
 

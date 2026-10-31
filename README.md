@@ -305,15 +305,18 @@ server does not read or filter the code, and the firmware guard below does not a
 
 What the server does guarantee:
 
-- `mpy_run` is a `normal` tier tool, so it needs a named `port` and accepts `dryRun: true` to
-  show the exact code first. With the default `EMBEDDED_MCP_CONFIRM`, a real run needs no
-  `confirm`. Set `EMBEDDED_MCP_CONFIRM=always` to require `confirm: true` on every run.
+- `mpy_run` with `code` is gated like an erase (`high`): a real run needs `confirm: true`,
+  because a snippet can reach protections this server refuses to expose (nRF UICR and
+  APPROTECT, the ESP eFuse controller, STM32 option bytes) through `machine.mem32`. Running a
+  `file` stays `normal`. Either form needs a named `port` and accepts `dryRun: true` to show the
+  exact code first.
 - There is no tool that deletes a file or opens a REPL. `mpy_info` sends one fixed script, and
   no input to `mpy_ls` or `mpy_info` can become code. Board paths and file names copied with
   mpremote cannot contain quotes, backslashes or control characters, because older mpremote
   versions paste paths into Python.
-- `mpy_put` can overwrite files but not remove them. A `main.py` it copies runs on the next
-  boot, so treat that as running the code.
+- `mpy_put` can overwrite files but not remove them. A `boot.py` or `main.py` it copies runs on
+  every boot, which is the `code` form made permanent, so copying one (or naming one as the
+  destination) is `high` and needs `confirm: true`.
 
 ### Other guards
 

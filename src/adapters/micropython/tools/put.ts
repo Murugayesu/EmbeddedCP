@@ -69,6 +69,20 @@ interface PutData {
   suspendedSessions?: SuspendedSession[];
 }
 
+const BOOT_FILES = new Set(['boot.py', 'main.py']);
+
+function lastSegment(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? '';
+}
+
+/** Either the file being copied or the name it is given is a boot-time program. */
+function runsOnBoot(args: { source: string; destination?: string | undefined }): boolean {
+  return (
+    BOOT_FILES.has(lastSegment(args.source).toLowerCase()) ||
+    BOOT_FILES.has(lastSegment(args.destination ?? '').toLowerCase())
+  );
+}
+
 export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
   reg.tool({
     name: 'mpy_put',
@@ -78,7 +92,8 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
       'the same name. A main.py in the root runs automatically on every boot, and on ' +
       'CircuitPython writing code.py restarts the board straight away. A MicroPython board is ' +
       'reached through mpremote on `port`; a CircuitPython board through its CIRCUITPY `drive`. ' +
-      'One of the two is required, because a board is never guessed. Call with dryRun: true first.',
+      'One of the two is required, because a board is never guessed. A boot.py or main.py runs ' +
+      'Python on every boot, so copying one needs confirm: true. Call with dryRun: true first.',
     input: z.object({
       source: z.string().min(1).describe('File or folder inside a project directory.'),
       destination: z
@@ -96,6 +111,11 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
         .describe('Hard reset the board afterwards, so main.py starts. MicroPython only.'),
     }),
     destructive: 'normal',
+    // boot.py and main.py run unfiltered Python on every boot, which is the `code` form
+    // of mpy_run made permanent, so they get the same gate.
+    tierForCall: (args) => (runsOnBoot(args) ? 'high' : 'normal'),
+    confirmHint:
+      'A boot.py or main.py runs unfiltered Python on every boot, with the same reach as mpy_run code.',
     summarize: (data: PutData) => summarizePut(data),
     handler: async (args, tool): Promise<PutData> => {
       const roots = deps.ctx.config.projectRoots;

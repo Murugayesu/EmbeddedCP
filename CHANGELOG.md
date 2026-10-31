@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- MicroPython: `mpy_run` with `code` and `mpy_put` of a `boot.py` or `main.py` now need
+  `confirm: true` (tier `high`). Unfiltered Python on the board can write registers through
+  `machine.mem32` and reach protections the server refuses to expose directly. Running a
+  `file` is unchanged.
 - MicroPython: copying to a CircuitPython drive followed symlinks, so a volume labelled
   CIRCUITPY with `code.py -> ~/.bashrc` overwrote a host file. Writes now use `O_NOFOLLOW`, a
   symlinked volume root or any symlinked path component is refused with `PATH_NOT_ALLOWED`, and
