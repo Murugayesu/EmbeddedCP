@@ -60,7 +60,11 @@ export function coreProps(name: string): string {
 export interface FakeBuildOptions {
   /** What `build.options.json` records; omit the file entirely with `null`. */
   fqbn?: string | null;
-  /** Defaults to now, which is after any sketch a test copied in beforehand. */
+  /**
+   * Defaults to a second ahead, so it is after any sketch a test copied in beforehand.
+   * Plain "now" is not: a Date is whole milliseconds and APFS keeps nanoseconds, so a
+   * sketch written in the same millisecond reads as newer than the binary.
+   */
   hexTime?: Date;
   /** Defaults to one second before the binary, as a successful compile leaves it. */
   optionsTime?: Date;
@@ -81,7 +85,7 @@ export async function fakeBuild(
   await fs.rm(buildPath, { recursive: true, force: true });
   await fs.mkdir(buildPath, { recursive: true });
   const name = path.basename(sketch);
-  const hexTime = options.hexTime ?? new Date();
+  const hexTime = options.hexTime ?? new Date(Date.now() + 1_000);
   if (!options.noBinary) {
     const hex = path.join(buildPath, `${name}.ino.hex`);
     await fs.writeFile(hex, ':100000000C945C000C946E000C946E000C946E00CA\n:00000001FF\n');

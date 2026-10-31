@@ -365,6 +365,10 @@ describe('a build folder shared between boards', () => {
   /** The last compile is `lastFor`, which left `newest`; `stale` are older leftovers. */
   async function sharedFolder(lastFor: string, newest: string[], stale: string[]) {
     const dir = await tempDir('embedded-mcp-shared-build-');
+    // NOW is taken while the file is collected, before beforeAll copies the sketch.
+    // A copy can keep the fixture's own time or take the current one, depending on
+    // the platform, so it is set here: older than every binary these cases lay out.
+    await touch(path.join(sketch, 'Blink.ino'), hoursAgo(6));
     const envelope = await fakeBuild(dir, sketch, {
       noBinary: true,
       fqbn: lastFor,

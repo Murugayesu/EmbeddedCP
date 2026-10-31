@@ -57,21 +57,24 @@ export function sandboxOs(home: string, env: NodeJS.ProcessEnv = {}): OsInfo {
 }
 
 /**
- * Builds `<root>/<install>/Arduino IDE.exe` with a package.json beside it, the
- * layout the IDE's Windows installer produces.
+ * Builds a fake IDE where the host's `idePackageJsonPath` looks for it: the
+ * executable with `resources/app/package.json` beside it, as the Windows installer
+ * lays it out, or one folder up in `Resources/app`, as a macOS bundle does.
  */
 export async function makeFakeIdeInstall(
   root: string,
   pkg: Record<string, unknown> = { name: 'arduino-ide', version: '2.3.10' },
 ): Promise<string> {
   const exe = path.join(root, 'Arduino IDE', isWindowsHost ? 'Arduino IDE.exe' : 'Arduino IDE');
-  await fs.mkdir(path.join(path.dirname(exe), 'resources', 'app'), { recursive: true });
+  const appDir =
+    process.platform === 'darwin'
+      ? path.join(path.dirname(path.dirname(exe)), 'Resources', 'app')
+      : path.join(path.dirname(exe), 'resources', 'app');
+  await fs.mkdir(path.dirname(exe), { recursive: true });
+  await fs.mkdir(appDir, { recursive: true });
   await fs.writeFile(exe, '#!/bin/sh\nexit 0\n');
   await fs.chmod(exe, 0o755);
-  await fs.writeFile(
-    path.join(path.dirname(exe), 'resources', 'app', 'package.json'),
-    JSON.stringify(pkg),
-  );
+  await fs.writeFile(path.join(appDir, 'package.json'), JSON.stringify(pkg));
   return exe;
 }
 

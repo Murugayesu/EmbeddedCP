@@ -9,7 +9,9 @@ Recorded for the Arduino IDE companion tools (`arduino_ide_status`,
 - Windows 11 Pro 22621, Indian-locale digit grouping (`1,68,868 K`)
 - Redacted: the Windows user name is `User Name` (`User%20Name` inside URIs, so
   the encoded space is still exercised) and `<HOST>\<USER>` in tasklist's
-  user column. Nothing else was changed.
+  user column. Personal project folders in `recent-sketches.json` and
+  `recentworkspace.json` are renamed `sketch_project_a` to `sketch_project_d`, and
+  this is why those two files are not byte-exact. Nothing else was changed.
 
 ## Recorded from the real system
 

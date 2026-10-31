@@ -74,9 +74,7 @@ describe('recent sketches (recorded IDE 2.3.10 files)', () => {
   it('keys last-opened times by decoded path and rounds fractional milliseconds', () => {
     const times = parseRecentSketchTimes(ideFixture('recent-sketches.json'), win);
     expect(times.get('c:\\users\\user name\\documents\\arduino\\mcp_uno_demo')).toBe(1793101459021);
-    expect(times.get('c:\\users\\user name\\downloads\\sketch_project_a')).toBe(
-      1786494909184,
-    );
+    expect(times.get('c:\\users\\user name\\downloads\\sketch_project_a')).toBe(1786494909184);
   });
 
   it('tolerates missing, empty and malformed files', () => {
