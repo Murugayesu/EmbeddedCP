@@ -123,7 +123,7 @@ describe('telemetry_start and telemetry_read', () => {
     backend.latest().emit(CSV);
 
     const read = data<TelemetryReadResult>(await call('telemetry_read', { sessionId }));
-    const optional = new Set(['sampleRateHz', 'lines']);
+    const optional = new Set(['sampleRateHz', 'lines', 'capacity', 'windowStartT', 'windowEndT']);
     const required = ['sessionId', 'cursor', 'channels', 'samples', 'dropped', 'parser', 'state'];
     for (const key of required) expect(Object.keys(read)).toContain(key);
     for (const key of Object.keys(read)) {

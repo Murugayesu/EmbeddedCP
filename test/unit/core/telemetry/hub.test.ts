@@ -6,7 +6,7 @@
  * a read that touches nothing, and a buffer that cannot outlive its session.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ConfigSchema } from '../../../../src/core/config/schema.js';
 import { silentLogger } from '../../../../src/core/logging.js';
 import { FakeSerialBackend } from '../../../../src/core/serial/backends/fake.js';
@@ -259,6 +259,164 @@ describe('starting and stopping', () => {
     const result = hub.read(id);
     expect(result.channels).toEqual(expect.arrayContaining(['c', 'd']));
     expect(result.samples.at(-1)?.values).toEqual({ c: 7, d: 8 });
+  });
+});
+
+describe('capacity', () => {
+  it('retains what it was given, and keeps the default otherwise', async () => {
+    const { hub, id, emit } = await setup();
+    expect(hub.start(id, AB).capacity).toBe(10_000);
+    expect(hub.start(id, { ...AB, capacity: 3 }).capacity).toBe(3);
+    for (let i = 0; i < 5; i++) emit(`${i},0\n`);
+    const result = hub.read(id, 0);
+    expect(result.capacity).toBe(3);
+    expect(result.dropped).toBe(2);
+  });
+
+  it.each([0, -1, 1.5, 1_000_001, Number.NaN])(
+    'refuses %d and changes nothing',
+    async (capacity) => {
+      const { hub, id } = await setup();
+      hub.start(id, AB);
+      expect(() => hub.start(id, { capacity })).toThrowError(
+        expect.objectContaining({ code: 'INVALID_ARGUMENT' }),
+      );
+      expect(hub.status(id).capacity).toBe(10_000);
+    },
+  );
+
+  it('accepts the maximum without allocating for it up front', async () => {
+    const { hub, id } = await setup();
+    expect(hub.start(id, { ...AB, capacity: 1_000_000 }).capacity).toBe(1_000_000);
+  });
+
+  it('keeps the capacity it has when a later start does not name one', async () => {
+    const { hub, id } = await setup();
+    hub.start(id, { ...AB, capacity: 50 });
+    expect(hub.start(id, AB).capacity).toBe(50);
+    expect(hub.start(id, { parser: 'json' }).capacity).toBe(50);
+  });
+
+  it('resizes a session a dashboard subscribed to first, keeping cursors and data', async () => {
+    const { hub, id, emit } = await setup();
+    hub.subscribe(id, () => {});
+    hub.start(id, AB);
+    for (let i = 0; i < 6; i++) emit(`${i},0\n`);
+    hub.start(id, { ...AB, capacity: 2 });
+    const shrunk = hub.read(id, 0);
+    expect(shrunk.samples.map((s) => s.values.a)).toEqual([4, 5]);
+    expect(shrunk.dropped).toBe(4);
+    expect(shrunk.cursor).toBe(6);
+
+    hub.start(id, { ...AB, capacity: 100 });
+    emit('6,0\n');
+    expect(hub.read(id).samples.map((s) => s.values.a)).toEqual([4, 5, 6]);
+  });
+
+  it('does not re-read the buffer or restart the parser for a capacity change', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id);
+    emit('a,b\n1,2\n3,4\n');
+    const before = hub.read(id);
+    hub.start(id, { capacity: 500 });
+    expect(hub.read(id).samples).toEqual(before.samples);
+    emit('5,6\n');
+    expect(hub.read(id).samples.at(-1)?.values).toEqual({ a: 5, b: 6 });
+  });
+
+  it('reports the retained window from the arrival of its oldest and newest records', async () => {
+    const { hub, id, emit, setClock } = await setup({ capacity: 2 });
+    hub.start(id, AB);
+    expect(hub.read(id).windowStartT).toBeUndefined();
+    setClock(2_000_000);
+    emit('1,2\n');
+    setClock(2_000_100);
+    emit('a note\n');
+    setClock(2_000_200);
+    emit('3,4\n');
+    const result = hub.read(id);
+    // The first sample has been evicted, and a text line counts as a record.
+    expect(result.windowStartT).toBe(2_000_100);
+    expect(result.windowEndT).toBe(2_000_200);
+  });
+
+  it('has neither when a session never started', async () => {
+    const { hub, id } = await setup();
+    expect(Object.keys(hub.read(id))).not.toContain('capacity');
+  });
+});
+
+describe('stop with release', () => {
+  it('frees the records but keeps the cursor, so a restart carries on from it', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, AB);
+    emit('1,2\n3,4\n');
+    expect(hub.stop(id, { release: true })).toMatchObject({ running: false, cursor: 2 });
+    expect(hub.read(id, 0)).toMatchObject({ samples: [], channels: [], dropped: 2, cursor: 2 });
+
+    hub.start(id, AB);
+    emit('5,6\n');
+    const after = hub.read(id, 2);
+    expect(after.samples.map((s) => s.values)).toEqual([{ a: 5, b: 6 }]);
+    expect(after.cursor).toBe(3);
+  });
+
+  it('keeps everything readable when release is not asked for', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, AB);
+    emit('1,2\n');
+    hub.stop(id);
+    expect(hub.read(id).samples).toHaveLength(1);
+  });
+
+  it('forgets units, which described what was freed', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id, { parser: 'csv', channelNames: ['dt'] });
+    emit('12.5 ms\n');
+    hub.stop(id, { release: true });
+    expect(hub.read(id).units).toBeUndefined();
+  });
+
+  it('wakes a long poll and does not fail on a session that never started', async () => {
+    const { hub, id } = await setup();
+    expect(hub.stop(id, { release: true }).running).toBe(false);
+    hub.start(id, AB);
+    const pending = hub.readWait(id, { waitMs: 5000 });
+    await tick();
+    hub.stop(id, { release: true });
+    expect((await pending).samples).toEqual([]);
+  });
+});
+
+describe('a read of a large buffer', () => {
+  it('builds only the records it returns, however many are retained', async () => {
+    const { hub, id, emit } = await setup({ capacity: 50_000 });
+    hub.start(id, AB);
+    const lines: string[] = [];
+    for (let i = 0; i < 50_000; i++) lines.push(`${i},0\n`);
+    emit(lines.join(''));
+
+    const entries = vi.spyOn(Object, 'fromEntries');
+    const result = hub.read(id, 49_990, 5);
+    const built = entries.mock.calls.length;
+    entries.mockRestore();
+    expect(result.samples).toHaveLength(5);
+    expect(built).toBe(5);
+  });
+
+  it('downsamples a whole window, keeps its spike, and returns the text in it', async () => {
+    const { hub, id, emit } = await setup({ capacity: 50_000 });
+    hub.start(id, AB);
+    const lines: string[] = [];
+    for (let i = 0; i < 40_000; i++) lines.push(i === 20_000 ? '999,0\n' : `${i % 10},0\n`);
+    lines.push('a note\n');
+    emit(lines.join(''));
+
+    const result = await hub.readWait(id, { sinceSample: 0, downsampleTo: 100 });
+    expect(result.samples.length).toBeLessThanOrEqual(100);
+    expect(Math.max(...result.samples.map((s) => s.values.a ?? 0))).toBe(999);
+    expect(result.cursor).toBe(40_001);
+    expect(result.lines).toEqual(['a note']);
   });
 });
 
@@ -593,7 +751,18 @@ describe('units', () => {
     hub.start(id, AB);
     emit('1,2\n');
     expect(Object.keys(hub.read(id)).sort()).toEqual(
-      ['channels', 'cursor', 'dropped', 'parser', 'samples', 'sessionId', 'state'].sort(),
+      [
+        'capacity',
+        'channels',
+        'cursor',
+        'dropped',
+        'parser',
+        'samples',
+        'sessionId',
+        'state',
+        'windowEndT',
+        'windowStartT',
+      ].sort(),
     );
   });
 

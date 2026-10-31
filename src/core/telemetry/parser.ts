@@ -40,6 +40,7 @@
  */
 
 import { EmbeddedError } from '../errors.js';
+import { MAX_RECORD_CAPACITY } from './record-buffer.js';
 import type { ParsedLine, TelemetryOptions, TelemetryParserKind } from './types.js';
 import { isUnit, splitValueToken } from './units.js';
 
@@ -659,12 +660,23 @@ export class TelemetryLineParser {
 }
 
 export function validateTelemetryOptions(options: TelemetryOptions): void {
-  const names = options.channelNames;
-  if (names === undefined) return;
-
   const fail = (message: string, remediation: string): never => {
     throw new EmbeddedError('INVALID_ARGUMENT', message, { remediation: [remediation] });
   };
+
+  const { capacity } = options;
+  if (
+    capacity !== undefined &&
+    (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_RECORD_CAPACITY)
+  ) {
+    fail(
+      `capacity is ${capacity}; it must be a whole number from 1 to ${MAX_RECORD_CAPACITY}.`,
+      `Pass a capacity of at most ${MAX_RECORD_CAPACITY} records, or omit it for the default.`,
+    );
+  }
+
+  const names = options.channelNames;
+  if (names === undefined) return;
 
   if (names.length > MAX_CHANNELS) {
     fail(

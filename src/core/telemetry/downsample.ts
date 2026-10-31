@@ -20,39 +20,55 @@ interface Extremes {
 }
 
 export function downsample(samples: readonly TelemetrySample[], target: number): TelemetrySample[] {
-  const limit = Math.max(2, Number.isNaN(target) ? 2 : Math.floor(target));
-  const total = samples.length;
-  if (total <= limit) return samples.map((s) => ({ t: s.t, values: { ...s.values } }));
+  return downsampleRange(samples.length, target, (i) => samples[i]);
+}
 
-  const buckets = Math.floor(limit / 2);
+/**
+ * The same reduction over `count` positions read one at a time.
+ *
+ * A position may hold no sample. Reading this way means a window of a million
+ * records is walked in constant memory, where an array of them would cost hundreds
+ * of megabytes for as long as the read took.
+ */
+export function downsampleRange(
+  count: number,
+  target: number,
+  at: (index: number) => TelemetrySample | undefined,
+): TelemetrySample[] {
+  const limit = Math.max(2, Number.isNaN(target) ? 2 : Math.floor(target));
   const out: TelemetrySample[] = [];
-  for (let i = 0; i < buckets; i++) {
-    const start = Math.floor((i * total) / buckets);
-    const stop = Math.floor(((i + 1) * total) / buckets);
-    const first = samples[start];
-    const last = samples[stop - 1];
-    if (first === undefined || last === undefined) continue;
-    if (stop - start === 1) {
-      out.push({ t: first.t, values: { ...first.values } });
-      continue;
+  if (count <= limit) {
+    for (let i = 0; i < count; i++) {
+      const sample = at(i);
+      if (sample) out.push({ t: sample.t, values: { ...sample.values } });
     }
-    out.push(...bucketPoints(samples, start, stop, first.t, last.t));
+    return out;
+  }
+  const buckets = Math.floor(limit / 2);
+  for (let i = 0; i < buckets; i++) {
+    const start = Math.floor((i * count) / buckets);
+    const stop = Math.floor(((i + 1) * count) / buckets);
+    out.push(...bucketPoints(at, start, stop));
   }
   return out;
 }
 
 function bucketPoints(
-  samples: readonly TelemetrySample[],
+  at: (index: number) => TelemetrySample | undefined,
   start: number,
   stop: number,
-  firstT: number,
-  lastT: number,
-): [TelemetrySample, TelemetrySample] {
+): TelemetrySample[] {
   // A Map keeps `__proto__` an ordinary key while accumulating.
   const seen = new Map<string, Extremes | null>();
+  let first: TelemetrySample | undefined;
+  let lastT = 0;
+  let held = 0;
   for (let i = start; i < stop; i++) {
-    const sample = samples[i];
+    const sample = at(i);
     if (sample === undefined) continue;
+    first ??= sample;
+    lastT = sample.t;
+    held++;
     for (const key of Object.keys(sample.values)) {
       const value = Object.hasOwn(sample.values, key) ? sample.values[key] : undefined;
       if (!seen.has(key)) seen.set(key, null);
@@ -72,6 +88,10 @@ function bucketPoints(
       }
     }
   }
+
+  if (!first) return [];
+  if (held === 1) return [{ t: first.t, values: { ...first.values } }];
+  const firstT = first.t;
 
   const a: Array<[string, number | null]> = [];
   const b: Array<[string, number | null]> = [];
