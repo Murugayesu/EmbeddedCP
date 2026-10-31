@@ -14,6 +14,8 @@
  * Global options precede the subcommand in both versions.
  */
 
+import { chipProfile } from './chips.js';
+
 export type EsptoolDialect = 'v4' | 'v5';
 
 export type EsptoolCommand = 'write-flash' | 'erase-flash' | 'flash-id' | 'chip-id' | 'read-mac';
@@ -154,4 +156,17 @@ export function idfListTargetsArgv(preview: boolean): string[] {
 /** `--format json2` and `--output-file` verified in `idf.py size --help` (5.5.5). */
 export function idfSizeArgv(p: IdfProject, outputFile: string): string[] {
   return [...idfGlobal(p), 'size', '--format', 'json2', '--output-file', outputFile];
+}
+
+/**
+ * The connection for the ROM-loader retry, or undefined when a retry would
+ * override a choice the caller made: the ROM loader already in use, or
+ * `no-reset` for a chip they are holding in download mode by hand.
+ */
+export function romLoaderConnection(c: EsptoolConnection): EsptoolConnection | undefined {
+  if (c.noStub || c.before === 'no-reset') return undefined;
+  // S2 and the classic ESP32 have no USB-Serial/JTAG, so `usb-reset` would be refused.
+  const profile = chipProfile(c.chip);
+  if (profile && !profile.usbJtagSerial) return undefined;
+  return { ...c, before: 'usb-reset', noStub: true };
 }

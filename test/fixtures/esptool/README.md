@@ -70,3 +70,14 @@ purpose: unknown chips pass through for esptool to judge.
 
 Still unrecorded: every success path, and every reset mode. Those need a board, and
 stay `[R]` in the adapter.
+
+## Added 2026-11-01: esptool 4.6 on macOS, native USB (synthetic from observation)
+
+`4.6.0/darwin/stub-no-serial-data.stdout.txt` is **not a capture**. It was written by hand
+from what was seen on a Seeed XIAO ESP32-C3 over its USB-Serial-JTAG (VID 303a, PID 1001)
+running MicroPython: `--before usb_reset` printed `Chip is ESP32-C3`, uploaded the stub, then
+failed with `Unable to verify flash chip connection (No serial data received.)`, while
+`--no-stub --before usb_reset` worked every time. Only the fatal-error line and the order of
+the progress lines are observed; the revision, feature list and port name are filler (the
+port is a placeholder, no MAC is included). Exit code `1` is likewise assumed. The `.exit.txt`
+holds it. Replace with a real capture when one is recorded.

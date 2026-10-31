@@ -26,8 +26,20 @@ export type ResetMethod = 'core' | 'pin';
 
 const CHIP = /^[A-Za-z0-9_.-]+$/;
 /** `VID:PID`, `VID:PID-INTERFACE` and `VID:PID:SERIAL`, per `DebugProbeSelector`. */
-const SELECTOR = /^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}(?:-\d{1,3})?(?::[A-Za-z0-9._-]{1,64})?$/;
-const SERIAL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const SELECTOR = /^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}(?:-\d{1,3})?(?::[A-Za-z0-9._:-]{1,64})?$/;
+/**
+ * probe-rs prints Espressif USB-JTAG probes with a MAC as the serial
+ * (`aa:bb:cc:dd:ee:ff`), so colons are legal. A selector starts with exactly four
+ * hex digits and a colon, a MAC with two, so the two cannot be mistaken for each
+ * other; only a serial that itself began `abcd:ef01` would be read as a selector.
+ */
+const SERIAL = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const SELECTOR_SERIAL = /^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}(?:-\d{1,3})?:(.+)$/;
+
+/** The serial part of a `VID:PID[-IF]:SERIAL` selector; a MAC serial keeps its own colons. */
+export function selectorSerial(selector: string): string | undefined {
+  return SELECTOR_SERIAL.exec(selector)?.[1];
+}
 const ADDRESS = /^0x[0-9a-fA-F]{1,8}$/;
 const MAX_SPEED_KHZ = 100_000;
 

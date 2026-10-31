@@ -1,0 +1,10 @@
+esptool.py v4.6
+Serial port /dev/cu.usbmodem1101
+Connecting...
+Chip is ESP32-C3 (revision v0.4)
+Features: WiFi, BLE
+Crystal is 40MHz
+Uploading stub...
+Running stub...
+
+A fatal error occurred: Unable to verify flash chip connection (No serial data received.).

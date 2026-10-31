@@ -25,11 +25,27 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The allowed-root check moved from the Arduino adapter to `src/core/paths.ts`.
 
+### Security
+
+- `arduino_upload` now checks the board on the port it was given. With an UNO and an ESP32-C3
+  attached, `fqbn: arduino:avr:uno` aimed at the C3's port was accepted, even in a dry run. A
+  port that `board list` identifies as a different platform than the FQBN is refused with
+  `BOARD_MISMATCH` unless `confirm: true`; an unidentified port is allowed and the result says
+  it was not checked. Tested against a hand-written `board list` fixture only.
+
 ### Fixed
 
 - `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
   ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
   port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.
+- ESP: `esp_flash`, `esp_erase_flash` and `esp_chip_info` failed with TARGET_NOT_FOUND ("No
+  serial data received") on an ESP32-C3's native USB-Serial-JTAG once the flasher stub started.
+  They take `noStub: true`, retry once with `--no-stub --before usb-reset` on a native-USB port,
+  and suggest `noStub` first. Seen on a XIAO ESP32-C3 with esptool 4.6; the retry itself is
+  tested only against a scripted runner.
+- Probe: `probe_info` and `probe_reset` rejected the MAC-style serial (`11:22:33:44:55:66`
+  form) that probe-rs prints for Espressif USB-JTAG probes, so a `probe_list` result could not
+  be passed back. Colons are now allowed in serials.
 - macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even
   with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
   named after a one-digit location, and can identify a board with no native serial binding.

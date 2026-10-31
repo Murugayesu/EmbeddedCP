@@ -72,6 +72,8 @@ import { portlessLeaseKey } from '../upload-profile.js';
 import { DEFAULT_COMPILE_TIMEOUT_MS, runCompile } from './compile.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { additionalUrlsField, callOptions } from './deps.js';
+import type { BoardCheck } from './upload-board-check.js';
+import { checkBoardOnPort } from './upload-board-check.js';
 import type { SuspendedSession, UploadData } from './upload-summary.js';
 import { summarizeUpload } from './upload-summary.js';
 import { assertNoErase, assertTargetArgs, readProfile, resolveTarget } from './upload-target.js';
@@ -173,6 +175,26 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
         listPorts: () => cli.boardList({}, callOptions(tool, PORT_LIST_TIMEOUT_MS)),
       });
 
+      // A suggested port was chosen because it matched this FQBN, so only a port the
+      // caller named can be the wrong board. Listing failure leaves it unchecked.
+      let boardCheck: BoardCheck | undefined;
+      if (target.port && target.source === 'argument') {
+        const listed = await cli
+          .boardList({}, callOptions(tool, PORT_LIST_TIMEOUT_MS))
+          .catch((err: unknown) => {
+            if (err instanceof EmbeddedError && ['TIMEOUT', 'CANCELLED'].includes(err.code)) {
+              throw err;
+            }
+            return undefined;
+          });
+        boardCheck = checkBoardOnPort(
+          listed,
+          target.port,
+          fqbn,
+          (args as { confirm?: boolean }).confirm === true,
+        );
+      }
+
       const request: UploadRequest = { sketch, fqbn, additionalUrls };
       // arduino-cli reports and accepts `COM23`; the `\\.\COM23` device-namespace
       // form a native open needs is not something to hand a CLI's flag parser.
@@ -199,6 +221,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
         display: '',
       };
       if (target.port) plan.port = target.port;
+      if (boardCheck) plan.boardCheck = boardCheck;
       if (profile?.tool) plan.uploader = profile.tool;
       if (profile?.portMayChange) plan.portMayChange = true;
       const setUploadCommand = (buildPath: string) => {
