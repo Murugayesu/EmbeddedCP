@@ -11,11 +11,11 @@ real hardware.**
 
 | Level | What it covers |
 | --- | --- |
-| **Proven on real hardware** | Three boards. On Windows: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. On macOS: a Seeed XIAO ESP32-C3 through `arduino_upload`. Each was tested with serial read and write, and with an upload while a monitor was open. Nothing else. |
+| **Proven on real hardware** | Three boards. On Windows: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. On macOS: an Arduino UNO R3 through `arduino_upload` and `pio_upload`, and a Seeed XIAO ESP32-C3 through `arduino_upload`, `pio_upload`, `esp_flash`, `esp_erase_flash`, `esp_chip_info` and the `mpy_*` tools on MicroPython. Each was tested with serial read and write, and with an upload while a monitor was open; two boards were driven at once. Nothing else. |
 | **Compiled for real, nothing flashed** | A real toolchain built for named targets on Windows: AVR, megaAVR, Renesas, SAMD, ESP8266, ESP32 through ESP32-P4, STM32F1, STM32F4, RP2040, RP2350 and Teensy. This is the list in `src/core/boards/support.ts`, and it means those targets, not every board in the family. |
 | **Never run** | probe-rs and picotool. Any run of the current code on Linux. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. The GitHub workflows. |
 
-`esp_flash`, `stm32_flash`, `pio_upload` and `probe_flash` have not written to a real board.
+`stm32_flash` and `probe_flash` have not written to a real board.
 Their tests use scripted subprocesses and recorded or hand-written tool output.
 
 The first Arduino-only version was developed on a Mac. That says nothing about the code
@@ -32,11 +32,11 @@ level reached so far. [docs/boards.md](docs/boards.md) has the full matrix and i
 
 | Family | Tool path | Flash tools | Best level |
 | --- | --- | --- | --- |
-| AVR (UNO, Mega, Nano, Leonardo) | `arduino`, `platformio` | `arduino_upload`, `pio_upload` | Hardware, UNO R3 only |
+| AVR (UNO, Mega, Nano, Leonardo) | `arduino`, `platformio` | `arduino_upload`, `pio_upload` | Hardware, UNO R3 only (both tools) |
 | megaAVR, Renesas (UNO R4), SAMD | `arduino` | `arduino_upload`, `pio_upload` | Compiled |
 | SAM | `arduino` | `arduino_upload`, `pio_upload` | Unproven |
 | Teensy | `arduino` | `arduino_upload`, `pio_upload` | Compiled |
-| ESP32-C3 | `arduino`, `espidf` | `arduino_upload`, `esp_flash`, `pio_upload`, `mpy_put` | Hardware (XIAO ESP32-C3, `arduino_upload` only) |
+| ESP32-C3 | `arduino`, `espidf`, `platformio`, `micropython` | `arduino_upload`, `esp_flash`, `pio_upload`, `mpy_put` | Hardware (XIAO ESP32-C3, all four) |
 | ESP32, S2, S3, C2, C5, C6, H2, P4 | `espidf`, and `arduino` for most | `esp_flash`, and `arduino_upload` or `pio_upload` for most | Compiled |
 | ESP8266 | `arduino` | `arduino_upload`, `pio_upload`, `mpy_put` | Compiled |
 | STM32F1, F4 | `stm32` | `stm32_flash`, `arduino_upload`, `pio_upload`, `probe_flash` | Compiled |

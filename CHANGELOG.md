@@ -9,6 +9,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Verified on hardware on macOS, 1 Nov 2026: `esp_flash`, `esp_erase_flash`, `esp_chip_info`,
+  `pio_upload`, `mpy_info`, `mpy_ls`, `mpy_run` and `mpy_put` on a Seeed XIAO ESP32-C3, and
+  `arduino_upload` and `pio_upload` on an Arduino UNO R3, with both boards attached at once.
+  Serial reads kept every byte at 921600 baud from the ESP32-C3 (110,920 lines in 10 s) and at
+  1,000,000 baud from the UNO.
 - Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
   `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
