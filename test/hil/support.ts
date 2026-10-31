@@ -1,0 +1,465 @@
+/**
+ * What the hardware suites share, above all the checks that stop them reaching
+ * the wrong board.
+ *
+ * With EMBEDDED_MCP_HIL=1 the `hil` project runs every `*.hil.ts` file, so the
+ * documented command for an UNO also collects the XIAO suites, and those write
+ * raw ESP images and erase whole chips. Each suite therefore decides for itself
+ * whether it may run: `boardGate` compares the configured FQBN, and
+ * `requireBoard` then compares what is really on the port, so a stale port name
+ * fails before the first write instead of flashing whatever answers there.
+ *
+ * The decisions are pure functions because nothing else exercises them: these
+ * suites only run with hardware attached, and a gate that is wrong must be found
+ * by `test/unit/hil-support.test.ts`, not by a board.
+ *
+ * Not matched by the `hil` include, so it never runs as a test file itself.
+ */
+
+import { readdirSync, statSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { portKey } from '../../src/core/os/ports.js';
+import type { ServerHarness, ToolOutcome } from '../integration/server-harness.js';
+import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
+
+export const XIAO_FQBN = 'esp32:esp32:XIAO_ESP32C3';
+export const UNO_FQBN = 'arduino:avr:uno';
+
+/** What must be on a port before a suite writes to it. An id is `vvvv` or `vvvv:pppp`. */
+export interface BoardIdentity {
+  label: string;
+  usb: readonly string[];
+}
+
+export const XIAO_BOARD: BoardIdentity = { label: 'a XIAO ESP32-C3', usb: ['303a:1001'] };
+/** Clones replace the 16U2 with a bridge chip, so the vendor alone is the useful test. */
+export const UNO_BOARD: BoardIdentity = {
+  label: 'an Arduino UNO or clone',
+  usb: ['2341', '2a03', '1a86', '10c4', '0403'],
+};
+
+export interface HilEnv {
+  port: string;
+  fqbn: string;
+  port2: string;
+  fqbn2: string;
+  mpyFirmware: string;
+  bootApp0: string;
+}
+
+export function readHilEnv(env: NodeJS.ProcessEnv = process.env): HilEnv {
+  return {
+    port: env.EMBEDDED_MCP_HIL_PORT ?? '',
+    fqbn: env.EMBEDDED_MCP_HIL_FQBN ?? '',
+    port2: env.EMBEDDED_MCP_HIL_PORT2 ?? '',
+    fqbn2: env.EMBEDDED_MCP_HIL_FQBN2 ?? '',
+    mpyFirmware: env.EMBEDDED_MCP_HIL_MPY_FIRMWARE ?? '',
+    bootApp0: env.EMBEDDED_MCP_HIL_BOOT_APP0 ?? '',
+  };
+}
+
+/** Why a suite for `fqbn` must not run, or undefined when it may. */
+export function boardGate(env: HilEnv, fqbn: string): string | undefined {
+  if (!env.port) return 'EMBEDDED_MCP_HIL_PORT is not set.';
+  if (env.fqbn !== fqbn) {
+    return `this suite is for ${fqbn}, and EMBEDDED_MCP_HIL_FQBN is ${env.fqbn || 'not set'}.`;
+  }
+  return undefined;
+}
+
+/** Why the steps that need a second board must not run, or undefined when they may. */
+export function secondBoardGate(env: HilEnv): string | undefined {
+  if (!env.port2 || !env.fqbn2) {
+    return 'Needs a second board: set EMBEDDED_MCP_HIL_PORT2 and EMBEDDED_MCP_HIL_FQBN2.';
+  }
+  // Two spellings of one device would make "the other board" this board.
+  if (portKey(env.port2) === portKey(env.port)) {
+    return 'EMBEDDED_MCP_HIL_PORT2 names the same device as EMBEDDED_MCP_HIL_PORT.';
+  }
+  return undefined;
+}
+
+/** Why the MicroPython steps must not run, or undefined when they may. */
+export function mpyFirmwareGate(env: HilEnv): string | undefined {
+  if (!env.mpyFirmware) {
+    return 'Set EMBEDDED_MCP_HIL_MPY_FIRMWARE to a MicroPython .bin for this board.';
+  }
+  if (!env.mpyFirmware.toLowerCase().endsWith('.bin')) {
+    return `EMBEDDED_MCP_HIL_MPY_FIRMWARE must name a .bin, not ${env.mpyFirmware}.`;
+  }
+  return undefined;
+}
+
+export interface PortRow {
+  path: string;
+  vendorId?: string;
+  productId?: string;
+  friendlyName?: string;
+  chip?: string;
+}
+
+export function findPort<T extends PortRow>(ports: readonly T[], port: string): T | undefined {
+  const wanted = portKey(port);
+  return ports.find((p) => portKey(p.path) === wanted);
+}
+
+/** What is wrong with the device on `port`, or undefined when it is the expected board. */
+export function identityProblem(
+  ports: readonly PortRow[],
+  port: string,
+  expected: BoardIdentity,
+): string | undefined {
+  const row = findPort(ports, port);
+  if (!row) return `${port} is not in the port list: ${ports.map((p) => p.path).join(', ')}.`;
+  const id = `${row.vendorId ?? '?'}:${row.productId ?? '?'}`;
+  const matches = expected.usb.some((want) => id === want || id.startsWith(`${want}:`));
+  if (matches) return undefined;
+  return `${port} is ${id}, which is not ${expected.label}. Nothing was written.`;
+}
+
+/** Throws before any write if the port does not hold the board this suite is for. */
+export async function requireBoard(
+  server: ServerHarness,
+  port: string,
+  expected: BoardIdentity,
+): Promise<void> {
+  const data = await server.callOk<{ ports: PortRow[] }>('port_list', { refresh: true });
+  const problem = identityProblem(data.ports, port, expected);
+  if (problem) throw new Error(problem);
+}
+
+export type Toolchain = 'arduino-cli' | 'esptool' | 'pio' | 'mpremote' | 'probe-rs';
+
+/** A port name no device has, so asking about it can never reach a board. */
+const NO_SUCH_PORT = process.platform === 'win32' ? 'COM250' : '/dev/cu.embedded-mcp-hil-none';
+
+/**
+ * Why a toolchain cannot be used, or undefined when it can.
+ *
+ * Each is asked through a tool that touches no hardware. `embedded_doctor` only
+ * reports arduino-cli, esptool and OpenOCD, so the others are found by calling
+ * something that needs them and reading TOOLCHAIN_NOT_FOUND. A tool that is
+ * present but broken is not a skip: that is a real failure and the step shows it.
+ */
+export async function toolchainGap(
+  server: ServerHarness,
+  tool: Toolchain,
+): Promise<string | undefined> {
+  const missing = `${tool} is not installed, or the server cannot find it.`;
+  if (tool === 'arduino-cli' || tool === 'esptool') {
+    const data = await server.callOk<{ toolchains: Array<{ id: string; found: boolean }> }>(
+      'embedded_doctor',
+    );
+    return data.toolchains.some((t) => t.id === tool && t.found) ? undefined : missing;
+  }
+  if (tool === 'probe-rs') {
+    // With neither probe-rs nor OpenOCD this is an error; with OpenOCD alone it
+    // succeeds and says it cannot list, and only probe-rs can do what the steps ask.
+    const listed = await server.call<{ canList: boolean }>('probe_list', {});
+    if (listed.error?.code === 'TOOLCHAIN_NOT_FOUND') return missing;
+    return listed.data?.canList === false ? missing : undefined;
+  }
+  const probe =
+    tool === 'pio'
+      ? await server.call('pio_boards', { query: 'uno' }, { timeoutMs: 180_000 })
+      : await server.call('mpy_info', { port: NO_SUCH_PORT });
+  return probe.error?.code === 'TOOLCHAIN_NOT_FOUND' ? missing : undefined;
+}
+
+export interface Bench {
+  server: ServerHarness;
+  /** The only project root, so anything a step flashes has to sit under it. */
+  dir: string;
+  sketches: string;
+  close(): Promise<void>;
+}
+
+export async function openBench(extraEnv: Record<string, string> = {}): Promise<Bench> {
+  const workspace = await copySketches();
+  try {
+    const server = await startServer(
+      serverEnv(workspace.dir, {
+        EMBEDDED_MCP_PROJECT_ROOTS: workspace.dir,
+        EMBEDDED_MCP_LOG_LEVEL: 'info',
+        ...extraEnv,
+      }),
+    );
+    return {
+      server,
+      dir: workspace.dir,
+      sketches: workspace.sketches,
+      close: async () => {
+        await server.close();
+        await workspace.cleanup();
+      },
+    };
+  } catch (err) {
+    await workspace.cleanup();
+    throw err;
+  }
+}
+
+export interface SessionInfo {
+  sessionId: string;
+  port: string;
+  state: string;
+  cursor: number;
+}
+
+export interface SessionOpen {
+  session?: SessionInfo;
+  resetLikely?: boolean | 'unknown';
+  resetReason?: string;
+}
+
+export interface ReadData {
+  sessionId: string;
+  cursor: number;
+  lines: string[];
+  partial?: string;
+  dropped: number;
+  matched?: { pattern: string; line: string };
+  state: string;
+  events: Array<{ type: string; detail?: string }>;
+}
+
+export const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The first line of a tool's text, for a failure message or a log line. */
+export const head = (text: string, length = 240) => text.split('\n')[0]?.slice(0, length) ?? '';
+
+export function sessionIdOf(outcome: ToolOutcome<SessionOpen>): string {
+  const id = outcome.data?.session?.sessionId;
+  if (!id) throw new Error(`serial_open failed:\n${outcome.text}`);
+  return id;
+}
+
+export interface ReadUntilResult {
+  matched?: string;
+  cursor: number;
+  state: string;
+  lines: string[];
+  events: string[];
+  dropped: number;
+}
+
+/**
+ * Reads until a line matches or the deadline passes.
+ *
+ * Events are handed out once per read, so a single read could miss one, and the
+ * cursor is carried forward so no output is read twice.
+ */
+export async function readUntil(
+  server: ServerHarness,
+  sessionId: string,
+  pattern: string,
+  options: { sinceCursor?: number; timeoutMs: number },
+): Promise<ReadUntilResult> {
+  const deadline = Date.now() + options.timeoutMs;
+  const out: ReadUntilResult = { cursor: 0, state: 'open', lines: [], events: [], dropped: 0 };
+  let cursor = options.sinceCursor;
+  do {
+    const args: Record<string, unknown> = {
+      sessionId,
+      until: pattern,
+      waitMs: Math.min(30_000, Math.max(0, deadline - Date.now())),
+    };
+    if (cursor !== undefined) args.sinceCursor = cursor;
+    const data = await server.callOk<ReadData>('serial_read', args, { timeoutMs: 45_000 });
+    cursor = data.cursor;
+    out.cursor = data.cursor;
+    out.state = data.state;
+    out.dropped += data.dropped;
+    out.lines.push(...data.lines);
+    out.events.push(...data.events.map((e) => e.type));
+    if (data.matched) {
+      out.matched = data.matched.line;
+      return out;
+    }
+    if (data.state !== 'open') return out;
+  } while (Date.now() < deadline);
+  return out;
+}
+
+/** Opens a session for one step and closes it however the step ends. */
+export async function withSession<T>(
+  server: ServerHarness,
+  args: Record<string, unknown>,
+  body: (sessionId: string, opened: ToolOutcome<SessionOpen>) => Promise<T>,
+): Promise<T> {
+  const opened = await server.call<SessionOpen>('serial_open', args);
+  const sessionId = sessionIdOf(opened);
+  try {
+    return await body(sessionId, opened);
+  } finally {
+    // A session left open would be suspended by the next flash and hide what
+    // really failed, so closing must outlive a failed assertion.
+    await server.call('serial_close', { sessionId }).catch(() => undefined);
+  }
+}
+
+export const FIREHOSE_LINE = /^seq=(\d+) sum=(\d+) payload=0123456789abcdef0123456789abcdef$/;
+
+/** Mirrors Firehose.ino: the sum of the ASCII digits of the sequence number, mod 256. */
+export function firehoseChecksum(seq: number): number {
+  let sum = 0;
+  for (const digit of String(seq)) sum += digit.charCodeAt(0);
+  return sum & 0xff;
+}
+
+export interface FirehoseStats {
+  received: number;
+  intact: number;
+  garbled: number;
+  dropped: number;
+  bytes: number;
+  first: number;
+  last: number;
+}
+
+export function emptyFirehoseStats(): FirehoseStats {
+  return { received: 0, intact: 0, garbled: 0, dropped: 0, bytes: 0, first: -1, last: -1 };
+}
+
+export function tallyFirehose(stats: FirehoseStats, lines: readonly string[]): void {
+  for (const line of lines) {
+    stats.bytes += line.length + 1;
+    const match = FIREHOSE_LINE.exec(line);
+    if (!match) {
+      // An empty line is the honest fragment of a line lost right up to its CR.
+      if (line.length > 0) stats.garbled++;
+      continue;
+    }
+    stats.received++;
+    const seq = Number(match[1]);
+    if (firehoseChecksum(seq) === Number(match[2])) stats.intact++;
+    if (stats.first < 0) stats.first = seq;
+    stats.last = seq;
+  }
+}
+
+/** Sequence numbers in the seen span that never arrived. */
+export function firehoseMissing(stats: FirehoseStats): number {
+  return stats.first < 0 ? 0 : stats.last - stats.first + 1 - stats.received;
+}
+
+/** Polls a Firehose stream for `durationMs`, starting from what has already arrived. */
+export async function sampleFirehose(
+  server: ServerHarness,
+  sessionId: string,
+  durationMs: number,
+): Promise<{ stats: FirehoseStats; cursor: number }> {
+  const stats = emptyFirehoseStats();
+  let { cursor } = await server.callOk<ReadData>('serial_read', { sessionId });
+  const started = Date.now();
+  while (Date.now() - started < durationMs) {
+    const read = await server.callOk<ReadData>('serial_read', {
+      sessionId,
+      sinceCursor: cursor,
+      maxBytes: 200_000,
+    });
+    cursor = read.cursor;
+    stats.dropped += read.dropped;
+    tallyFirehose(stats, read.lines);
+    if (read.lines.length === 0) await pause(20);
+  }
+  return { stats, cursor };
+}
+
+function arduinoDataRoots(env: NodeJS.ProcessEnv): string[] {
+  const home = os.homedir();
+  return [
+    env.ARDUINO_DIRECTORIES_DATA ?? '',
+    path.join(home, 'Library', 'Arduino15'),
+    path.join(home, '.arduino15'),
+    path.join(env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Arduino15'),
+  ].filter(Boolean);
+}
+
+function isFile(file: string): boolean {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Finds boot_app0.bin, which arduino-cli uses but leaves out of its build folder.
+ *
+ * It ships inside the installed esp32 core, so the path carries a version. The
+ * newest installed core wins, matching what arduino-cli compiles with.
+ */
+export function findBootApp0(
+  env: HilEnv,
+  roots: readonly string[] = arduinoDataRoots(process.env),
+): string | undefined {
+  if (env.bootApp0) return env.bootApp0;
+  for (const root of roots) {
+    const core = path.join(root, 'packages', 'esp32', 'hardware', 'esp32');
+    let versions: string[];
+    try {
+      versions = readdirSync(core);
+    } catch {
+      continue;
+    }
+    versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    for (const version of versions) {
+      const file = path.join(core, version, 'tools', 'partitions', 'boot_app0.bin');
+      if (isFile(file)) return file;
+    }
+  }
+  return undefined;
+}
+
+export const NO_BOOT_APP0 =
+  'boot_app0.bin was not found in an installed esp32 core; set EMBEDDED_MCP_HIL_BOOT_APP0.';
+
+export interface FlashImage {
+  offset: string;
+  path: string;
+}
+
+interface CompileData {
+  success?: boolean;
+  buildPath?: string;
+}
+
+/**
+ * Builds a sketch and copies its four images under the project root, where a
+ * user's own build would sit: esp_flash refuses paths outside the roots, and
+ * arduino-cli's build folder is outside them.
+ */
+export async function buildEspImages(
+  bench: Bench,
+  sketch: string,
+  fqbn: string,
+  bootApp0: string,
+): Promise<{ built: FlashImage[]; inRoot: FlashImage[] }> {
+  const compile = await bench.server.call<CompileData>(
+    'arduino_compile',
+    { sketch: path.join(bench.sketches, sketch), fqbn },
+    { timeoutMs: 330_000 },
+  );
+  const buildPath = compile.data?.buildPath;
+  if (!compile.ok || compile.data?.success !== true || !buildPath) {
+    throw new Error(`arduino_compile ${sketch} failed:\n${compile.text}`);
+  }
+  const built: FlashImage[] = [
+    { offset: '0x0', path: path.join(buildPath, `${sketch}.ino.bootloader.bin`) },
+    { offset: '0x8000', path: path.join(buildPath, `${sketch}.ino.partitions.bin`) },
+    { offset: '0xe000', path: bootApp0 },
+    { offset: '0x10000', path: path.join(buildPath, `${sketch}.ino.bin`) },
+  ];
+  const imageDir = path.join(bench.dir, 'images');
+  await fs.mkdir(imageDir, { recursive: true });
+  const inRoot: FlashImage[] = [];
+  for (const image of built) {
+    const destination = path.join(imageDir, path.basename(image.path));
+    await fs.copyFile(image.path, destination);
+    inRoot.push({ offset: image.offset, path: destination });
+  }
+  return { built, inRoot };
+}
