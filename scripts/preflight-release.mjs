@@ -44,10 +44,11 @@ const SHEBANG = '#!/usr/bin/env node';
 const BIN = 'bin/embedded-mcp.js';
 const MANIFEST = 'packaging/mcpb/manifest.json';
 /**
- * Plain ASCII on purpose. A wider match would accept a look-alike owner or a
- * percent-encoded one, which reads as the real name in a diff and is not it.
+ * GitHub's rule, which forbids a leading, trailing or doubled hyphen. Plain ASCII on
+ * purpose: a wider match would accept a look-alike owner or a percent-encoded one,
+ * which reads as the real name in a diff and is not it.
  */
-const GITHUB_LOGIN = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?';
+export const GITHUB_LOGIN = '[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}';
 /** The lookbehind stops `notgithub.com` and `x.github.com` passing for GitHub. */
 const GITHUB_URL = new RegExp(
   `(?<![A-Za-z0-9.-])github\\.com[/:](${GITHUB_LOGIN})\\/[^/]+?(?:\\.git)?\\/?$`,

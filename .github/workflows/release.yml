@@ -61,6 +61,8 @@ jobs:
           case "$RELEASE_TAG" in *-*) prerelease=true ;; esac
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
+  # ci.yml runs its own `npm ci`, with install scripts: it builds nothing that ships,
+  # holds no publish permission, and needs serialport's binding to test it.
   gates:
     needs: check-tag
     uses: ./.github/workflows/ci.yml

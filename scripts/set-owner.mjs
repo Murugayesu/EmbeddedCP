@@ -24,14 +24,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanGitEnv } from './lib/git-env.mjs';
-import { OWNER_PLACEHOLDER } from './preflight-release.mjs';
+import { GITHUB_LOGIN, OWNER_PLACEHOLDER } from './preflight-release.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 
 const PROJECT = 'embedded-mcp';
-/** GitHub's own rule, which also forbids a leading, trailing or doubled hyphen. */
-const GITHUB_LOGIN = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+const OWNER_NAME = new RegExp(`^${GITHUB_LOGIN}$`);
 /** The changelog records what happened, so a mention of the placeholder there stays. */
 const HISTORICAL_DOCS = new Set(['CHANGELOG.md']);
 
@@ -39,7 +38,7 @@ const log = (text = '') => process.stdout.write(`${text}\n`);
 
 /** Why this owner cannot be used, or undefined when it can. */
 export function ownerProblem(owner) {
-  if (typeof owner !== 'string' || !GITHUB_LOGIN.test(owner)) {
+  if (typeof owner !== 'string' || !OWNER_NAME.test(owner)) {
     return (
       'A GitHub owner has 1 to 39 letters, digits or single hyphens, and cannot start or end ' +
       'with a hyphen.'
@@ -191,7 +190,8 @@ function main() {
 
   // A clean tree is what makes the summary below mean exactly what this did, and
   // what makes it undoable with one `git restore`.
-  const status = git(['status', '--porcelain']);
+  // Without the flag, status can rewrite the index of a repository it only looks at.
+  const status = git(['--no-optional-locks', 'status', '--porcelain']);
   if (status.status !== 0) return refuse('This is not a git repository.');
   if (status.stdout.trim() !== '') {
     return refuse('The working tree has uncommitted changes. Commit or set them aside first.');

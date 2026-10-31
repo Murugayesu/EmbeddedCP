@@ -218,8 +218,11 @@ export function isGitRepo(root, spawn = spawnGit) {
   if (!failed && fs.realpathSync.native(result.stdout.trim()) === fs.realpathSync.native(root)) {
     return true;
   }
-  if (!fs.existsSync(path.join(root, '.git'))) return false;
-  const why = failed ? whyGitFailed(result, root) : 'took its .git for part of another repository';
+  if (failed && !fs.existsSync(path.join(root, '.git'))) return false;
+  const nested = fs.existsSync(path.join(root, '.git'))
+    ? 'took its .git for part of another repository'
+    : 'took this folder for part of another repository';
+  const why = failed ? whyGitFailed(result, root) : nested;
   throw new ScanError(
     `could not scan the git repository, so neither its files nor its history were read: git ${args[0]} ${why}`,
   );
@@ -413,18 +416,21 @@ export function scanFiles(root, files, identity, read = fs.readFileSync) {
  * removed was added earlier and is already reported there.
  */
 export function scanHistory(root, identity, spawn = spawnGit) {
-  // Without `-m`, git prints no diff for a merge commit at all, so a line that only
-  // a merge added would be published without ever being read.
+  // By default git prints no diff for a merge commit at all, so a line that only a
+  // merge added would be published without ever being read. Against the first parent
+  // is enough: what matches it was already read in the commit that added it. The
+  // textconv and external drivers are off so that the bytes read are the bytes stored.
   const log = readGit(
     spawn,
     [
       'log',
       '--all',
       '-p',
-      '-m',
+      '--diff-merges=first-parent',
       '--text',
       '--no-color',
       '--no-ext-diff',
+      '--no-textconv',
       '--unified=0',
       '--format=%x00%h',
     ],

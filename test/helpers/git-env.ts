@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const projectRoot = fs.realpathSync(
+const projectRoot = fs.realpathSync.native(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
 );
 
@@ -29,7 +29,9 @@ export const { GIT_LOCATION_VARIABLES, cleanGitEnv } = (await import(
 
 /** Throws unless `cwd` is outside the project, so a wrong path fails loudly. */
 export function assertOutsideProject(cwd: string): void {
-  const real = fs.realpathSync(cwd);
+  // The native form, which returns the case on disk: on APFS and NTFS a path spelled
+  // in another case names the same directory and would pass a plain comparison.
+  const real = fs.realpathSync.native(cwd);
   if (real === projectRoot || real.startsWith(`${projectRoot}${path.sep}`)) {
     throw new Error(`Refusing to run git in the project itself: ${real}`);
   }

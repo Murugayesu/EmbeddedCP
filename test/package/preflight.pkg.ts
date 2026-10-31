@@ -424,6 +424,13 @@ describe('failing closed when a scan cannot run', () => {
     }
   });
 
+  it('refuses a folder inside another repository, rather than skipping its history', () => {
+    const inner = path.join(repo, 'nested');
+    fs.mkdirSync(inner);
+    expect(() => isGitRepo(inner)).toThrow(ScanError);
+    expect(() => isGitRepo(inner)).toThrow('part of another repository');
+  });
+
   it('reads a line that only a merge commit added', () => {
     // git prints no diff for a merge by default, so this one is easy to miss, and
     // a conflict resolved by hand is exactly where such a line appears.
@@ -593,12 +600,6 @@ describe('failing closed when a scan cannot run', () => {
 
     it('does refuse when a repository is here and git is not installed', () => {
       expect(() => isGitRepo(repo, gitMissing)).toThrow('could not start (ENOENT)');
-    });
-
-    it('leaves a subdirectory of a repository out, as it always has', () => {
-      const child = path.join(repo, 'child');
-      fs.mkdirSync(child);
-      expect(isGitRepo(child)).toBe(false);
     });
   });
 
@@ -805,6 +806,7 @@ describe('refusing to release', () => {
     ['a host that only ends in github.com', 'https://notgithub.com/acme/embedded-mcp.git'],
     ['a subdomain of github.com', 'https://evil.github.com/acme/embedded-mcp.git'],
     ['an owner with a trailing hyphen', 'https://github.com/acme-/embedded-mcp.git'],
+    ['an owner with a doubled hyphen', 'https://github.com/ac--me/embedded-mcp.git'],
   ])('refuses %s, in package.json and the manifest alike', (_name, url) => {
     write(manifestFile, { ...manifest, repository: { type: 'git', url } });
     expect(preflight().output).toContain(`${manifestFile} "repository" is not a real GitHub URL`);
