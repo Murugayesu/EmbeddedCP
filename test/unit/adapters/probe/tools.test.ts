@@ -803,3 +803,32 @@ describe('an unclassified probe-rs failure', () => {
     expect(envelope.error?.message).toContain('printed nothing');
   });
 });
+
+describe('probe-rs output in an error message', () => {
+  it('is stripped of escape codes and controls and capped, however much probe-rs printed', async () => {
+    const noisy = `\u001b[31mERROR\u001b[0m ${'x'.repeat(10_000)}\u0007\u0000 end`;
+    const runner = baseRunner().on('probe-rs', ['reset']).reply({ code: 1, stderr: noisy });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', { probe: STLINK_SELECTOR });
+    const message = envelope.error?.message ?? '';
+    expect(message.length).toBeLessThan(700);
+    expect([...message].every((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127)).toBe(true);
+    expect(message).not.toContain('[31m');
+    expect(message.endsWith('end')).toBe(true);
+  });
+
+  it('does not spawn a second reset when a different flag was refused', async () => {
+    const runner = baseRunner().on('probe-rs', ['reset']).reply({
+      code: 2,
+      stderr: "error: unexpected argument '--speed' found\n",
+    });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', {
+      probe: STLINK_SELECTOR,
+      method: 'core',
+      speedKHz: 1000,
+    });
+    expect(envelope.error?.code).toBe('VERSION_MISMATCH');
+    expect(toolCalls(h, 'probe-rs').filter((a) => a[0] === 'reset')).toHaveLength(1);
+  });
+});

@@ -45,7 +45,8 @@ export function stOpenocdFixture(name: string): string {
   return readFileSync(new URL(`openocd/st-0.12.0-dev-00623/win32/${name}`, FIXTURES), 'utf8');
 }
 
-export const STLINK_SN = '066BFF485550898667063230';
+/** An obviously synthetic 24-hex serial, not any real ST-Link's; the probe-rs fixtures use it too. */
+export const STLINK_SN = '0123456789ABCDEF01234567';
 export const STLINK_SELECTOR = `0483:374b:${STLINK_SN}`;
 
 /** Answers discovery and the listing; tests script the rest. */

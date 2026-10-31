@@ -13,6 +13,7 @@ import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { ResetMethod } from '../argv.js';
 import { resetArgv } from '../argv.js';
+import { unsupportedFlag } from '../errors.js';
 import type { ProbeToolDeps, ResolvedProbe } from './common.js';
 import {
   acquireProbe,
@@ -101,7 +102,8 @@ export function registerResetTool(reg: ToolRegistrar, deps: ProbeToolDeps): void
           // core, so for `core` the flag is redundant and dropping it is the same
           // reset. `pin` cannot be emulated, so that one stays an error.
           const refused =
-            isEmbeddedError(err, 'VERSION_MISMATCH') && err.stderrTail?.includes('--method');
+            isEmbeddedError(err, 'VERSION_MISMATCH') &&
+            unsupportedFlag(err.stderrTail ?? '') === '--method';
           if (!refused || args.method !== 'core') throw err;
           const without = resetArgv({ ...attach });
           await run(without);

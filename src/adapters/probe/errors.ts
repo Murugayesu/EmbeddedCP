@@ -98,8 +98,31 @@ const exit = (ctx: ProbeFailureContext) =>
       ? ` (killed by ${ctx.signal})`
       : '';
 
+/** The message is never length-capped downstream, and probe-rs output is not ours to trust. */
+const MAX_TAIL_IN_MESSAGE = 400;
+const ESC = String.fromCharCode(27);
+const ANSI_SEQUENCE = new RegExp(`${ESC}\\[[0-9;]*[A-Za-z]`, 'g');
+
+/** Keeps tab and newline; drops every other C0 control and DEL. */
+function stripControls(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if ((code < 32 && code !== 9 && code !== 10) || code === 127) continue;
+    out += ch;
+  }
+  return out;
+}
+
 function lastLines(tail: string): string {
-  return tail ? `: ${tail.split('\n').slice(-4).join(' | ')}` : ' and printed nothing.';
+  // Escape sequences are removed before the control characters they start with.
+  const joined = stripControls(tail.replace(ANSI_SEQUENCE, ''))
+    .split('\n')
+    .slice(-4)
+    .join(' | ')
+    .trim();
+  if (!joined) return ' and printed nothing.';
+  return `: ${joined.length > MAX_TAIL_IN_MESSAGE ? `…${joined.slice(-MAX_TAIL_IN_MESSAGE)}` : joined}`;
 }
 
 export function probeFailureError(kind: ProbeFailure, ctx: ProbeFailureContext): EmbeddedError {

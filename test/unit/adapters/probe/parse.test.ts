@@ -30,7 +30,7 @@ describe('probe-rs list', () => {
       name: 'STLink V2-1',
       vendorId: '0483',
       productId: '374b',
-      serial: '066BFF485550898667063230',
+      serial: '0123456789ABCDEF01234567',
       driver: 'ST-LINK',
       inaccessible: false,
     });

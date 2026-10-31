@@ -71,7 +71,7 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
       } as const;
       assertResetModes(args.chip, reset);
       // Refused in a dry run too: a plan that can never run is not a plan to confirm.
-      if (args.noStub) throw romCannotErase(args.port ?? 'the chosen port', 'asked');
+      if (args.noStub) throw romCannotErase('the chosen port', 'asked');
       const esptool = await deps.runtime.esptool();
       const resolved = await resolveEspPort(deps.ctx, args.port);
       const connection = {
