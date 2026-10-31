@@ -11,6 +11,11 @@
  * the lock was preventing. So a lock whose process is gone is treated as stale
  * and taken over, and only a lock held by a live process blocks.
  *
+ * Taking one over is a sequence of file operations, and two processes doing it at
+ * once could each end up believing they own the port. So everything from creating a
+ * lock to breaking one happens under a short-lived `.break` file for that port, which
+ * also stops a lock being read as empty while its owner is still writing it.
+ *
  * Being advisory also decides what happens when the filesystem refuses. A
  * read-only root, a full disk or a directory owned by another user must not stop
  * a flash, because the kernel still gives a serial port to one opener at a time.
@@ -37,6 +42,7 @@ import type { Stats } from 'node:fs';
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { EmbeddedError } from '../errors.js';
 import type { Logger } from '../logging.js';
 import type { OsInfo } from '../os/platform.js';
@@ -54,6 +60,22 @@ const MAX_LOCK_BYTES = 4096;
 const MAX_FILE_STEM = 200;
 /** How far apart two clocks may disagree before a lock counts as from an older boot. */
 const BOOT_SLACK_MS = 60_000;
+const BREAKER_SUFFIX = '.break';
+const ASIDE_SUFFIX = '.stale';
+/** A breaker covers a handful of file operations, so this is a long wait for one. */
+const MAX_BREAKER_WAIT_MS = 3000;
+const BREAKER_POLL_MS = 15;
+/** Older than this, its pid has been reused or its holder is hung. */
+const MAX_BREAKER_AGE_MS = 15_000;
+
+interface Breaker {
+  release(): Promise<unknown>;
+}
+
+const NO_BREAKER: Breaker = { release: async () => undefined };
+
+/** The moments a process can stall inside a break, so tests can line up a collision. */
+export type LockPause = 'judged' | 'moved';
 
 export interface PortLockOptions {
   os: OsInfo;
@@ -69,6 +91,8 @@ export interface PortLockOptions {
   lstat?: (path: string) => Promise<DirStat>;
   /** When this machine booted, in the same clock as `now`. */
   bootedAt?: () => number;
+  /** Awaited inside a break. For tests that need two real processes to collide there. */
+  pauseAt?: (point: LockPause) => Promise<void>;
   /** Follows a port symlink to its device. Replaced in tests of Linux on other hosts. */
   realpath?: (path: string) => Promise<string>;
 }
@@ -154,8 +178,27 @@ export class PortLockFiles {
 
     const holder: LockHolder = { pid: this.pid, purpose, since: this.now(), host: this.host };
 
-    // Two passes at most: create, and if something is already there, decide
-    // whether it is stale, break it, and create once more.
+    const breaker = await this.takeBreaker(key, canonical);
+    try {
+      await this.sweepAsides(canonical);
+      return await this.placeOrBreak(key, canonical, holder);
+    } finally {
+      await breaker.release();
+    }
+  }
+
+  /**
+   * Two passes at most: create, and if something is already there, decide whether
+   * it is stale, break it, and create once more. Runs under the breaker, so nothing
+   * can be created between deciding and acting. A lock that is still being written
+   * looks empty, and an empty file reads as stale, so reading one here would break a
+   * live lock if creators were not held back as well.
+   */
+  private async placeOrBreak(
+    key: string,
+    canonical: string,
+    holder: LockHolder,
+  ): Promise<HeldPortLock> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const placed = await this.place(canonical, holder);
       if (placed === 'unwritable') return this.holdWithoutFile(key, canonical, holder);
@@ -168,6 +211,7 @@ export class PortLockFiles {
         key,
         pid: existing.holder.pid,
       });
+      await this.options.pauseAt?.('judged');
       const path = this.pathFor(canonical);
       if (await this.breakStale(path, existing.holder)) continue;
       // Another user's file in a sticky directory. Its owner is gone, so there
@@ -175,13 +219,7 @@ export class PortLockFiles {
       this.options.logger.warn('a stale port lock cannot be removed', { key, path });
       return this.holdWithoutFile(key, canonical, holder);
     }
-
-    throw new EmbeddedError('PORT_BUSY_EXTERNAL', `Could not take the lock on ${key}.`, {
-      hint: 'Another process took it in the moment between checking and creating.',
-      remediation: ['Try again in a second.'],
-      details: { key, path: this.pathFor(canonical) },
-      retryable: true,
-    });
+    throw lockContended(key, this.pathFor(canonical));
   }
 
   /** What the lock file says, and whether the process that wrote it still exists. */
@@ -247,28 +285,140 @@ export class PortLockFiles {
   }
 
   /**
-   * Removes the file judged stale, and only that file. Another process can replace
-   * it after it was inspected, and an unconditional remove would delete that live
-   * lock and leave two owners of one port. Moving it aside first is atomic, so what
-   * was taken can be looked at while nothing else can reach it, and put back if it
-   * turns out to be the newer lock. Resolves false when the file cannot be moved.
+   * Holds off every other creator and breaker of this port while one of them works.
+   *
+   * Moving a file aside only narrows the race on its own: a third process can create
+   * the lock in the gap, which leaves no way to put the original back, and its owner
+   * would carry on believing it held the port. This file closes the gap. It is held
+   * for the few file operations of one acquire, so it is only waited on briefly.
+   *
+   * A directory that cannot hold it gets no breaker rather than an error: `place`
+   * then reports that directory and moves on, which is the existing fallback.
+   */
+  private async takeBreaker(key: string, canonical: string): Promise<Breaker> {
+    await this.prepareForBreaker();
+    const path = `${this.pathFor(canonical)}${BREAKER_SUFFIX}`;
+    const stamp: LockHolder = {
+      pid: this.pid,
+      purpose: 'probe',
+      since: this.now(),
+      host: this.host,
+    };
+    const deadline = Date.now() + MAX_BREAKER_WAIT_MS;
+    for (;;) {
+      try {
+        if (await createExclusive(path, stamp)) {
+          return { release: () => fs.rm(path, { force: true }).catch(() => undefined) };
+        }
+      } catch {
+        return NO_BREAKER;
+      }
+      const abandoned = await this.abandonedBreaker(path);
+      if (abandoned) {
+        if (await this.breakStale(path, abandoned)) continue;
+        // Another user's, in a directory they chose to share. A lock here is advisory,
+        // so that must not stand between this person and their board.
+        this.options.logger.warn('a port lock breaker cannot be removed', { key, path });
+        return NO_BREAKER;
+      }
+      if (Date.now() >= deadline) throw lockContended(key, path);
+      await delay(BREAKER_POLL_MS);
+    }
+  }
+
+  private async prepareForBreaker(): Promise<void> {
+    const dir = this.dirs[0];
+    if (dir) await this.prepareDir(dir).catch(() => undefined);
+  }
+
+  /**
+   * What is left of a breaker whose holder is gone, or undefined while it may still
+   * be in use. Unreadable does not mean abandoned here, unlike a lock: a breaker is
+   * empty for a moment after it is created, so only age can condemn an empty one.
+   */
+  private async abandonedBreaker(path: string): Promise<LockHolder | undefined> {
+    const raw = await readLockFile(path);
+    if (raw === undefined) return undefined;
+    const unreadable: LockHolder = { pid: 0, purpose: 'probe', since: 0 };
+    if (raw === null) return unreadable;
+    const holder = parseHolder(raw.text);
+    const owner = this.options.os.platform === 'win32' ? undefined : this.options.os.uid;
+    if (owner !== undefined && raw.uid !== owner) return holder ?? unreadable;
+    if (!holder) return Date.now() - raw.mtimeMs > MAX_BREAKER_AGE_MS ? unreadable : undefined;
+    const old = this.now() - holder.since > MAX_BREAKER_AGE_MS;
+    return old || !this.isAlive(holder.pid) ? holder : undefined;
+  }
+
+  /** Clears what a process left when it died between moving a file aside and removing it. */
+  private async sweepAsides(canonical: string): Promise<void> {
+    const { path } = this.options.os;
+    const lock = this.pathFor(canonical);
+    const prefix = `${path.basename(lock)}.`;
+    const names = await fs.readdir(path.dirname(lock)).catch(() => [] as string[]);
+    for (const name of names) {
+      if (!name.startsWith(prefix) || !name.endsWith(ASIDE_SUFFIX)) continue;
+      const pid = Number(name.split('.').at(-3));
+      if (Number.isInteger(pid) && pid > 0 && pid !== this.pid && !this.isAlive(pid)) {
+        await fs.rm(path.join(path.dirname(lock), name), { force: true }).catch(() => undefined);
+      }
+    }
+  }
+
+  /**
+   * Removes the file judged stale, and only that file. The breaker stops any process
+   * that takes it, so a different file here means something got past it, such as an
+   * older copy of this server. Moving aside first is atomic, so what was taken can be
+   * looked at while nothing else can reach it, and put back if it is not what was
+   * judged. Resolves false when the file cannot be moved.
    */
   private async breakStale(path: string, judged: LockHolder): Promise<boolean> {
-    const aside = `${path}.${this.pid}.${randomBytes(4).toString('hex')}.stale`;
+    const aside = `${path}.${this.pid}.${randomBytes(4).toString('hex')}${ASIDE_SUFFIX}`;
     try {
       await fs.rename(path, aside);
     } catch (err) {
       return (err as NodeJS.ErrnoException).code === 'ENOENT';
     }
+    await this.options.pauseAt?.('moved');
     const moved = await readLockFile(aside);
     const holder = moved ? parseHolder(moved.text) : undefined;
     const same = holder
       ? holder.pid === judged.pid && holder.since === judged.since
       : judged.pid === 0;
-    // `link` rather than `rename`: a third process may have taken the path by now.
-    if (!same) await fs.link(aside, path).catch(() => undefined);
-    await fs.rm(aside, { force: true }).catch(() => undefined);
+    if (same) {
+      await fs.rm(aside, { force: true }).catch(() => undefined);
+      return true;
+    }
+    this.options.logger.warn('a port lock was replaced while it was being broken', {
+      path,
+      pid: holder?.pid,
+    });
+    await this.putBack(aside, path);
     return true;
+  }
+
+  /**
+   * `link` first, because unlike `rename` it cannot overwrite a file that arrived in
+   * the meantime. Some volumes have no hard links (exFAT, FAT, some SMB and 9p mounts),
+   * and there `rename` is the only way back. The aside file is removed only once the
+   * lock exists at its real path, or a live lock would be lost.
+   */
+  private async putBack(aside: string, path: string): Promise<void> {
+    try {
+      await fs.link(aside, path);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') {
+        await fs.rename(aside, path).catch((failure: unknown) => {
+          this.options.logger.warn('a displaced port lock could not be put back', {
+            path,
+            aside,
+            error: failure instanceof Error ? failure.message : String(failure),
+          });
+        });
+        return;
+      }
+      this.options.logger.warn('a port lock was displaced and its place was taken', { path });
+    }
+    await fs.rm(aside, { force: true }).catch(() => undefined);
   }
 
   /** A link may no longer resolve by release time, so the held entry is what counts. */
@@ -366,6 +516,15 @@ export class PortLockFiles {
  * last-writer-wins note. It also refuses a symlink planted at this name in a
  * shared directory, because O_EXCL does not follow one.
  */
+function lockContended(key: string, path: string): EmbeddedError {
+  return new EmbeddedError('PORT_BUSY_EXTERNAL', `Could not take the lock on ${key}.`, {
+    hint: 'Another process took it in the moment between checking and creating.',
+    remediation: ['Try again in a second.'],
+    details: { key, path },
+    retryable: true,
+  });
+}
+
 async function createExclusive(path: string, holder: LockHolder): Promise<boolean> {
   let handle: fs.FileHandle;
   try {
@@ -393,7 +552,7 @@ async function createExclusive(path: string, holder: LockHolder): Promise<boolea
  */
 async function readLockFile(
   path: string,
-): Promise<{ text: string; uid: number } | null | undefined> {
+): Promise<{ text: string; uid: number; mtimeMs: number } | null | undefined> {
   let handle: fs.FileHandle | undefined;
   try {
     if (!(await fs.lstat(path)).isFile()) return null;
@@ -403,7 +562,11 @@ async function readLockFile(
     if (!stat.isFile()) return null;
     const buffer = Buffer.alloc(MAX_LOCK_BYTES);
     const { bytesRead } = await handle.read(buffer, 0, MAX_LOCK_BYTES, 0);
-    return { text: buffer.subarray(0, bytesRead).toString('utf8'), uid: stat.uid };
+    return {
+      text: buffer.subarray(0, bytesRead).toString('utf8'),
+      uid: stat.uid,
+      mtimeMs: stat.mtimeMs,
+    };
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null;
   } finally {
