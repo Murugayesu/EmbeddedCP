@@ -368,5 +368,18 @@ escaped so a `</script>` in a log line stays data.
 Mixed scales get stacked panels on one time axis rather than a second Y axis. How two scales line
 up on one plot is arbitrary, so two axes imply correlations the data does not have, and they cannot
 handle three scales. The panel split has hysteresis, because a live signal crossing the threshold
-must not make the chart jump between frames.
+must not make the chart jump between frames. The 100 times trigger is deliberately high: real boards
+measured at 5 times or less, and any trigger low enough to fire on those would split ordinary sensor
+pairs, so Split channels is a button instead.
+
+A dashboard snapshot opens on the newest records. An omitted cursor means the oldest, so with a
+large buffer a capped read showed the start of the run. It reports no drops, because a window this
+reader chose to start late has lost it nothing.
+
+**Verified:** a real recording through the session manager and hub, with scripted serial bytes, gave
+a report that matched its CSV and opened from `file://` in headless Chrome 156 and Edge 148 with no
+console or CSP errors. Panels, units and Split channels ran on the live page in Chrome. No part of
+this has run on a real board, and Safari, Windows file behaviour and runs past 250,000 rows are
+`[R]`. The chip stuck on Reconnecting came from a real-board capture under virtual time. It was not
+reproduced, and the fix was shown only by simulating that state.
 

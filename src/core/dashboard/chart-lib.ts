@@ -16,6 +16,7 @@ var TIME_STEPS_MS = [
   1800000, 3600000, 7200000, 21600000, 43200000, 86400000
 ];
 var MIN_TIME_TICK_GAP_PX = 64;
+var MIN_LIVE_SPAN_MS = 1000;
 // The sample came from a line that did not carry this channel, which is what a
 // board printing one reading per line produces. That is no reading, not a bad
 // one: NaN means the board reported nan or records were lost, and lifts the pen.
@@ -28,6 +29,15 @@ var PANEL_ENTER_RATIO = 100;
 var PANEL_LEAVE_RATIO = 150;
 var MAX_PANELS = 4;
 var REPLACEMENT_CHAR = '\uFFFD';
+
+// A live view keeps a minimum span so its axis does not jump while the first
+// samples arrive. A finished view fits its data: the same minimum would crush a
+// short run into the right edge of the plot.
+function viewStart(edge, first, windowMs, live) {
+  var start = windowMs ? edge - windowMs : first;
+  var minimum = live ? MIN_LIVE_SPAN_MS : 1;
+  return edge - start < minimum ? edge - minimum : start;
+}
 
 function lowerBound(values, target, from, to) {
   var lo = from === undefined ? 0 : from;

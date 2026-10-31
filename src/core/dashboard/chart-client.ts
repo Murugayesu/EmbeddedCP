@@ -31,7 +31,6 @@ function createChart(source) {
   // everything past ingest works in milliseconds.
   var MS_PER_T = 1;
 
-  var MIN_SPAN_MS = 1000;
   var DIRECT_LABEL_LIMIT = 4;
   var LABEL_SPACING = 16;
   var HUE_COUNT = 8;
@@ -334,8 +333,7 @@ function createChart(source) {
     var count = times.length;
     var pinned = pinnedEdge !== null;
     var edge = pinned ? pinnedEdge : times[count - 1];
-    var t0 = windowMs ? edge - windowMs : times[0];
-    if (edge - t0 < MIN_SPAN_MS) t0 = edge - MIN_SPAN_MS;
+    var t0 = viewStart(edge, times[0], windowMs, source.isLive());
     return {
       t0: t0,
       t1: edge,

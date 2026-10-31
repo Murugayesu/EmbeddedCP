@@ -37,6 +37,7 @@ interface ChartLib {
   stripAnsi(text: string): string;
   autoRange(columns: number[][], start: number, end: number): Range;
   readingAt(column: number[], row: number): number;
+  viewStart(edge: number, first: number, windowMs: number, live: boolean): number;
   formatTicks(ticks: number[]): string[];
   layoutLabels(positions: number[], spacing: number, top: number, bottom: number): number[];
   timeTicks(spanMs: number, width: number): Array<{ offset: number; label: string }>;
@@ -59,7 +60,7 @@ interface ChartLib {
 }
 
 const lib = new Function(
-  `${CHART_LIB}; return { niceTicks, decimate, lowerBound, toCsv, csvCell, formatValue, stripAnsi, autoRange, readingAt, formatTicks, layoutLabels, timeTicks, formatClock, csvFilename, columnExtent, peakMagnitude, rangeOf, assignPanels, panelLetter, sharedUnit, withUnit, formatLocalTime, formatDuration, cleanLine };`,
+  `${CHART_LIB}; return { niceTicks, decimate, lowerBound, toCsv, csvCell, formatValue, stripAnsi, autoRange, readingAt, viewStart, formatTicks, layoutLabels, timeTicks, formatClock, csvFilename, columnExtent, peakMagnitude, rangeOf, assignPanels, panelLetter, sharedUnit, withUnit, formatLocalTime, formatDuration, cleanLine };`,
 )() as ChartLib;
 
 const NONCE = 'abc123NONCE';
@@ -486,6 +487,25 @@ describe('formatDuration', () => {
   it('says nothing for a span that makes no sense', () => {
     expect(lib.formatDuration(-1)).toBe('');
     expect(lib.formatDuration(Number.NaN)).toBe('');
+  });
+});
+
+describe('the time span of a view', () => {
+  it('fits a short finished run instead of crushing it into the right edge', () => {
+    expect(lib.viewStart(1030, 1000, 0, false)).toBe(1000);
+  });
+
+  it('keeps a minimum span while live, so the axis does not jump', () => {
+    expect(lib.viewStart(1030, 1000, 0, true)).toBe(30);
+  });
+
+  it('never gives a finished view of one sample a zero span', () => {
+    expect(lib.viewStart(1000, 1000, 0, false)).toBeLessThan(1000);
+  });
+
+  it('honours a chosen window in both modes', () => {
+    expect(lib.viewStart(60_000, 0, 10_000, false)).toBe(50_000);
+    expect(lib.viewStart(60_000, 0, 10_000, true)).toBe(50_000);
   });
 });
 
