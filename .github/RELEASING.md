@@ -14,18 +14,20 @@ has been published yet.
 
 ## Before the first push
 
+[FIRST-PUSH.md](FIRST-PUSH.md) has the ordered commands for push day. This section
+explains what they do.
+
 **Decide what to do about the git history.** A push publishes every commit, not
 just the latest files, and rewriting history after people have cloned it does
-not recall anything. Preflight scans the history, and it currently refuses:
+not recall anything. Preflight scans the history, and that check passes: every
+author and committer is a noreply address, and no commit adds a home directory.
 
-- Early commits added lines containing a real home directory. Those files have
-  since been fixed, but the old lines are still in the history.
-- Commit metadata holds a personal name and email address.
-
-The simplest fix is to publish a fresh history: one new root commit made from the
-finished tree, authored with a GitHub noreply address. Keeping the old commits
-instead means rewriting them with `git filter-repo`. Either way, run preflight
-afterwards and confirm that the history check passes.
+It cannot see everything, because it only knows the names in git config and the
+account on this machine. Pass any others in `EMBEDDED_MCP_PREFLIGHT_DENY`, separated
+by commas. One known item remains: the initial commit holds two Bluetooth headset
+model names in an `arduino-cli` capture. They are product names, not a person's, and
+they have been removed from the current tree. Removing them from history means
+`git filter-repo` or a fresh root commit, and it has to happen before the push.
 
 **Set the file mode on the launcher,** which Windows cannot do by itself:
 
@@ -33,15 +35,18 @@ afterwards and confirm that the history check passes.
 git update-index --chmod=+x bin/embedded-mcp.js
 ```
 
-**Fill in the owner.** Replace `OWNER` with the real GitHub user or organisation
-in all of these. `server.json` already holds that placeholder, and the rest are left
-out rather than guessed, because a wrong URL would ship in the package and fail
-provenance. Paste them spelled exactly `OWNER`, in capitals: that is the word
-preflight refuses in `server.json`, in the `package.json` repository URL and in
-`packaging/mcpb/manifest.json`, so a leftover is caught. It also refuses a manifest
-with no `repository`.
+**Fill in the owner.** Run this with the real GitHub user or organisation:
 
-`package.json`:
+```bash
+node scripts/set-owner.mjs <owner>
+```
+
+It checks the name, refuses a dirty tree, makes the changes below all together or
+not at all, prints a summary, and runs preflight. It commits nothing. The values are
+left out of the repository until then rather than guessed, because a wrong URL would
+ship in the package and fail provenance. Preflight refuses anything still unfilled.
+
+`package.json` gains:
 
 ```json
 "repository": { "type": "git", "url": "git+https://github.com/OWNER/embedded-mcp.git" },
@@ -50,10 +55,10 @@ with no `repository`.
 "mcpName": "io.github.OWNER/embedded-mcp",
 ```
 
-`server.json`: `"name"` must stay equal to that `mcpName`, so fill in its `OWNER`,
-and add `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "source": "github" }`.
+`server.json`: `"name"` becomes `io.github.OWNER/embedded-mcp`, equal to that `mcpName`,
+and it gains `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "source": "github" }`.
 
-`packaging/mcpb/manifest.json`: add
+`packaging/mcpb/manifest.json` gains
 `"repository": { "type": "git", "url": "https://github.com/OWNER/embedded-mcp.git" }`
 and `"support": "https://github.com/OWNER/embedded-mcp/issues"`.
 

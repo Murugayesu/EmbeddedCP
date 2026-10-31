@@ -46,6 +46,7 @@
     "prepack": "npm run build",
     "prepublishOnly": "npm run lint && npm run typecheck && npm run build && npm test && npm run test:mcp && npm run preflight",
     "preflight": "node scripts/preflight-release.mjs",
+    "set-owner": "node scripts/set-owner.mjs",
     "smoke:tarball": "node scripts/smoke-tarball.mjs",
     "build:mcpb": "node scripts/build-mcpb.mjs",
     "typecheck": "tsc --noEmit",
