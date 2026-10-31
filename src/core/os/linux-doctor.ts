@@ -223,7 +223,7 @@ async function hostBoardCheck(inputs: LinuxHostInputs): Promise<DoctorCheck | un
   }
   if (!uart.enabled) {
     notes.push(
-      'The GPIO UART is not enabled, so /dev/serial0 does not exist. Enable it: `sudo raspi-config nonint do_serial_hw 0`, or add `enable_uart=1` to /boot/firmware/config.txt, then reboot.',
+      'The GPIO UART is not enabled, so /dev/serial0 does not exist. Enable it: `sudo raspi-config nonint do_serial_hw 0`, or add `enable_uart=1` to /boot/firmware/config.txt (/boot/config.txt before Bookworm), then reboot.',
     );
   }
   return check(

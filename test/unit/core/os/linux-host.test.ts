@@ -93,6 +93,19 @@ describe('detectSnaps', () => {
     expect(found.map((f) => f.snap)).toEqual(['arduino-cli', 'node']);
   });
 
+  it('finds a snap under the /var/lib/snapd/snap root Fedora and Arch use', () => {
+    const found = detectSnaps(linux, [
+      '/var/lib/snapd/snap/bin/arduino-cli',
+      '/var/lib/snapd/snap/node/current/bin/node',
+      '/var/lib/snapd/snap/bin/chromium.chromedriver',
+    ]);
+    expect(found.map((f) => f.snap)).toEqual(['arduino-cli', 'node', 'chromium']);
+  });
+
+  it('does not take an unrelated path that only mentions snapd for a snap', () => {
+    expect(detectSnaps(linux, ['/usr/lib/snapd/snap/node/bin/node', '/opt/snap/x/y'])).toEqual([]);
+  });
+
   it('names the snap, not its command, for /snap/bin/<snap>.<app>', () => {
     const found = detectSnaps(linux, ['/snap/bin/chromium.chromedriver']);
     expect(found.map((f) => f.snap)).toEqual(['chromium']);
