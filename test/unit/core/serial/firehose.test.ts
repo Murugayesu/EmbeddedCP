@@ -161,14 +161,13 @@ interface Walked {
 }
 
 /** Places each returned line at its offset in the true stream. */
-function walk(record: ReadRecord, bufferBytes: number): Walked {
+function walk(record: ReadRecord): Walked {
   const { stream } = truth();
   const { result } = record;
   const from = record.since + result.dropped;
-  const oldest = Math.max(0, record.total - bufferBytes);
   let offset = from;
   let skipped = 0;
-  if (stream[offset] === LF && offset > 0 && stream[offset - 1] === CR && offset - 1 >= oldest) {
+  if (stream[offset] === LF && stream[offset - 1] === CR) {
     offset += 1;
     skipped = 1;
   }
@@ -257,7 +256,7 @@ describe('a reader that falls behind the Firehose', () => {
     let mismatch: string | undefined;
     for (const record of run.reads) {
       const { result } = record;
-      const walked = walk(record, run.bufferBytes);
+      const walked = walk(record);
       const expected = referenceSplit(stream.subarray(walked.from + walked.skipped, result.cursor));
       const exact =
         walked.from === record.since + result.dropped &&
@@ -288,13 +287,14 @@ describe('a reader that falls behind the Firehose', () => {
     let droppingReads = 0;
     let totalDropped = 0;
     let orphanedLf = 0;
+    let lostLf = 0;
     const delivered = new Set<number>();
     const covered = new Uint8Array(stream.length);
     let violation: string | undefined;
 
     for (const record of run.reads) {
       const { result } = record;
-      const walked = walk(record, run.bufferBytes);
+      const walked = walk(record);
       if (result.dropped > 0) droppingReads++;
       totalDropped += result.dropped;
       if (
@@ -304,6 +304,8 @@ describe('a reader that falls behind the Firehose', () => {
       ) {
         orphanedLf++;
       }
+      // A drop that resumes on the LF of a lost CRLF skips it instead of inventing a line.
+      if (result.dropped > 0 && walked.skipped === 1) lostLf++;
       for (let b = record.since; b < walked.end; b++) covered[b] = (covered[b] ?? 0) + 1;
       let fragmentsInRead = 0;
 
@@ -349,7 +351,8 @@ describe('a reader that falls behind the Firehose', () => {
       if ((starts[seq] ?? Number.POSITIVE_INFINITY) >= finalCursor) break;
       if (!delivered.has(seq)) missingBytes += lineBytes(seq);
     }
-    expect(missingBytes).toBe(totalDropped + fragmentBytes - orphanedLf);
+    expect(lostLf).toBeGreaterThan(0);
+    expect(missingBytes).toBe(totalDropped + fragmentBytes + lostLf - orphanedLf);
 
     // Each byte below the final cursor was either delivered or reported dropped,
     // exactly once.

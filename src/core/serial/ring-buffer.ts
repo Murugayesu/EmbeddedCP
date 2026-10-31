@@ -26,16 +26,21 @@ export interface RingSlice {
 }
 
 export class RingBuffer {
+  /**
+   * One byte longer than the capacity. The extra byte is the one just evicted,
+   * never readable, kept so a CRLF split by eviction can still be recognised: an
+   * LF at the oldest offset would otherwise read as a blank line of its own.
+   */
   private readonly store: Buffer;
   /** Absolute offset one past the newest byte ever pushed. */
   private end = 0;
 
   constructor(capacity: number) {
-    this.store = Buffer.alloc(Math.max(1, Math.floor(capacity)));
+    this.store = Buffer.alloc(Math.max(1, Math.floor(capacity)) + 1);
   }
 
   get capacity(): number {
-    return this.store.length;
+    return this.store.length - 1;
   }
 
   /** Absolute offset one past the newest byte. Also the total bytes received. */
@@ -45,7 +50,7 @@ export class RingBuffer {
 
   /** Absolute offset of the oldest byte still retained. */
   get oldest(): number {
-    return Math.max(0, this.end - this.store.length);
+    return Math.max(0, this.end - this.capacity);
   }
 
   get length(): number {
@@ -59,14 +64,14 @@ export class RingBuffer {
 
   push(chunk: Buffer): void {
     if (chunk.length === 0) return;
-    const capacity = this.store.length;
+    const slots = this.store.length;
     // A chunk larger than the whole buffer keeps only its tail, but `end` still
     // advances by the full length so the drop accounting stays truthful.
-    const kept = chunk.length > capacity ? chunk.subarray(chunk.length - capacity) : chunk;
-    // Every absolute offset lives at `offset % capacity`, so the retained tail
-    // is placed at its own offset, not at the start of the discarded chunk.
-    const start = (this.end + (chunk.length - kept.length)) % capacity;
-    const firstRun = Math.min(kept.length, capacity - start);
+    const kept = chunk.length > slots ? chunk.subarray(chunk.length - slots) : chunk;
+    // Every absolute offset lives at `offset % slots`, so the retained tail is
+    // placed at its own offset, not at the start of the discarded chunk.
+    const start = (this.end + (chunk.length - kept.length)) % slots;
+    const firstRun = Math.min(kept.length, slots - start);
     kept.copy(this.store, start, 0, firstRun);
     if (firstRun < kept.length) kept.copy(this.store, 0, firstRun);
     this.end += chunk.length;
@@ -91,9 +96,9 @@ export class RingBuffer {
 
     const bytes = Buffer.alloc(length);
     if (length > 0) {
-      const capacity = this.store.length;
-      const start = from % capacity;
-      const firstRun = Math.min(length, capacity - start);
+      const slots = this.store.length;
+      const start = from % slots;
+      const firstRun = Math.min(length, slots - start);
       this.store.copy(bytes, 0, start, start + firstRun);
       if (firstRun < length) this.store.copy(bytes, firstRun, 0, length - firstRun);
     }
@@ -104,6 +109,15 @@ export class RingBuffer {
   byteAt(offset: number): number | undefined {
     if (offset < this.oldest || offset >= this.end) return undefined;
     return this.store[offset % this.store.length];
+  }
+
+  /** The byte just before an offset, which outlives `byteAt` by one eviction. */
+  byteBefore(offset: number): number | undefined {
+    const previous = offset - 1;
+    if (previous < 0 || previous >= this.end || previous < this.end - this.store.length) {
+      return undefined;
+    }
+    return this.store[previous % this.store.length];
   }
 }
 
@@ -139,7 +153,7 @@ export function readLines(ring: RingBuffer, options: LineReadOptions): LineRead 
   // A CRLF pair can straddle two reads. Suppressing the orphaned LF by looking
   // at the byte before the cursor, rather than by holding the CR back, keeps a
   // bare CR terminating a progress line the instant it arrives.
-  if (bytes[0] === 0x0a && ring.byteAt(from - 1) === 0x0d) {
+  if (bytes[0] === 0x0a && ring.byteBefore(from) === 0x0d) {
     bytes = bytes.subarray(1);
     from += 1;
   }

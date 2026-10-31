@@ -46,6 +46,28 @@ describe('RingBuffer cursors', () => {
     expect(ring.cursor).toBe(10);
   });
 
+  it('keeps its public capacity and window while retaining the evicted byte', () => {
+    const ring = new RingBuffer(8);
+    expect(ring.capacity).toBe(8);
+    ring.push(buf('abcdefghijkl'));
+    expect(ring.oldest).toBe(4);
+    expect(ring.read(0).bytes.toString()).toBe('efghijkl');
+    // The extra byte stays out of the readable window.
+    expect(ring.byteAt(3)).toBeUndefined();
+    expect(ring.byteBefore(4)).toBe('d'.charCodeAt(0));
+    expect(ring.byteBefore(3)).toBeUndefined();
+    expect(ring.byteBefore(0)).toBeUndefined();
+    expect(ring.byteBefore(13)).toBeUndefined();
+  });
+
+  it('wraps correctly when one chunk is larger than the store', () => {
+    const ring = new RingBuffer(4);
+    ring.push(buf('abcdefghij'));
+    ring.push(buf('kl'));
+    expect(ring.read().bytes.toString()).toBe('ijkl');
+    expect(ring.byteBefore(ring.oldest)).toBe('h'.charCodeAt(0));
+  });
+
   it('treats a cursor from the future as nothing new', () => {
     const ring = new RingBuffer(16);
     ring.push(buf('abc'));
@@ -112,6 +134,41 @@ describe('readLines', () => {
     ring.push(buf('\ntwo\n'));
     const second = read(ring, first.cursor);
     expect(second.lines).toEqual(['two']);
+  });
+
+  it('returns no blank line when the CR was evicted ahead of its LF', () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abcdefg\r'));
+    const first = readLines(ring, { since: 0, maxBytes: 8 });
+    expect(first.lines).toEqual(['abcdefg']);
+    expect(first.cursor).toBe(8);
+
+    ring.push(buf('\n1234567'));
+    expect(ring.oldest).toBe(8);
+    const second = readLines(ring, { since: first.cursor, maxBytes: 64 });
+    expect(second.lines).toEqual([]);
+    expect(second.partial).toBe('1234567');
+    expect(second.dropped).toBe(0);
+    expect(second.cursor).toBe(9);
+  });
+
+  it('returns no blank line when a drop resumes on the LF of a lost CRLF', () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abcdefg\r\n1234567'));
+    expect(ring.oldest).toBe(8);
+    const read = readLines(ring, { since: 0, maxBytes: 64 });
+    expect(read.lines).toEqual([]);
+    expect(read.partial).toBe('1234567');
+    expect(read.dropped).toBe(8);
+  });
+
+  it('still reads a real blank line at the oldest offset after a bare LF', () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abcdefg\n\n1234567'));
+    expect(ring.oldest).toBe(8);
+    const read = readLines(ring, { since: 8, maxBytes: 64 });
+    expect(read.lines).toEqual(['']);
+    expect(read.partial).toBe('1234567');
   });
 
   it('surrenders an unterminated run longer than the read cap', () => {
