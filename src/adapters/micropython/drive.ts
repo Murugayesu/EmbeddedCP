@@ -18,6 +18,7 @@
  */
 
 import type { Dirent } from 'node:fs';
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import { EmbeddedError } from '../../core/errors.js';
 import type { OsInfo } from '../../core/os/platform.js';
@@ -37,16 +38,53 @@ export interface DriveIo {
   readdir(dir: string): Promise<Dirent[]>;
   mkdir(dir: string): Promise<unknown>;
   copyFile(from: string, to: string): Promise<void>;
+  /** Whether the path itself is a symlink (lstat); false for a path that does not exist. */
+  isSymlink(path: string): Promise<boolean>;
   /** Pushes a written file out to the USB device instead of leaving it in the OS cache. */
   flush(file: string): Promise<void>;
 }
 
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
+
 export const realDriveIo: DriveIo = {
-  readFile: (file) => fs.readFile(file, 'utf8'),
+  readFile: async (file) => {
+    // boot_out.txt as a symlink would make this read an arbitrary host file.
+    const handle = await fs.open(file, constants.O_RDONLY | NO_FOLLOW);
+    try {
+      return await handle.readFile('utf8');
+    } finally {
+      await handle.close();
+    }
+  },
+  isSymlink: async (file) => {
+    try {
+      return (await fs.lstat(file)).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  },
   stat: (file) => fs.stat(file),
   readdir: (dir) => fs.readdir(dir, { withFileTypes: true }),
   mkdir: (dir) => fs.mkdir(dir, { recursive: true }),
-  copyFile: (from, to) => fs.copyFile(from, to),
+  // fs.copyFile follows a symlink at the destination, so a `code.py -> ~/.bashrc` link
+  // on a volume labelled CIRCUITPY would be overwritten. O_NOFOLLOW makes it an error.
+  copyFile: async (from, to) => {
+    const source = await fs.open(from, 'r');
+    try {
+      const target = await fs.open(
+        to,
+        constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | NO_FOLLOW,
+        0o644,
+      );
+      try {
+        await target.writeFile(await source.readFile());
+      } finally {
+        await target.close();
+      }
+    } finally {
+      await source.close();
+    }
+  },
   flush: async (file) => {
     const handle = await fs.open(file, 'r+');
     try {
@@ -190,19 +228,16 @@ async function probe(
 ): Promise<CircuitPyVolume | undefined> {
   const file = os.path.join(root, 'boot_out.txt');
   try {
+    // A label proves nothing: any volume can be called CIRCUITPY, and a symlink named
+    // so could aim a write anywhere. Only the file CircuitPython itself writes counts.
+    if (await withDeadline(options.io.isSymlink(root), options.probeTimeoutMs, root)) {
+      return undefined;
+    }
     const text = await withDeadline(options.io.readFile(file), options.probeTimeoutMs, file);
     const parsed = parseBootOut(text);
     return parsed ? { path: root, ...parsed } : undefined;
   } catch {
-    if (os.platform === 'win32') return undefined;
-    // A POSIX mount point carries the label in its name, so the volume is known
-    // even when boot_out.txt cannot be read.
-    try {
-      const stat = await withDeadline(options.io.stat(root), options.probeTimeoutMs, root);
-      return stat.isDirectory() ? { path: root } : undefined;
-    } catch {
-      return undefined;
-    }
+    return undefined;
   }
 }
 
@@ -279,6 +314,32 @@ async function landingPath(os: OsInfo, copy: DriveCopy, options: DriveOptions): 
   return intoExisting ? os.path.join(target, copy.name) : target;
 }
 
+async function refuseSymlinks(
+  os: OsInfo,
+  io: DriveIo,
+  volume: string,
+  parts: string[],
+  ms: number,
+): Promise<void> {
+  let current = volume;
+  for (const part of ['', ...parts]) {
+    if (part !== '') current = os.path.join(current, part);
+    if (await withDeadline(io.isSymlink(current), ms, current)) {
+      throw new EmbeddedError(
+        'PATH_NOT_ALLOWED',
+        `\`${current}\` is a symlink, so nothing was written.`,
+        {
+          hint: 'A link on a USB drive can point at a file on this computer; the copy would write through it.',
+          remediation: [
+            'Use a drive whose files are plain files, or remove the link with your file manager.',
+          ],
+          details: { volume, link: current },
+        },
+      );
+    }
+  }
+}
+
 /** Copies to the drive, returning the files written relative to the volume. */
 export async function copyToVolume(
   os: OsInfo,
@@ -292,11 +353,21 @@ export async function copyToVolume(
   const budget = options.copyTimeoutMs + copy.tree.bytes / DRIVE_BYTES_PER_MS;
 
   try {
+    await refuseSymlinks(os, io, copy.volume, [], budget);
     const landing = await landingPath(os, copy, options);
     for (const relative of plan) {
       const parts = relative.split('/').filter((s) => s.length > 0);
       const from = os.path.join(copy.local, ...parts);
       const to = os.path.join(landing, ...parts);
+      // Every component, not just the root: mkdir would otherwise create files through
+      // a symlinked directory, and the lexical check in `within` cannot see one.
+      await refuseSymlinks(
+        os,
+        io,
+        copy.volume,
+        os.path.relative(copy.volume, to).split(os.path.sep),
+        budget,
+      );
       await withDeadline(io.mkdir(os.path.dirname(to)), budget, to);
       await withDeadline(io.copyFile(from, to), budget, to);
       await withDeadline(io.flush(to), budget, to);
@@ -305,6 +376,7 @@ export async function copyToVolume(
     return written;
   } catch (err) {
     if (err instanceof DriveTimeout) throw deadError(copy.volume, err);
+    if (err instanceof EmbeddedError) throw err;
     throw new EmbeddedError('FLASH_FAILED', `Copying to \`${copy.volume}\` failed.`, {
       hint: err instanceof Error ? err.message : String(err),
       remediation: [

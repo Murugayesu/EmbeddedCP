@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- MicroPython: copying to a CircuitPython drive followed symlinks, so a volume labelled
+  CIRCUITPY with `code.py -> ~/.bashrc` overwrote a host file. Writes now use `O_NOFOLLOW`, a
+  symlinked volume root or any symlinked path component is refused with `PATH_NOT_ALLOWED`, and
+  a folder only counts as a CircuitPython drive if it holds a readable `boot_out.txt`.
 - Pico: `pico_flash` could overwrite a host file. A mounted ext4, NTFS, HFS+ or network volume
   carrying `INFO_UF2.TXT` and a symlink `NEW.UF2` was accepted as a UF2 drive and the symlink
   followed. The UF2 file is now opened with `O_NOFOLLOW`, symlinked volume roots are skipped,
