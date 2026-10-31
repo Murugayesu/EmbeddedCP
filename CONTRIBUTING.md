@@ -163,18 +163,25 @@ EMBEDDED_MCP_HIL=1 EMBEDDED_MCP_HIL_PORT=<port> \
 
 | Suite | Board | What it writes |
 | --- | --- | --- |
-| `arduino-serial-echo.hil.ts` | Any Arduino FQBN | Uploads a sketch. |
+| `arduino-serial-echo.hil.ts` | An `arduino:avr` FQBN, or `esp32:esp32:XIAO_ESP32C3` | Uploads a sketch. |
 | `xiao-c3.hil.ts` | `esp32:esp32:XIAO_ESP32C3` | Flashes raw images and sketches. |
 | `xiao-c3-adapters.hil.ts` | `esp32:esp32:XIAO_ESP32C3` | Erases the whole chip, then restores a sketch. |
 | `uno-r3.hil.ts` | `arduino:avr:uno` | Uploads sketches, and installs the Servo library for your user. |
 
-Each campaign suite skips unless `EMBEDDED_MCP_HIL_FQBN` names its board, then checks
-the USB identity on the port before its first step. Steps skip, with the reason, when
-something optional is missing:
+Each campaign suite skips unless `EMBEDDED_MCP_HIL_FQBN` names its board. Before its
+first step every suite then checks the port, and stops if the board is wrong:
+
+- The USB id has to match the FQBN. A generic bridge (WCH, Silicon Labs, FTDI) also needs
+  arduino-cli to name an AVR board on that port, which most clones will not pass.
+- The XIAO suites also ask esptool for the chip, because every native-USB ESP32-C3, S3, C6
+  and H2 reports the same USB id. They stop if esptool is missing, and the query resets the
+  board once.
+
+Steps skip, with the reason, when something optional is missing:
 
 | Variable | What it enables |
 | --- | --- |
-| `EMBEDDED_MCP_HIL_PORT2`, `EMBEDDED_MCP_HIL_FQBN2` | The two-board steps of `uno-r3.hil.ts`. The second board gets one sketch upload. |
+| `EMBEDDED_MCP_HIL_PORT2`, `EMBEDDED_MCP_HIL_FQBN2` | The two-board steps of `uno-r3.hil.ts`. The second board gets one sketch upload, and has to be a XIAO ESP32-C3 or an UNO. |
 | `EMBEDDED_MCP_HIL_MPY_FIRMWARE` | The MicroPython steps. Point it at a `.bin` for the board. |
 | `EMBEDDED_MCP_HIL_BOOT_APP0` | Overrides where `boot_app0.bin` is found. Normally it comes from the installed esp32 core. |
 

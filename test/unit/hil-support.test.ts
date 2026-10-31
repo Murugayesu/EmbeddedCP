@@ -279,6 +279,48 @@ describe('the suites themselves', () => {
     expect(suites.sort()).toEqual(['uno-r3.hil.ts', 'xiao-c3-adapters.hil.ts', 'xiao-c3.hil.ts']);
   });
 
+  /** The body of a suite's beforeAll, which is all that runs before the first step. */
+  const beforeAllOf = (source: string) => {
+    const start = source.indexOf('beforeAll(async');
+    const end = source.indexOf('_000);', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return source.slice(start, end);
+  };
+
+  it.each([
+    ['uno-r3.hil.ts', 'UNO_FQBN', 'UNO_BOARD'],
+    ['xiao-c3.hil.ts', 'XIAO_FQBN', 'XIAO_BOARD'],
+    ['xiao-c3-adapters.hil.ts', 'XIAO_FQBN', 'XIAO_BOARD'],
+  ])('%s gates on its own board and checks it in beforeAll', (name, fqbn, board) => {
+    const source = readFileSync(path.join(hilDir, name), 'utf8');
+    expect(source).toContain(`const gate = boardGate(env, ${fqbn});`);
+    expect(beforeAllOf(source)).toContain(`await requireBoard(bench.server, env.port, ${board});`);
+  });
+
+  it.each(['xiao-c3.hil.ts', 'xiao-c3-adapters.hil.ts'])(
+    '%s confirms the chip in beforeAll, after the USB id',
+    (name) => {
+      const body = beforeAllOf(readFileSync(path.join(hilDir, name), 'utf8'));
+      const target = body.indexOf("await requireEspTarget(bench.server, env.port, 'esp32c3');");
+      expect(target).toBeGreaterThan(body.indexOf('await requireBoard('));
+    },
+  );
+
+  it('holds the second board to an identity before the UNO suite writes to it', () => {
+    const source = readFileSync(path.join(hilDir, 'uno-r3.hil.ts'), 'utf8');
+    const body = beforeAllOf(source);
+    expect(body).toContain('secondBoardIdentity(env.fqbn2)');
+    expect(body).toContain('await requireBoard(bench.server, env.port2, identity);');
+    expect(source).toMatch(/if \(!secondVerified\) skip\(/);
+  });
+
+  it('checks the board in the echo suite, which has no gate of its own', () => {
+    const body = beforeAllOf(readFileSync(path.join(hilDir, 'arduino-serial-echo.hil.ts'), 'utf8'));
+    expect(body).toContain('echoBoardIdentity(FQBN)');
+    expect(body).toContain('await requireBoard(server, PORT, identity);');
+  });
+
   it.each(suites)('%s checks the board before anything can write to it', (name) => {
     const source = readFileSync(path.join(hilDir, name), 'utf8');
     // Top-level hooks run even when a describe is skipped, so the bench must only
