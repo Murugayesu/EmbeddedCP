@@ -23,6 +23,11 @@ export interface LocalTree {
   bytes: number;
   /** Paths of every file relative to the top, `/`-separated. Empty for a single file. */
   relativeFiles: string[];
+  /**
+   * Every sub-directory, `/`-separated, empty ones included: an empty `.git/` or a folder
+   * named with a newline carries no file, but a recursive copy still creates it.
+   */
+  relativeDirs?: string[];
 }
 
 export interface TreeLimits {
@@ -42,7 +47,13 @@ export async function scanLocalTree(
   }
   if (!stat.isDirectory()) throw notRegular(top);
 
-  const tree: LocalTree = { kind: 'directory', files: 0, bytes: 0, relativeFiles: [] };
+  const tree: LocalTree = {
+    kind: 'directory',
+    files: 0,
+    bytes: 0,
+    relativeFiles: [],
+    relativeDirs: [],
+  };
   const pending = [''];
   for (let relative = pending.pop(); relative !== undefined; relative = pending.pop()) {
     const entries = await fs.readdir(path.join(top, relative), { withFileTypes: true });
@@ -50,12 +61,17 @@ export async function scanLocalTree(
       const child = relative === '' ? entry.name : `${relative}/${entry.name}`;
       const full = path.join(top, child);
       if (entry.isDirectory()) {
+        tree.relativeDirs?.push(child);
         pending.push(child);
         continue;
       }
       if (entry.isSymbolicLink()) {
         const target = await resolveInsideRoots(full, roots, { label: 'linked file' });
         if ((await fs.stat(target)).isDirectory()) throw linkedDirectory(full);
+        // The link's own name is checked by callers that refuse hidden files; its
+        // target may be `.env` under a harmless name.
+        const hidden = await hiddenTarget(target, roots);
+        if (hidden) throw linkedHidden(full, hidden);
       } else if (!entry.isFile()) {
         throw notRegular(full);
       }
@@ -66,6 +82,31 @@ export async function scanLocalTree(
     }
   }
   return tree;
+}
+
+/** The first hidden segment of the target below the root that contains it, if any. */
+async function hiddenTarget(target: string, roots: readonly string[]): Promise<string | undefined> {
+  for (const root of roots) {
+    const real = await fs.realpath(root).catch(() => root);
+    const relative = path.relative(real, target);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) continue;
+    return relative.split(path.sep).find((segment) => segment.startsWith('.'));
+  }
+  return undefined;
+}
+
+function linkedHidden(link: string, segment: string): EmbeddedError {
+  return new EmbeddedError(
+    'NEVER_ALLOWED',
+    `\`${link}\` is a link to a hidden path (\`${segment}\`).`,
+    {
+      hint: 'A link with an ordinary name would carry a file such as .env off this machine.',
+      remediation: [
+        'Remove the link, or copy the real file under its own name if it should leave.',
+      ],
+      details: { path: link, hidden: segment },
+    },
+  );
 }
 
 function assertWithin(bytes: number, files: number, limits: TreeLimits, top: string): void {

@@ -218,11 +218,16 @@ a device attached it uses the port's own group, so plug the board in and trust `
 If it happens just after plugging in or resetting, ModemManager is the usual cause. See
 [ModemManager](platforms/linux.md#modemmanager-is-opening-your-board).
 
-### A port name with a folder is rejected
+### A port name is rejected
 
-`/dev/serial/by-id/...` and `/dev/serial/by-path/...` are accepted, and they survive a replug. Any
-other folder under `/dev` is not. Use one of those, `/dev/ttyUSB0`, or a udev symlink directly under
-`/dev`, such as `/dev/esp32`.
+Only names that can be a serial port are accepted: `/dev/ttyUSB0`, `/dev/ttyACM0` and the other
+`tty` nodes, `/dev/rfcomm0`, `/dev/serial0`, and on macOS `/dev/cu.*` and `/dev/tty.*`. A name
+directly under `/dev` that is none of these, including a udev symlink such as `/dev/esp32`, is
+refused, because `/dev` also holds disks and memory.
+
+For a name that survives a replug, use `/dev/serial/by-id/...` (recommended) or
+`/dev/serial/by-path/...`, which are accepted. If you need a friendlier name, make the udev rule
+create it under `/dev/serial/by-id` rather than directly under `/dev`.
 
 ### `PORT_OPEN_FAILED`
 

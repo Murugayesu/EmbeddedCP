@@ -53,6 +53,14 @@ const ALLOWED_ABSOLUTE_ROOTS = [
 /** `/home/<user>/<folder>`: anything shorter is a home directory, not an application's own. */
 const MIN_HOME_SEGMENTS = 3;
 
+/**
+ * Directories that sit on a login PATH by default (`~/bin`, `~/.local/bin`, or
+ * `/home/<u>/bin`): a file copied there is executed the next time its name is typed
+ * or a script calls it. `.local` is also refused by SEGMENT; it stays listed so the
+ * reason is on record.
+ */
+const LOGIN_PATH_DIRS = new Set(['bin', 'sbin', '.local']);
+
 export interface Destination {
   host: string;
   user?: string;
@@ -137,8 +145,62 @@ export function assertRemotePath(value: string): string {
       },
     );
   }
+  const underHome = home
+    ? segments
+    : absolute
+      ? segments[0] === 'home'
+        ? segments.slice(2)
+        : undefined
+      : segments;
+  if (underHome?.[0] !== undefined && LOGIN_PATH_DIRS.has(underHome[0])) {
+    throw loginPathRefused(value, underHome[0]);
+  }
   return trimmed;
 }
+
+function loginPathRefused(value: string, segment: string): EmbeddedError {
+  return new EmbeddedError('NEVER_ALLOWED', `\`${value}\` is on a login PATH (\`${segment}\`).`, {
+    hint: 'A program copied into ~/bin or ~/.local/bin runs the next time anything calls it by name. /opt and /var/www are not refused, but a service may execute what lands there.',
+    remediation: ['Deploy to a folder of its own, such as ~/app, and run the program from there.'],
+    details: { value, segment },
+  });
+}
+
+/**
+ * The folder or file name lands inside the remote path, so deploying `bin` to `~`
+ * (or to a user's own folder) puts it at `~/bin` just the same.
+ */
+export function assertLandingName(remotePath: string, name: string): void {
+  const home = remotePath === '~' || remotePath === '~/';
+  const own = /^\/home\/[^/]+\/?$/.test(remotePath);
+  if ((home || own) && LOGIN_PATH_DIRS.has(name))
+    throw loginPathRefused(`${remotePath}/${name}`, name);
+}
+
+/**
+ * Local names travel to the Pi inside scp's protocol, and an scp without SFTP mode
+ * hands them to a remote shell as well. A newline or escape in a name is the usual way
+ * to make that shell, or a terminal showing the listing, see something else.
+ */
+export function assertPlainNames(names: readonly string[]): void {
+  const bad = names.find((name) => CONTROL.test(name));
+  if (bad === undefined) return;
+  throw new EmbeddedError(
+    'INVALID_ARGUMENT',
+    `A file name contains a control character (${JSON.stringify(bad).slice(0, 80)}), so nothing was copied.`,
+    {
+      remediation: ['Rename the file without newlines, tabs or other control characters.'],
+      details: { name: JSON.stringify(bad).slice(0, 200) },
+    },
+  );
+}
+
+/**
+ * C0, DEL and C1 controls, the line and paragraph separators, and format characters
+ * (`\p{Cf}`: bidirectional overrides, zero-width joiners), which make one name read as
+ * another in a terminal or a listing.
+ */
+const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /** True for `.env`, `.ssh/authorized_keys` or `app/.git/config`, but not `main.v2.py`. */
 export function isDotPath(relative: string): boolean {

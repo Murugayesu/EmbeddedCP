@@ -23,6 +23,7 @@
  * being matched by name.
  */
 
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import { EmbeddedError } from '../../core/errors.js';
 import { UF2_BLOCK_SIZE } from './uf2.js';
@@ -54,7 +55,20 @@ export interface CopyFs {
 
 export const realCopyFs: CopyFs = {
   openRead: (path) => fs.open(path, 'r'),
-  openWrite: (path) => fs.open(path, 'w'),
+  // A symlink named NEW.UF2 on a volume that is not the bootloader's would otherwise be
+  // followed, and the firmware written over the file it points to. O_NOFOLLOW does not
+  // exist on Windows, so the lstat is what refuses there; it is kept on POSIX too, which
+  // leaves O_NOFOLLOW to close the gap between the check and the open.
+  openWrite: async (path) => {
+    if ((await fs.lstat(path).catch(() => undefined))?.isSymbolicLink()) {
+      throw Object.assign(new Error(`${path} is a symbolic link`), { code: 'ELOOP' });
+    }
+    return fs.open(
+      path,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0),
+      0o644,
+    );
+  },
 };
 
 export type CopyStage = 'write' | 'flush' | 'close';

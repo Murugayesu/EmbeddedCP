@@ -95,8 +95,16 @@ const MAX_STABLE_NAME = 18 + 255;
 /** Narrower than `WINDOWS_COM`, which also has to recognise spellings it is only comparing. */
 const COM_NAME = /^(?:\\\\\.\\)?COM[1-9]\d{0,2}$/i;
 /** The one directory that may appear in a port name, with `by-id` and `by-path` under it. */
-const STABLE_PORT = /^\/dev\/serial\/by-(?:id|path)\/([A-Za-z0-9._:+=@#,-]+)$/;
-const FLAT_PORT = /^\/dev\/([A-Za-z0-9._-]+)$/;
+// No `=`: it is not in any by-id or by-path name, and a recipe that splits on it
+// would read `NAME=value` as an assignment.
+const STABLE_PORT = /^\/dev\/serial\/by-(?:id|path)\/([A-Za-z0-9._:+@#,-]+)$/;
+/**
+ * Only nodes that can be a serial port, not any file under /dev: `/dev/null`,
+ * `/dev/sda` and `/dev/mem` all matched the old pattern. The tty, rfcomm and macOS
+ * `cu.`/`tty.` shapes, and the Raspberry Pi's `serial0` alias.
+ */
+const FLAT_PORT =
+  /^\/dev\/((?:tty[A-Za-z][A-Za-z0-9]*\d|rfcomm\d+|serial\d+|(?:cu|tty)\.[A-Za-z0-9._-]+))$/;
 
 /**
  * The one test a port name passes before it reaches any tool, and the whole string

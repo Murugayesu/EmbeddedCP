@@ -154,7 +154,10 @@ export function registerUploadTool(reg: ToolRegistrar, deps: PioToolDeps): void 
         throw targetRequired(env, info, await attachedPorts(deps));
       }
 
-      const found = await findProjectCode(os, loaded, [env], { upload: true });
+      const found = await findProjectCode(os, loaded, [env], {
+        upload: true,
+        roots: deps.ctx.config.projectRoots,
+      });
       requireCodeConfirmation(deps.ctx, 'pio_upload', found, {
         confirm: isConfirmed(args),
         dryRun,

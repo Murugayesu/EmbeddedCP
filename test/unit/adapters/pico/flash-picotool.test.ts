@@ -108,6 +108,36 @@ describe('the command', () => {
     ]);
   });
 
+  it.each([
+    '0x0',
+    '0x00000100',
+    '0x40000000',
+    '0x50000000',
+    '0xd0000000',
+    '0xe0000000',
+    '0x14000000',
+    '0x20082000',
+  ])(
+    'refuses to load a .bin at %s, which is not the flash or RAM of an RP chip',
+    async (address) => {
+      const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
+      const h = harness(rp2040);
+      const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', address });
+      expect(envelope.error?.code).toBe('ADDRESS_INVALID');
+      expect(picotoolCalls(h, 'load')).toEqual([]);
+    },
+  );
+
+  it.each(['0x10000000', '0x10FFFFFF', '0x20000000', '0x20081fff'])(
+    'accepts %s',
+    async (address) => {
+      const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
+      const h = harness(rp2040);
+      await call(h, 'pico_flash', { file, method: 'picotool', address });
+      expect(picotoolCalls(h, 'load')).toHaveLength(1);
+    },
+  );
+
   it('drops -v when verification is turned off', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness(rp2040);

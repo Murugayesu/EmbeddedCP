@@ -57,6 +57,7 @@ export const NO_DRIVES: DriveOptions = {
     mkdir: refuse,
     copyFile: refuse,
     flush: refuse,
+    isSymlink: async () => false,
   },
   probeTimeoutMs: 50,
   copyTimeoutMs: 50,

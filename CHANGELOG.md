@@ -53,6 +53,61 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- PlatformIO: `lib_deps = Foo` beside a project folder `Foo` is a local package, but only
+  names with a slash were checked as paths, so it was not gated. Slashless `lib_deps` names are
+  checked too (the resolution order is read from PlatformIO's source, not run).
+- Raspberry Pi and MicroPython: directory names were never checked, so an empty `.git/` or a
+  folder named with a newline reached `scp -r` and `mpremote`. Every directory is now recorded
+  and held to the same hidden-name and control-character checks, which also refuse line
+  separators and format characters (bidirectional overrides, zero-width joiners).
+- MicroPython: `mpy_put` of CircuitPython's own autorun files (`code.py`, `code.txt`,
+  `main.txt`) was not gated; the confirmation now covers every file either runtime starts by
+  itself.
+- Pico on macOS: a volume named with a newline could forge a line in `mount`'s output and
+  make an HFS+ volume look like FAT. Any line of the table that is not the expected shape now
+  makes the whole table untrusted, so no volume is accepted.
+- Pico on Windows: `O_NOFOLLOW` does not exist there, so the symlink guard on `NEW.UF2` did
+  nothing. The destination is now `lstat`ed and a symlink refused on every platform, and a
+  Windows drive only counts as a UF2 volume if `fsutil fsinfo volumeinfo` reports FAT, FAT32
+  or exFAT (not run on a real drive).
+- Raspberry Pi: `rpi_deploy` passed file names with control characters to scp, whose
+  non-SFTP fallback hands them to a remote shell. Such names are refused before any command is
+  built.
+- Pico: `pico_flash` with picotool took any hex address for a `.bin`. It must now be in the
+  flash window (`0x10000000` to `0x14000000`) or SRAM (`0x20000000` to `0x20082000`), as the
+  probe and STM32 adapters already check theirs.
+- Port names: any `/dev/<name>` passed the port check, so `/dev/null`, `/dev/sda` or
+  `/dev/mem` could be handed to a flasher. Only tty, rfcomm, `serial<n>`, macOS `cu.`/`tty.`
+  and `/dev/serial/by-id|by-path` shapes are accepted now, and `=` is refused in stable names.
+- PlatformIO: `build_dir`, `lib_dir`, `libdeps_dir`, `lib_extra_dirs` and `boards_dir` from
+  `platformio.ini` could point outside the project roots, so a build read manifests there and
+  uploaded firmware found there. They must now resolve inside the roots or the call fails with
+  `PATH_NOT_ALLOWED`. `PLATFORMIO_BUILD_DIR` from the user's environment is unchanged.
+- PlatformIO: `pio_build` and `pio_upload` ran a project's `lib_deps` git URL, download or local
+  folder with no confirmation, although fetching one runs host Python. Such entries are now
+  findings like `platform_packages`, and need `confirm: true`. Registry names, including
+  `owner/name`, stay unconfirmed.
+- Raspberry Pi: `rpi_deploy` could plant executables on the login PATH by deploying to `~/bin`
+  or a folder named `bin` to `~`. `bin`, `sbin` and `.local` directly under `~` or
+  `/home/<user>` are now refused. `/opt` and `/var/www` remain allowed and are documented as
+  places a service may execute.
+- MicroPython and Raspberry Pi: a symlink with an ordinary name inside a deploy folder, whose
+  target is a hidden file under the same root (`config.txt -> ../.env`), was copied because only
+  the link's name was checked for a leading dot. `mpy_put` and `rpi_deploy` now refuse such a
+  link.
+- MicroPython: `mpy_run` with `code` and `mpy_put` of a `boot.py` or `main.py` now need
+  `confirm: true` (tier `high`). Unfiltered Python on the board can write registers through
+  `machine.mem32` and reach protections the server refuses to expose directly. Running a
+  `file` is unchanged.
+- MicroPython: copying to a CircuitPython drive followed symlinks, so a volume labelled
+  CIRCUITPY with `code.py -> ~/.bashrc` overwrote a host file. Writes now use `O_NOFOLLOW`, a
+  symlinked volume root or any symlinked path component is refused with `PATH_NOT_ALLOWED`, and
+  a folder only counts as a CircuitPython drive if it holds a readable `boot_out.txt`.
+- Pico: `pico_flash` could overwrite a host file. A mounted ext4, NTFS, HFS+ or network volume
+  carrying `INFO_UF2.TXT` and a symlink `NEW.UF2` was accepted as a UF2 drive and the symlink
+  followed. The UF2 file is now opened with `O_NOFOLLOW`, symlinked volume roots are skipped,
+  only vfat, msdos and exfat mounts are candidates (FAT on macOS, read from `mount`), and bare
+  children of `/media`, `/mnt` and drive `C:` are no longer listed.
 - `arduino_upload` now checks the board on the port it was given. With an UNO and an ESP32-C3
   attached, `fqbn: arduino:avr:uno` aimed at the C3's port was accepted, even in a dry run. A
   port that `board list` identifies as a different platform than the FQBN is refused with

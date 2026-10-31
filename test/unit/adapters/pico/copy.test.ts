@@ -5,10 +5,11 @@
  */
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CopyRequest } from '../../../../src/adapters/pico/copy.js';
-import { copyToVolume } from '../../../../src/adapters/pico/copy.js';
+import { copyToVolume, realCopyFs } from '../../../../src/adapters/pico/copy.js';
 import { EmbeddedError } from '../../../../src/core/errors.js';
 import type { CopyHooks } from './helpers.js';
 import { errno, FAM, hookedCopyFs, image, tempDir, universalImage } from './helpers.js';
@@ -202,4 +203,23 @@ describe('a copy that really failed', () => {
     expect(err.code).toBe('CANCELLED');
     expect(err.hint).toContain('partly written');
   });
+});
+
+describe('the real writer', () => {
+  it.skipIf(process.platform === 'win32')(
+    'refuses to follow a symlink named like the destination, and leaves its target alone',
+    async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pico-nofollow-'));
+      try {
+        const victim = path.join(dir, 'zshrc');
+        await fs.writeFile(victim, 'precious');
+        const link = path.join(dir, 'NEW.UF2');
+        await fs.symlink(victim, link);
+        await expect(realCopyFs.openWrite(link)).rejects.toMatchObject({ code: 'ELOOP' });
+        expect(await fs.readFile(victim, 'utf8')).toBe('precious');
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });
