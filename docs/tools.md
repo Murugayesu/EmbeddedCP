@@ -91,6 +91,13 @@ Adapter id `espidf`. Needs ESP-IDF for builds, and esptool for device work.
 | `esp_decode_backtrace` | `none` | Turns panic text and an ELF into function, file and line. Touches no hardware. |
 | `esp_doctor` | `none` | Explains why the ESP tools do or do not work. |
 
+`esp_flash`, `esp_erase_flash` and `esp_chip_info` take `noStub: true`, which adds esptool's
+`--no-stub` so only the ROM loader is used. It is slower, and it is the fix when a chip on its
+own USB (Espressif VID `303a`, e.g. an ESP32-C3 over USB-Serial-JTAG) fails with "No serial data
+received". On such a port a failed first attempt with that text is retried once automatically
+with `--no-stub --before usb-reset`, and the result says so. The retry is skipped when `noStub`
+is already set, when `before` is `no-reset`, or when `chip` names a part without USB-Serial/JTAG.
+
 ## STM32
 
 Adapter id `stm32`. Needs STM32CubeProgrammer, and STM32CubeIDE for `stm32_build`. Tools

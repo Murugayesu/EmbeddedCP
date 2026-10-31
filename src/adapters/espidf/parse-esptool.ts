@@ -141,7 +141,22 @@ export interface FailureContext {
   display: string;
   /** The port is the chip's own USB (Espressif vendor id), not a bridge. */
   nativeUsb?: boolean;
+  /** The ROM-loader retry (`--no-stub --before usb-reset`) was already made and failed too. */
+  romLoaderTried?: boolean;
 }
+
+/**
+ * The two lines esptool prints when the stub (or the sync after it) gets no
+ * answer. On an ESP32-C3 over its own USB-Serial-JTAG the stub's USB device
+ * restarts under esptool and the port goes quiet; talking only to the ROM
+ * loader does not have that problem. Recorded in test/fixtures/esptool/native-usb.
+ */
+export function isStubSilence(output: string): boolean {
+  return /No serial data received|Unable to verify flash chip connection/.test(output);
+}
+
+const ROM_LOADER_STEP =
+  'On a chip with its own USB, call again with noStub: true: it skips the flasher stub and talks to the ROM loader, which survives the USB re-enumeration the stub triggers.';
 
 const HOLD_BOOT =
   'Hold the BOOT (IO0) button, press and release EN/RESET, then release BOOT, and call again: that forces download mode by hand.';
@@ -297,7 +312,14 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
       ...base,
       hint: fatal,
       remediation: [
-        ...(ctx.nativeUsb ? [...NATIVE_USB_STEPS, ...CONNECT_STEPS.slice(1)] : CONNECT_STEPS),
+        ...(ctx.nativeUsb
+          ? [
+              // Before the BOOT button: it is the fix that worked on real hardware, and costs nothing.
+              ...(ctx.romLoaderTried ? [] : [ROM_LOADER_STEP]),
+              ...NATIVE_USB_STEPS,
+              ...CONNECT_STEPS.slice(1),
+            ]
+          : CONNECT_STEPS),
         'Check that this port is the ESP board: port_list shows the USB bridge (CP210x, CH340, or Espressif native USB) behind each port.',
       ],
       retryable: true,
