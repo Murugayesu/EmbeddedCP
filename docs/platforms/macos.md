@@ -7,10 +7,14 @@ something fails, see [troubleshooting](../troubleshooting.md).
 
 `[R]` means read from vendor documentation or this repository's source, not run.
 
-**The steps in this guide were not run while writing it**, because no Mac was
-available. Treat them all as `[R]`, apart from one earlier result recorded in
-[docs/decisions.md](../decisions.md): `arduino-cli` 1.5.1 was found at
-`/opt/homebrew/bin/arduino-cli` with Homebrew removed from `PATH`.
+The project's software checks have run on an Apple-silicon Mac with macOS 27.2,
+Node 22.14 and `arduino-cli` 1.5.1: lint, typecheck, build, the unit and package tests,
+the MCP protocol tests and the Arduino integration tests. `arduino-cli` was found at
+`/opt/homebrew/bin/arduino-cli` with `PATH` unset, and the USB probe identified a real
+ESP32-C3. Hardware results are in the [board list](../boards.md).
+
+**The steps in this guide were not followed from scratch**, because that Mac was already
+set up. Treat them all as `[R]`. An Intel Mac and older macOS releases have not been tried.
 
 ## 1. Install Node.js 22 or newer
 

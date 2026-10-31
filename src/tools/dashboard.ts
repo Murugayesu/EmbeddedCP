@@ -14,6 +14,7 @@ import type { DashboardControl, DashboardStatus } from '../core/dashboard/types.
 import { EmbeddedError } from '../core/errors.js';
 import type { OsInfo } from '../core/os/platform.js';
 import type { ProcessRunner } from '../core/process/runner.js';
+import type { TelemetryHub } from '../core/telemetry/index.js';
 import type { LocatedTool, ToolSpec } from '../core/toolchain/locator.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 
@@ -22,6 +23,11 @@ export interface DashboardToolDeps {
   os: OsInfo;
   runner: ProcessRunner;
   locate: (spec: ToolSpec) => Promise<LocatedTool | undefined>;
+  /**
+   * Makes sure the session is being parsed. Without this a page on a session
+   * nobody called telemetry_start for would wait for numbers that never come.
+   */
+  ensureCapture: (sessionId: string) => void;
   /** Test seam for the opener's grace period. */
   graceMs?: number;
 }
@@ -33,6 +39,20 @@ interface DashboardData {
   browser?: BrowserOpenResult;
 }
 
+/**
+ * Starts parsing unless it is running already.
+ *
+ * Not unconditional: starting again with default options would discard a parser
+ * the user forced through telemetry_start.
+ */
+export function captureWith(
+  telemetry: Pick<TelemetryHub, 'start' | 'status'>,
+): (sessionId: string) => void {
+  return (sessionId) => {
+    if (!telemetry.status(sessionId).running) telemetry.start(sessionId);
+  };
+}
+
 export function registerDashboardTools(reg: ToolRegistrar, deps: DashboardToolDeps): void {
   reg.tool({
     name: 'telemetry_dashboard',
@@ -42,8 +62,9 @@ export function registerDashboardTools(reg: ToolRegistrar, deps: DashboardToolDe
       'a live chart in chat, so show the user the returned URL (start also opens it when ' +
       'openBrowser is true). The server listens on loopback only, behind a secret token in the ' +
       'URL, and no data leaves the machine. It stops itself when no page has been connected ' +
-      'for a while. action start needs a sessionId from serial_list and confirm: true; stop ' +
-      'and status need no confirmation.',
+      'for a while. action start needs a sessionId from serial_list and confirm: true, and ' +
+      'begins parsing the session if telemetry_start has not; stop and status need no ' +
+      'confirmation.',
     destructive: 'local',
     tierForCall: (args) => (args.action === 'start' ? 'local' : 'none'),
     confirmHint:
@@ -79,6 +100,7 @@ export function registerDashboardTools(reg: ToolRegistrar, deps: DashboardToolDe
           ],
         });
       }
+      deps.ensureCapture(args.sessionId);
       const link = await deps.dashboard.start(args.sessionId);
       const data: DashboardData = {
         action: 'start',

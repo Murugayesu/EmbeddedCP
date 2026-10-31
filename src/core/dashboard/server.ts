@@ -25,7 +25,7 @@ import {
 } from 'node:http';
 import { EmbeddedError } from '../errors.js';
 import type { Logger } from '../logging.js';
-import type { TelemetryReadResult, TelemetrySource, TelemetryUpdate } from '../telemetry/types.js';
+import type { TelemetryReadResult, TelemetrySource, TelemetryUpdate } from '../telemetry/index.js';
 import { renderPage } from './page.js';
 import type {
   DashboardControl,
@@ -51,7 +51,7 @@ const RETRY_MS = 2000;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export interface DashboardServerDeps {
-  source?: TelemetrySource;
+  source: TelemetrySource;
   logger: Logger;
   idleStopMs?: number;
   heartbeatMs?: number;
@@ -59,7 +59,7 @@ export interface DashboardServerDeps {
 }
 
 export class DashboardServer implements DashboardControl {
-  private readonly source: TelemetrySource | undefined;
+  private readonly source: TelemetrySource;
   private readonly logger: Logger;
   private readonly idleStopMs: number;
   private readonly heartbeatMs: number;
@@ -84,15 +84,6 @@ export class DashboardServer implements DashboardControl {
 
   async start(sessionId: string): Promise<DashboardSessionLink> {
     const source = this.source;
-    if (!source) {
-      throw new EmbeddedError(
-        'ENV_NOT_READY',
-        'Telemetry capture is not available in this build of the server.',
-        {
-          remediation: ['Read the output with serial_read instead; it does not need telemetry.'],
-        },
-      );
-    }
     if (!SESSION_ID.test(sessionId)) {
       throw new EmbeddedError('INVALID_ARGUMENT', 'That is not a serial session id.', {
         remediation: ['Pass the sessionId that serial_open returned, such as session-1.'],
@@ -274,7 +265,7 @@ export class DashboardServer implements DashboardControl {
     const route = parts[4] ?? '';
     const source = this.source;
     const feed = this.feeds.get(sessionId);
-    if (!source || !feed) {
+    if (!feed) {
       respond(res, 404);
       return;
     }

@@ -11,9 +11,9 @@ real hardware.**
 
 | Level | What it covers |
 | --- | --- |
-| **Proven on real hardware** | On Windows only: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. Both were tested with serial read and write, and with an upload while a monitor was open. Nothing else. |
+| **Proven on real hardware** | Three boards. On Windows: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. On macOS: a Seeed XIAO ESP32-C3 through `arduino_upload`. Each was tested with serial read and write, and with an upload while a monitor was open. Nothing else. |
 | **Compiled for real, nothing flashed** | A real toolchain built for named targets on Windows: AVR, megaAVR, Renesas, SAMD, ESP8266, ESP32 through ESP32-P4, STM32F1, STM32F4, RP2040, RP2350 and Teensy. This is the list in `src/core/boards/support.ts`, and it means those targets, not every board in the family. |
-| **Never run** | probe-rs and picotool. Any run of the current code on Linux or macOS. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. The GitHub workflows. |
+| **Never run** | probe-rs and picotool. Any run of the current code on Linux. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. The GitHub workflows. |
 
 `esp_flash`, `stm32_flash`, `pio_upload` and `probe_flash` have not written to a real board.
 Their tests use scripted subprocesses and recorded or hand-written tool output.
@@ -36,7 +36,8 @@ level reached so far. [docs/boards.md](docs/boards.md) has the full matrix and i
 | megaAVR, Renesas (UNO R4), SAMD | `arduino` | `arduino_upload`, `pio_upload` | Compiled |
 | SAM | `arduino` | `arduino_upload`, `pio_upload` | Unproven |
 | Teensy | `arduino` | `arduino_upload`, `pio_upload` | Compiled |
-| ESP32, S2, S3, C2, C3, C5, C6, H2, P4 | `espidf`, and `arduino` for most | `esp_flash`, and `arduino_upload` or `pio_upload` for most | Compiled |
+| ESP32-C3 | `arduino`, `espidf` | `arduino_upload`, `esp_flash`, `pio_upload`, `mpy_put` | Hardware (XIAO ESP32-C3, `arduino_upload` only) |
+| ESP32, S2, S3, C2, C5, C6, H2, P4 | `espidf`, and `arduino` for most | `esp_flash`, and `arduino_upload` or `pio_upload` for most | Compiled |
 | ESP8266 | `arduino` | `arduino_upload`, `pio_upload`, `mpy_put` | Compiled |
 | STM32F1, F4 | `stm32` | `stm32_flash`, `arduino_upload`, `pio_upload`, `probe_flash` | Compiled |
 | STM32F3, F7, G4, L4 | `stm32` | `stm32_flash`, `arduino_upload`, `pio_upload`, `probe_flash` | Unproven |
@@ -53,7 +54,7 @@ level reached so far. [docs/boards.md](docs/boards.md) has the full matrix and i
 A board missing from the catalog is not necessarily unsupported. `arduino_search_boards`
 and `pio_boards` read the live lists, which are much longer.
 
-The server has 54 tools. [docs/tools.md](docs/tools.md) lists each one.
+The server has 58 tools. [docs/tools.md](docs/tools.md) lists each one.
 
 ## Quick start
 
@@ -124,24 +125,25 @@ macOS and Linux notes. None of those blocks is recorded as tested on that client
 ChatGPT on the web cannot use this server, because its connectors need a remote HTTPS
 endpoint. The ChatGPT desktop app can.
 
-**Too many tools.** 54 tools is more than the roughly 40 that some clients allow across
+**Too many tools.** 58 tools is more than the roughly 40 that some clients allow across
 all servers, and the extra tools are dropped without warning. Enable only what you use
 with `EMBEDDED_MCP_ADAPTERS`:
 
 | Value | Tools |
 | --- | --- |
-| `arduino` | 22 |
-| `arduino,espidf` | 29 |
-| `arduino,platformio` | 26 |
-| `espidf` | 15 |
-| `stm32,probe` | 18 |
-| `pico,micropython` | 16 |
-| `platformio` | 12 |
+| `arduino` | 26 |
+| `arduino,espidf` | 33 |
+| `arduino,platformio` | 30 |
+| `espidf` | 19 |
+| `stm32,probe` | 22 |
+| `pico,micropython` | 20 |
+| `platformio` | 16 |
 
-Eight tools are always on: `embedded_doctor`, `port_list`, `board_find` and the five
-`serial_*` tools. The ids are `arduino`, `espidf`, `stm32`, `platformio`, `pico`,
-`micropython`, `probe` and `rpi`. An unknown id is ignored, and if no id is valid every
-adapter is enabled, so check the spelling. `auto` or `all` also enables everything.
+Twelve tools are always on: `embedded_doctor`, `port_list`, `board_find`, the five
+`serial_*` tools and the four `telemetry_*` tools. The ids are `arduino`, `espidf`, `stm32`,
+`platformio`, `pico`, `micropython`, `probe` and `rpi`. An unknown id is ignored, and if no
+id is valid every adapter is enabled, so check the spelling. `auto` or `all` also enables
+everything.
 
 ## What each toolchain needs
 
@@ -163,8 +165,8 @@ install locations, and the doctor reports every place it looked.
 The full steps, USB drivers and permissions are in the guides for
 [Windows](docs/platforms/windows.md), [macOS](docs/platforms/macos.md),
 [Linux](docs/platforms/linux.md) and [Raspberry Pi](docs/platforms/raspberry-pi.md).
-Those guides say which steps were run and which were only read. The macOS, Linux and
-Raspberry Pi guides were not run at all.
+Those guides say which steps were run and which were only read. The macOS guide says
+what has run on a Mac. The Linux and Raspberry Pi guides were not run at all.
 
 ## Configuration
 

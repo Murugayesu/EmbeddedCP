@@ -64,6 +64,16 @@ describe('brltty rules', () => {
     expect(await readBrlttyRules(new FakeHostFs())).toBeUndefined();
   });
 
+  it('matches an FTDI rule written without the leading zero the kernel drops from PRODUCT', () => {
+    const rules = 'ENV{PRODUCT}=="403/6001/*", ENV{BRLTTY_BRAILLE_DRIVER}="bm"';
+    expect(brlttyRulesMatch(rules, '0403', '6001')).toBe(true);
+  });
+
+  it('does not match an id that merely contains the wanted digits', () => {
+    const rules = 'ENV{PRODUCT}=="1403/6001/*"\nENV{PRODUCT}=="403/60015/*"';
+    expect(brlttyRulesMatch(rules, '0403', '6001')).toBe(false);
+  });
+
   it('matches the CH340 and CP210x ids and no other', async () => {
     const rules = (await readBrlttyRules(await hostFs('sysfs-ch340-taken-by-brltty.json'))) ?? '';
     expect(brlttyRulesMatch(rules, '1a86', '7523')).toBe(true);
@@ -81,6 +91,11 @@ describe('detectSnaps', () => {
       undefined,
     ]);
     expect(found.map((f) => f.snap)).toEqual(['arduino-cli', 'node']);
+  });
+
+  it('names the snap, not its command, for /snap/bin/<snap>.<app>', () => {
+    const found = detectSnaps(linux, ['/snap/bin/chromium.chromedriver']);
+    expect(found.map((f) => f.snap)).toEqual(['chromium']);
   });
 
   it('notices a server started from inside a confined host', () => {

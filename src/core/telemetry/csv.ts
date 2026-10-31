@@ -1,0 +1,68 @@
+/**
+ * CSV export of telemetry samples, and the sample-rate estimate.
+ *
+ * Channel names come from a board or from JSON keys, so they are untrusted,
+ * and exported files get opened in spreadsheets. Header cells are therefore
+ * defused against formula evaluation as well as quoted per RFC 4180. Data
+ * cells are numbers and are written untouched: a negative reading must stay
+ * a number, not become text.
+ */
+
+import type { RecordBuffer } from './record-buffer.js';
+import type { TelemetrySample } from './types.js';
+
+const RATE_WINDOW = 100;
+const RATE_SCAN_RECORDS = 1000;
+const FORMULA_LEADERS = new Set(['=', '+', '-', '@', '\t', '\r']);
+
+function headerCell(text: string): string {
+  const first = text.charAt(0);
+  const safe = FORMULA_LEADERS.has(first) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+export function samplesToCsv(
+  samples: readonly TelemetrySample[],
+  channels: readonly string[],
+  units?: Record<string, string>,
+): string {
+  // The guard runs on the final text, so a unit cannot smuggle in a leading formula character.
+  const labelled = channels.map((channel) =>
+    units && Object.hasOwn(units, channel) && units[channel]
+      ? `${channel} (${units[channel]})`
+      : channel,
+  );
+  const rows = [['t_ms', ...labelled].map(headerCell).join(',')];
+  for (const sample of samples) {
+    const cells = channels.map((channel) => {
+      const value = Object.hasOwn(sample.values, channel) ? sample.values[channel] : undefined;
+      return typeof value === 'number' ? String(value) : '';
+    });
+    rows.push([String(sample.t), ...cells].join(','));
+  }
+  return `${rows.join('\n')}\n`;
+}
+
+/**
+ * Undefined when the rate cannot be known: several lines often share a
+ * millisecond because USB delivers them in batches, so a zero span says
+ * nothing about the rate. The walk is bounded so a log-heavy stream cannot
+ * make it scan the whole window.
+ */
+export function estimateRateHz(buffer: RecordBuffer): number | undefined {
+  let count = 0;
+  let newestT: number | undefined;
+  let oldestT: number | undefined;
+  const floor = Math.max(buffer.oldest, buffer.cursor - RATE_SCAN_RECORDS);
+  for (let c = buffer.cursor - 1; c >= floor && count < RATE_WINDOW; c--) {
+    const record = buffer.at(c);
+    if (record?.kind !== 'sample') continue;
+    if (newestT === undefined) newestT = record.sample.t;
+    oldestT = record.sample.t;
+    count += 1;
+  }
+  if (count < 2 || newestT === undefined || oldestT === undefined) return undefined;
+  const span = newestT - oldestT;
+  if (span <= 0) return undefined;
+  return Math.round(((count - 1) / span) * 1000 * 100) / 100;
+}

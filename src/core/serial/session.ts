@@ -29,6 +29,8 @@ import type {
   SessionEvent,
   SessionInfo,
   SessionState,
+  SessionTap,
+  SessionTapHandle,
 } from './types.js';
 
 /** Ceiling on a long poll, kept well under every client's own tool timeout. */
@@ -73,6 +75,7 @@ export class SerialSession {
   private readonly ring: RingBuffer;
   private readonly events: SessionEvent[] = [];
   private readonly waiters = new Set<() => void>();
+  private readonly taps = new Set<SessionTap>();
 
   private connection?: SerialConnection;
   /** Bumped on every reconnect so a late callback from an old handle is ignored. */
@@ -129,6 +132,24 @@ export class SerialSession {
     if (this.lastDataAt !== undefined) info.lastDataAt = this.lastDataAt;
     if (this.options.label !== undefined) info.label = this.options.label;
     return info;
+  }
+
+  tap(tap: SessionTap): SessionTapHandle {
+    this.taps.add(tap);
+    return {
+      info: () => this.info(),
+      touch: () => this.touch(),
+      buffered: () => this.ring.read().bytes,
+    };
+  }
+
+  /** Called when the session leaves its registry, so taps can free what they hold. */
+  retire(): void {
+    const taps = [...this.taps];
+    this.taps.clear();
+    for (const tap of taps) {
+      this.guardTap('onRetired', () => tap.onRetired?.());
+    }
   }
 
   async start(): Promise<void> {
@@ -247,7 +268,9 @@ export class SerialSession {
     connection.onData((chunk: Buffer) => {
       if (generation !== this.generation) return;
       this.ring.push(chunk);
-      this.lastDataAt = this.now();
+      const at = this.now();
+      this.lastDataAt = at;
+      for (const tap of [...this.taps]) this.guardTap('onData', () => tap.onData(chunk, at));
       this.wake();
     });
     connection.onClose((reason?: Error) => {
@@ -358,6 +381,22 @@ export class SerialSession {
       const trimmed = this.events.length - EVENT_LOG_LIMIT;
       this.events.splice(0, trimmed);
       this.eventsReturned = Math.max(0, this.eventsReturned - trimmed);
+    }
+    for (const tap of [...this.taps]) {
+      this.guardTap('onEvent', () => tap.onEvent?.(event, this.state));
+    }
+  }
+
+  /** A faulty observer must not be able to break the serial path it observes. */
+  private guardTap(hook: string, call: () => void): void {
+    try {
+      call();
+    } catch (err) {
+      this.logger.debug('a session tap threw', {
+        sessionId: this.id,
+        hook,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 

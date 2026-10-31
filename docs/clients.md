@@ -124,7 +124,7 @@ for everything else. This server marks its tools accordingly.
 on Linux and macOS.
 
 Cursor is reported to cap the total number of tools across all servers at around
-forty, silently dropping the rest. This server has 53, so it can exceed that cap by
+forty, silently dropping the rest. This server has 57, so it can exceed that cap by
 itself. Set `EMBEDDED_MCP_ADAPTERS` to the toolchains you use:
 
 ```json
@@ -145,15 +145,15 @@ itself. Set `EMBEDDED_MCP_ADAPTERS` to the toolchains you use:
 
 | `EMBEDDED_MCP_ADAPTERS` | Tools |
 | --- | --- |
-| `arduino` | 22 |
-| `arduino,espidf` | 29 |
-| `arduino,platformio` | 26 |
-| `espidf` | 15 |
-| `stm32,probe` | 18 |
-| `pico,micropython` | 16 |
-| `platformio` | 12 |
+| `arduino` | 26 |
+| `arduino,espidf` | 33 |
+| `arduino,platformio` | 30 |
+| `espidf` | 19 |
+| `stm32,probe` | 22 |
+| `pico,micropython` | 20 |
+| `platformio` | 16 |
 
-The count includes the eight tools that are always on. The cap covers every server you
+The count includes the twelve tools that are always on. The cap covers every server you
 have installed, so leave room for the others. An unknown id is ignored, and if no id is
 valid every adapter is enabled. The valid ids are `arduino`, `espidf`, `stm32`,
 `platformio`, `pico`, `micropython`, `probe` and `rpi`.
@@ -240,7 +240,7 @@ same file through "View raw config".
 }
 ```
 
-Windsurf allows a hundred tools in total across all servers. This server's 54 count
+Windsurf allows a hundred tools in total across all servers. This server's 58 count
 toward that.
 
 ## Zed

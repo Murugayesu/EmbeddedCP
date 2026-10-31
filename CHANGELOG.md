@@ -11,16 +11,44 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `telemetry_dashboard`: a live chart of a serial session, served to the browser from
   `127.0.0.1` behind a per-start token, with no external assets. The confirmation gate can now
-  differ per call, so `start` needs `confirm: true` while `stop` and `status` do not.
+  differ per call, so `start` needs `confirm: true` while `stop` and `status` do not. 58 tools.
+- Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
+  turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
+  `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
+  scripted serial backend, never on a board.
+- Telemetry reads trailing units such as `temp:21.5C`, `v=3.3V` and `12.5 ms`, and reports them
+  per channel in `units`. Units come from a fixed list, so `12345 bytes` stays a log line.
+
+### Changed
+
+- The allowed-root check moved from the Arduino adapter to `src/core/paths.ts`.
+
+### Fixed
+
+- `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
+  ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
+  port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.
+- macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even
+  with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
+  named after a one-digit location, and can identify a board with no native serial binding.
+- macOS: two hosts could keep port locks in different folders, because `TMPDIR` does not
+  always reach the server. Locks now live under `/tmp`, as they do on Linux. Set
+  `EMBEDDED_MCP_LOCK_DIR` to use another folder.
+- macOS: tools installed with `pip` into the python.org Python are found without `PATH`,
+  and so is OpenOCD from the Apple-silicon build of STM32CubeIDE. Neither has been seen
+  with those tools installed.
+- Linux, from reading the code and not yet run there: brltty is detected for USB ids with
+  a leading zero such as FTDI's, snap advice names the snap and not its command, and
+  plugdev advice covers Arch and Fedora, which have no such group.
 
 ## [0.1.0] - 2026-10-31
 
 
-Only two boards have been flashed on real hardware, both on Windows: an Arduino UNO R3
-through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`.
-Everything else below is covered by tests, or by real builds on Windows for the targets in
-`docs/boards.md`. The current code has never run on Linux or macOS, and the GitHub workflows
-have never run.
+Only three boards have been flashed on real hardware: on Windows, an Arduino UNO R3
+through `arduino_upload` and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`;
+on macOS, a Seeed XIAO ESP32-C3 through `arduino_upload`. Everything else below is covered
+by tests, or by real builds for the targets in `docs/boards.md`. The current code has never
+run on Linux, and the GitHub workflows have never run.
 
 ### Added
 

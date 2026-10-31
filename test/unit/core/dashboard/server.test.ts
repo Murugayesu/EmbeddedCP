@@ -22,19 +22,19 @@ import {
 import type { DashboardBatch, DashboardSnapshot } from '../../../../src/core/dashboard/types.js';
 import { EmbeddedError } from '../../../../src/core/errors.js';
 import { silentLogger } from '../../../../src/core/logging.js';
+import type { SessionState } from '../../../../src/core/serial/types.js';
 import type {
   TelemetryReadResult,
   TelemetrySample,
   TelemetrySource,
-  TelemetryState,
   TelemetryUpdate,
-} from '../../../../src/core/telemetry/types.js';
+} from '../../../../src/core/telemetry/index.js';
 
 type FakeRecord = { sample: TelemetrySample } | { line: string };
 
 interface FakeSession {
   records: FakeRecord[];
-  state: TelemetryState;
+  state: SessionState;
   subscribers: Set<(update: TelemetryUpdate) => void>;
 }
 
@@ -60,7 +60,7 @@ class FakeSource implements TelemetrySource {
     this.notify(id, [], [text]);
   }
 
-  setState(id: string, state: TelemetryState): void {
+  setState(id: string, state: SessionState): void {
     this.need(id).state = state;
     this.notify(id, [], []);
   }
@@ -262,14 +262,6 @@ describe('lifecycle', () => {
   it('binds nothing when constructed', () => {
     const { server } = setup();
     expect(server.status()).toMatchObject({ running: false, sessions: [], clients: 0 });
-  });
-
-  it('refuses to start without a telemetry source and says how to fix it', async () => {
-    const server = new DashboardServer({ logger: silentLogger() });
-    const err = await server.start('session-1').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(EmbeddedError);
-    expect((err as EmbeddedError).code).toBe('ENV_NOT_READY');
-    expect((err as EmbeddedError).remediation?.length).toBeGreaterThan(0);
   });
 
   it('rejects session ids that would need percent-encoding', async () => {

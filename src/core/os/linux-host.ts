@@ -77,11 +77,16 @@ async function ruleFiles(hostFs: HostFs): Promise<string[]> {
 /**
  * Whether installed brltty udev rules name this device. Debian's
  * `85-brltty.rules` spells them `ENV{PRODUCT}=="1a86/7523/*"`, with a comment
- * above each in the `1A86:7523` form, so both are accepted. [R]
+ * above each in the `1A86:7523` form, so both are accepted. The kernel writes
+ * `PRODUCT` without leading zeros, so FTDI's `0403:6001` is `403/6001` there. [R]
  */
 export function brlttyRulesMatch(text: string, vendorId: string, productId: string): boolean {
-  const lower = text.toLowerCase();
-  return lower.includes(`${vendorId}/${productId}/`) || lower.includes(`${vendorId}:${productId}`);
+  const bare = (id: string) => id.toLowerCase().replace(/^0+(?=.)/, '');
+  const [vendor, product] = [bare(vendorId), bare(productId)];
+  if (!/^[0-9a-f]+$/.test(vendor) || !/^[0-9a-f]+$/.test(product)) return false;
+  // Lookarounds stop `403/6001` matching inside `1403/6001` or `403/60015`.
+  const pattern = new RegExp(`(?<![0-9a-f])0*${vendor}[/:]0*${product}(?![0-9a-f])`);
+  return pattern.test(text.toLowerCase());
 }
 
 /** The combined text of every brltty rule file, or undefined when brltty is not installed. */
@@ -134,7 +139,7 @@ export interface SnapFinding {
   path: string;
 }
 
-const SNAP_PATH = /^\/snap\/(?:bin\/([^/]+)|([^/]+)\/)/;
+const SNAP_PATH = /^\/snap\/(?:bin\/([^/.]+)|([^/]+)\/)/;
 
 /**
  * Programs that came from a snap. The `node` snap is classic and fine, but this

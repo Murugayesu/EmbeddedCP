@@ -22,15 +22,16 @@ import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
 import { NativeSerialBackend } from './core/serial/backends/native.js';
 import { SerialPortEnumerator } from './core/serial/enumerator.js';
 import { SerialSessionManager } from './core/serial/manager.js';
-import type { TelemetrySource } from './core/telemetry/types.js';
+import { TelemetryHub } from './core/telemetry/index.js';
 import { ARDUINO_CLI } from './core/toolchain/candidates.js';
 import { ToolchainLocator } from './core/toolchain/locator.js';
 import { createRegistrar } from './mcp/registrar.js';
 import { registerBoardTools } from './tools/boards.js';
-import { registerDashboardTools } from './tools/dashboard.js';
+import { captureWith, registerDashboardTools } from './tools/dashboard.js';
 import { registerDoctorTools } from './tools/doctor.js';
 import { registerPortTools } from './tools/ports.js';
 import { registerSerialTools } from './tools/serial.js';
+import { registerTelemetryTools } from './tools/telemetry.js';
 
 export const SERVER_NAME = 'embedded-mcp';
 
@@ -40,7 +41,6 @@ export interface ServerDeps {
   logger: Logger;
   version: string;
   runner?: ProcessRunner & { spawnLongLived?: unknown };
-  telemetry?: TelemetrySource;
 }
 
 export interface ServerContext {
@@ -52,6 +52,8 @@ export interface ServerContext {
   locator: ToolchainLocator;
   enumerator: SerialPortEnumerator;
   sessions: SerialSessionManager;
+  /** One hub for the process: it taps sessions, so it must share their lifetime. */
+  telemetry: TelemetryHub;
   ports: PortCoordinator;
   nativeSerial: NativeSerialBackend;
   dashboard: DashboardServer;
@@ -88,6 +90,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     backends: [nativeSerial, cliMonitor],
     autoSweep: true,
   });
+  const telemetry = new TelemetryHub({ sessions, logger: deps.logger });
 
   const locks = new PortLockFiles({ os: deps.os, logger: deps.logger, dir: deps.config.lockDir });
   const ports = new PortCoordinator({
@@ -97,7 +100,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     locks,
   });
 
-  const dashboard = new DashboardServer({ source: deps.telemetry, logger: deps.logger });
+  const dashboard = new DashboardServer({ source: telemetry, logger: deps.logger });
 
   const adapters = enabledAdapters(deps.config);
   const adapterContext: AdapterContext = {
@@ -121,6 +124,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     locator,
     enumerator,
     sessions,
+    telemetry,
     ports,
     nativeSerial,
     dashboard,
@@ -184,12 +188,19 @@ export function createServer(ctx: ServerContext): McpServer {
   });
   registerPortTools(reg, { enumerator: ctx.enumerator });
   registerBoardTools(reg, { os: ctx.os });
-  registerSerialTools(reg, { sessions: ctx.sessions, config: ctx.config });
+  registerSerialTools(reg, {
+    sessions: ctx.sessions,
+    config: ctx.config,
+    telemetry: ctx.telemetry,
+    enumerator: ctx.enumerator,
+  });
+  registerTelemetryTools(reg, { telemetry: ctx.telemetry, config: ctx.config });
   registerDashboardTools(reg, {
     dashboard: ctx.dashboard,
     os: ctx.os,
     runner: ctx.runner,
     locate: (spec) => ctx.locator.locate(spec),
+    ensureCapture: captureWith(ctx.telemetry),
   });
 
   for (const adapter of ctx.adapters) {

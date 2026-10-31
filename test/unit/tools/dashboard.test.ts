@@ -51,16 +51,20 @@ function setup(platform: 'darwin' | 'linux' = 'darwin', openerCode = 0) {
   const dash = fakeDashboard();
   const runner = new FakeProcessRunner().default({ code: openerCode, stderr: 'boom' });
   const locate = async (_spec: ToolSpec): Promise<LocatedTool | undefined> => undefined;
+  const captured: string[] = [];
   registerDashboardTools(reg, {
     dashboard: dash.control,
     os: buildOsInfo(platform),
     runner,
     locate,
+    ensureCapture: (sessionId) => {
+      captured.push(sessionId);
+    },
     graceMs: 30,
   });
   const tool = fake.tools.get('telemetry_dashboard');
   if (!tool) throw new Error('the tool was not registered');
-  return { tool, dash, runner };
+  return { tool, dash, runner, captured };
 }
 
 interface Structured {
@@ -103,6 +107,21 @@ describe('telemetry_dashboard', () => {
     expect(body.data?.url).toBe(URL_A);
     expect((result.content[0]?.text ?? '').split('\n')).toContain(URL_A);
     expect(dash.calls.start).toEqual(['s1']);
+  });
+
+  it('begins parsing before it serves, so a page never waits on a stopped parser', async () => {
+    const { tool, dash, captured } = setup();
+    await tool.call({ action: 'start', sessionId: 'session-1', confirm: true });
+    expect(captured).toEqual(['session-1']);
+    expect(dash.calls.start).toEqual(['session-1']);
+  });
+
+  it('touches no parser on a refused start, a status or a stop', async () => {
+    const { tool, captured } = setup();
+    await tool.call({ action: 'start', sessionId: 'session-1' });
+    await tool.call({ action: 'status' });
+    await tool.call({ action: 'stop' });
+    expect(captured).toEqual([]);
   });
 
   it('returns the same link when start is repeated', async () => {

@@ -7,12 +7,25 @@
 const unsigned long kBannerIntervalMs = 1000;
 const unsigned long kSerialBaud = 115200;
 
+// Some boards have no user LED and their variant defines no LED_BUILTIN (the
+// Seeed XIAO ESP32-C3 is one). The LED is only a courtesy, so it is skipped
+// there rather than failing the compile.
+#ifdef LED_BUILTIN
+const bool kHasLed = true;
+const int kLedPin = LED_BUILTIN;
+#else
+const bool kHasLed = false;
+const int kLedPin = -1;
+#endif
+
 unsigned long lastBannerMs = 0;
 String pending = "";
 
 void setup() {
   Serial.begin(kSerialBaud);
-  pinMode(LED_BUILTIN, OUTPUT);
+  if (kHasLed) {
+    pinMode(kLedPin, OUTPUT);
+  }
 }
 
 void loop() {
@@ -21,7 +34,9 @@ void loop() {
     lastBannerMs = now;
     Serial.print("embedded-mcp serial-echo ready uptime=");
     Serial.println(now / 1000);
-    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+    if (kHasLed) {
+      digitalWrite(kLedPin, !digitalRead(kLedPin));
+    }
   }
 
   while (Serial.available() > 0) {

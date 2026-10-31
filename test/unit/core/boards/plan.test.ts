@@ -121,11 +121,11 @@ describe('what to install', () => {
 describe('verification status', () => {
   const level = (id: string) => planFor(board(id), 'win32').verification.level;
 
-  it('claims hardware proof only for the two boards actually flashed', () => {
+  it('claims hardware proof only for the three boards actually flashed', () => {
     const proven = BOARD_CATALOG.filter(
       (b) => planFor(b, 'win32').verification.level === 'hardware',
     );
-    expect(proven.map((b) => b.id)).toEqual(['arduino-uno', 'xiao-rp2040']);
+    expect(proven.map((b) => b.id).sort()).toEqual(['arduino-uno', 'xiao-esp32c3', 'xiao-rp2040']);
   });
 
   it('does not let another board inherit the UNO’s upload', () => {
@@ -144,8 +144,12 @@ describe('verification status', () => {
 
   it('counts an ESP-IDF build for every board on that chip, since it builds per chip', () => {
     expect(level('esp32-c3-devkitm')).toBe('compiled');
-    expect(level('xiao-esp32c3')).toBe('compiled');
     expect(level('esp32-h2-devkitm')).toBe('compiled');
+  });
+
+  it('does not let another C3 board inherit the XIAO ESP32-C3 upload', () => {
+    expect(level('xiao-esp32c3')).toBe('hardware');
+    expect(level('esp32-c3-devkitm')).toBe('compiled');
   });
 
   it('marks boards nobody has built as unproven', () => {

@@ -21,12 +21,12 @@
  * after them.
  */
 
+import type { SessionState } from '../serial/types.js';
 import type {
-  TelemetryParser,
+  TelemetryParserKind,
   TelemetryReadResult,
   TelemetrySample,
-  TelemetryState,
-} from '../telemetry/types.js';
+} from '../telemetry/index.js';
 
 /**
  * The buffered session, for a page that arrives late.
@@ -51,11 +51,11 @@ export interface DashboardBatch {
 }
 
 export interface DashboardStateChange {
-  state: TelemetryState;
+  state: SessionState;
   /** Empty until the format has been detected: show the waiting state. */
   channels: string[];
   /** Meaningless while `channels` is empty, because it reads `csv` until detection locks. */
-  parser: TelemetryParser;
+  parser: TelemetryParserKind;
   sampleRateHz?: number;
 }
 

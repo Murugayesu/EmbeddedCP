@@ -15,7 +15,7 @@
  */
 
 import type { OsInfo } from '../../core/os/platform.js';
-import { venvScriptsDir } from '../../core/toolchain/install-roots.js';
+import { pythonFrameworkBinDirs, venvScriptsDir } from '../../core/toolchain/install-roots.js';
 import type { ToolSpec } from '../../core/toolchain/locator.js';
 
 const BINARIES = ['pio', 'platformio'];
@@ -73,6 +73,8 @@ function candidates(os: OsInfo): string[] {
     '/usr/local/bin',
     '/home/linuxbrew/.linuxbrew/bin',
     '/usr/bin',
+    // A plain `pip install platformio` into the python.org build leaves pio here. [R]
+    ...pythonFrameworkBinDirs(os),
   ].flatMap((dir) => inDir(os, dir));
 }
 
