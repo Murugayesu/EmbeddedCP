@@ -263,26 +263,35 @@ try {
     const r = await call('serial_close', { sessionId: sid });
     return { ok: r.ok, code: r.error?.code };
   });
-  await step('serial_open with dtr:false does not reset: uptime keeps counting', async () => {
-    const r = await call('serial_open', {
-      port: PORT,
-      baud: 115_200,
-      dtr: false,
-      rts: false,
-      label: 'no-reset',
-    });
-    const s = ((r.data?.session as Any)?.sessionId as string) ?? '';
-    if (!s) return { ok: false, code: r.error?.code, note: r.text.slice(0, 200) };
-    const rd = await call('serial_read', { sessionId: s, waitMs: 4000, until: 'up:(\\d+\\.\\d)' });
-    const up = Number.parseFloat(
-      (rd.data?.matched as Any)?.line?.toString().match(/up:(\d+\.\d)/)?.[1] ?? 'NaN',
-    );
-    await call('serial_close', { sessionId: s });
-    return {
-      ok: Number.isFinite(up) && up > 15,
-      note: `uptime=${up}s resetLikely=${r.data?.resetLikely}`,
-    };
-  });
+  await step(
+    'serial_open with dtr:false still resets a USB-Serial-JTAG board, and says so',
+    async () => {
+      const r = await call('serial_open', {
+        port: PORT,
+        baud: 115_200,
+        dtr: false,
+        rts: false,
+        label: 'no-reset',
+      });
+      const s = ((r.data?.session as Any)?.sessionId as string) ?? '';
+      if (!s) return { ok: false, code: r.error?.code, note: r.text.slice(0, 200) };
+      const rd = await call('serial_read', {
+        sessionId: s,
+        waitMs: 4000,
+        until: 'up:(\\d+\\.\\d)',
+      });
+      const up = Number.parseFloat(
+        (rd.data?.matched as Any)?.line?.toString().match(/up:(\d+\.\d)/)?.[1] ?? 'NaN',
+      );
+      await call('serial_close', { sessionId: s });
+      // Seen on the XIAO: the host open resets the chip whatever DTR says, so the
+      // honest report is resetLikely true with a reason, and a small uptime.
+      return {
+        ok: Number.isFinite(up) && up < 15 && r.data?.resetLikely === true,
+        note: `uptime=${up}s resetLikely=${r.data?.resetLikely} reason=${r.data?.resetReason}`,
+      };
+    },
+  );
 
   // ---- throughput: Firehose at 921600 ---------------------------------------
   await step('arduino_upload Firehose (921600 baud sketch) via arduino_upload', async () => {
