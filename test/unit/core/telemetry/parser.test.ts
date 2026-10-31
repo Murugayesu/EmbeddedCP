@@ -468,6 +468,167 @@ describe('hostile input', () => {
   });
 });
 
+describe('units', () => {
+  it('counts columns rather than tokens against the channel limit', () => {
+    const line = Array.from({ length: 40 }, (_, i) => `${i} ms`).join(' ');
+    const [sample] = samplesOf(forced('csv', line));
+    expect(Object.keys(sample?.values ?? {})).toHaveLength(40);
+  });
+
+  it('reads a fixture of labelled lines with units and keeps banner lines as logs', () => {
+    const r = runFixture('units.txt');
+    expect(r.samples).toHaveLength(5);
+    expect(r.logs).toEqual(['Booting sensor node', 'Free heap: 12345 bytes', '2 sensors found']);
+    expect(r.samples[0]?.values).toEqual({ temp: 21.5, hum: 40 });
+    for (const sample of r.samples) expect(sample.units).toEqual({ temp: 'C', hum: '%' });
+  });
+
+  it.each([
+    ['temp:21.5C', { temp: 'C' }, { temp: 21.5 }],
+    ['temp: 21.5 C, hum: 40 %', { temp: 'C', hum: '%' }, { temp: 21.5, hum: 40 }],
+    ['v=3.3V', { v: 'V' }, { v: 3.3 }],
+    ['a:1 b:2', undefined, { a: 1, b: 2 }],
+    ['a:1 Sensor 2:5', undefined, { a: 1, 'Sensor 2': 5 }],
+    ['a:1 V:2', undefined, { a: 1, V: 2 }],
+    ['V = 3.3 A = 0.5 W = 1.6', undefined, { V: 3.3, A: 0.5, W: 1.6 }],
+    ['V : 3.3 A : 0.5', undefined, { V: 3.3, A: 0.5 }],
+    ['val:1 min : 2', undefined, { val: 1, min: 2 }],
+    ['V = 3.3 V A = 0.5 A', { V: 'V', A: 'A' }, { V: 3.3, A: 0.5 }],
+    ['t:1e3V', { t: 'V' }, { t: 1000 }],
+    ['a:nanV b:2', { a: 'V' }, { a: null, b: 2 }],
+  ])('labelled %j', (line, units, values) => {
+    const [sample] = samplesOf(forced('labelled', line));
+    expect(sample?.values).toEqual(values);
+    expect(sample?.units).toEqual(units);
+    if (units === undefined) expect(sample).not.toHaveProperty('units');
+  });
+
+  it('does not take a unit across a comma in a labelled line', () => {
+    expect(forced('labelled', 'a:1, V')).toEqual([{ kind: 'log', t: 0, line: 'a:1, V' }]);
+  });
+
+  it.each([
+    ['21.5C,40%', { ch0: 'C', ch1: '%' }, { ch0: 21.5, ch1: 40 }],
+    ['21.5 C,40 %', { ch0: 'C', ch1: '%' }, { ch0: 21.5, ch1: 40 }],
+    ['21.5 C\t40 %', { ch0: 'C', ch1: '%' }, { ch0: 21.5, ch1: 40 }],
+    ['12.5 ms', { ch0: 'ms' }, { ch0: 12.5 }],
+    ['12.5 ms 3.3 V', { ch0: 'ms', ch1: 'V' }, { ch0: 12.5, ch1: 3.3 }],
+    ['12.5ms 3.3V', { ch0: 'ms', ch1: 'V' }, { ch0: 12.5, ch1: 3.3 }],
+    ['1e3V', { ch0: 'V' }, { ch0: 1000 }],
+    ['1.5e3', undefined, { ch0: 1500 }],
+    ['1 2 3', undefined, { ch0: 1, ch1: 2, ch2: 3 }],
+    ['nan V, 2', { ch0: 'V' }, { ch0: null, ch1: 2 }],
+    ['5 m/s², 2 °C', { ch0: 'm/s²', ch1: '°C' }, { ch0: 5, ch1: 2 }],
+  ])('csv %j', (line, units, values) => {
+    const [sample] = samplesOf(forced('csv', line));
+    expect(sample?.values).toEqual(values);
+    expect(sample?.units).toEqual(units);
+  });
+
+  it.each([
+    'V 12',
+    '12 V V',
+    '5eV',
+    '5 a day',
+    '5 in queue',
+    '5 errors',
+    '3 retries',
+    '2 sensors found',
+    'Free heap: 12345 bytes',
+    '12345 bytes',
+    '0x3f V',
+    '2024-01-02',
+    '12:34:56',
+    'V',
+    'nan V',
+  ])('keeps %j a log line in csv mode', (line) => {
+    expect(samplesOf(forced('csv', line))).toEqual([]);
+  });
+
+  it.each(['id:12ab', 'Build:2021a', 'Free heap: 12345 bytes', 'n:5 a day', 'Time: 12:34:56'])(
+    'keeps %j a log line in labelled mode',
+    (line) => {
+      expect(samplesOf(forced('labelled', line))).toEqual([]);
+    },
+  );
+
+  it('keeps "Free heap: 12345 bytes" a log line in auto mode', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, ['Free heap: 12345 bytes', 'Free heap: 12344 bytes']);
+    expect(samplesOf(out)).toEqual([]);
+    expect(logsOf(out)).toHaveLength(2);
+  });
+
+  it('names a unit after the header column it sits under', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, ['temp,hum', '21.5C,40%']);
+    expect(samplesOf(out)[0]).toEqual({
+      kind: 'sample',
+      t: 1,
+      values: { temp: 21.5, hum: 40 },
+      units: { temp: 'C', hum: '%' },
+    });
+  });
+
+  it('names a unit after an explicit channel name', () => {
+    const p = new TelemetryLineParser({ parser: 'csv', channelNames: ['dt'] });
+    expect(samplesOf(p.feed('12.5 ms', 0))[0]?.units).toEqual({ dt: 'ms' });
+  });
+
+  it('keeps an own __proto__ units entry without touching the prototype', () => {
+    const [sample] = samplesOf(forced('labelled', '__proto__:1V'));
+    expect(Object.hasOwn(sample?.units ?? {}, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(sample?.units)).toBe(Object.prototype);
+  });
+
+  it('ignores json string values, so a unit string never becomes a unit', () => {
+    const [sample] = samplesOf(forced('json', '{"temp":21.5,"unit":"C"}'));
+    expect(sample).toEqual({ kind: 'sample', t: 0, values: { temp: 21.5 } });
+  });
+
+  it('lets matching units confirm a csv shape', () => {
+    const out = feedAll(new TelemetryLineParser(), ['12.5 ms', '13.1 ms']);
+    expect(samplesOf(out)).toHaveLength(2);
+    expect(samplesOf(out)[1]?.units).toEqual({ ch0: 'ms' });
+  });
+
+  it('does not let a csv line with different units confirm another', () => {
+    const p = new TelemetryLineParser();
+    expect(samplesOf(feedAll(p, ['12 ms', '3 V']))).toEqual([]);
+    expect(p.parser).toBeUndefined();
+  });
+
+  it('fits a locked csv line of the same width even when its units differ', () => {
+    const p = new TelemetryLineParser();
+    feedAll(p, ['12.5 ms', '13.1 ms']);
+    expect(samplesOf(p.feed('1.2 s', 9))[0]?.units).toEqual({ ch0: 's' });
+  });
+
+  it('keeps the same-names rule for labelled candidates whatever the units', () => {
+    const out = feedAll(new TelemetryLineParser(), ['a:1V', 'a:2A']);
+    expect(samplesOf(out)).toHaveLength(2);
+  });
+
+  it('finishes 4 KiB lines of digits and of unit-like text quickly', () => {
+    const lines = [
+      '1'.repeat(4096),
+      `${'1'.repeat(4095)}V`,
+      `${'1 '.repeat(2047)}V`,
+      `${'1 V '.repeat(1000)}`,
+      `1,${'m/s'.repeat(1365)}`,
+      `a:1${' '.repeat(4000)}V`,
+      'a:1 '.repeat(1000),
+      `${'V'.repeat(4096)}`,
+      `1${'e'.repeat(4000)}`,
+    ];
+    const started = performance.now();
+    for (const kind of [undefined, 'csv', 'labelled'] as const) {
+      feedAll(new TelemetryLineParser(kind ? { parser: kind } : {}), lines);
+    }
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+});
+
 describe('validateTelemetryOptions', () => {
   it('accepts no names, a forced kind, and valid names', () => {
     expect(() => validateTelemetryOptions({})).not.toThrow();

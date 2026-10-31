@@ -259,6 +259,48 @@ describe('channels named after inherited properties', () => {
   });
 });
 
+describe('units in tool output', () => {
+  const UNIT_LINES = 'temp:21.5C hum:40%\ntemp:20.1C hum:41%\ntemp:22.3C hum:42%\n';
+
+  it('shows the unit in each channel summary line and keeps the row header plain', async () => {
+    const { call, text, backend, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId });
+    backend.latest().emit(UNIT_LINES);
+    const summary = text(await call('telemetry_read', { sessionId }));
+    expect(summary).toContain('temp: last 22.3 C, min 20.1 C, max 22.3 C');
+    expect(summary).toContain('hum: last 42 %, min 40 %, max 42 %');
+    expect(summary).toContain('t,temp,hum');
+  });
+
+  it('carries units on the wire only when a unit was printed', async () => {
+    const { call, data, backend, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId });
+    backend.latest().emit(UNIT_LINES);
+    const read = data<TelemetryReadResult>(await call('telemetry_read', { sessionId }));
+    expect(read.units).toEqual({ temp: 'C', hum: '%' });
+  });
+
+  it('puts the unit in the exported header cell', async () => {
+    const { call, backend, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId });
+    backend.latest().emit(UNIT_LINES);
+    const file = path.join(root, 'units.csv');
+    await call('telemetry_export', { sessionId, path: file, confirm: true });
+    const header = (await fs.readFile(file, 'utf8')).split('\n')[0];
+    expect(header).toBe('t_ms,temp (C),hum (%)');
+  });
+
+  it('describes trailing units in the start description', () => {
+    const { fake } = setup();
+    const description = fake.tools.get('telemetry_start')?.config.description ?? '';
+    expect(description).toContain('21.5C');
+    expect(description).toContain('12.5 ms');
+  });
+});
+
 describe('telemetry_export', () => {
   async function withSamples() {
     const ctx = setup();

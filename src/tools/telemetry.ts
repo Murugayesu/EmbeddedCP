@@ -52,7 +52,8 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       'already buffered. It auto-detects CSV, label:value and JSON lines. Two matching lines ' +
       'are needed to confirm a shape, so the first sample can appear a line late. Pass parser ' +
       'to force one, or channelNames to name CSV columns. serial_read is unaffected. Read ' +
-      'samples with telemetry_read.',
+      'samples with telemetry_read. Trailing units such as 21.5C or 12.5 ms are read and kept ' +
+      'per channel.',
     // Changes server state only; parsing bytes already arriving needs no prompt.
     annotations: { readOnlyHint: false, idempotentHint: true },
     input: z.object({
@@ -193,7 +194,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         label: 'export file',
         mustExist: false,
       });
-      const { samples, channels, dropped } = deps.telemetry.retained(
+      const { samples, channels, dropped, units } = deps.telemetry.retained(
         args.sessionId,
         args.sinceSample,
       );
@@ -204,7 +205,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
           ],
         });
       }
-      const csv = samplesToCsv(samples, channels);
+      const csv = samplesToCsv(samples, channels, units);
       await fs.mkdir(path.dirname(file), { recursive: true });
       try {
         // `wx` never overwrites, and O_EXCL also refuses a dangling symlink
@@ -251,7 +252,7 @@ function summarizeRead(data: TelemetryReadResult): string {
       );
     }
   } else {
-    for (const channel of data.channels) out.push(channelStats(channel, data.samples));
+    for (const channel of data.channels) out.push(channelStats(channel, data.samples, data.units));
     out.push('', `t,${data.channels.join(',')}`);
     for (const sample of data.samples.slice(-SUMMARY_ROWS)) {
       // hasOwn because a board can name a channel `constructor`, which every object inherits.
@@ -267,7 +268,11 @@ function summarizeRead(data: TelemetryReadResult): string {
   return out.join('\n');
 }
 
-function channelStats(channel: string, samples: TelemetrySample[]): string {
+function channelStats(
+  channel: string,
+  samples: TelemetrySample[],
+  units: Record<string, string> | undefined,
+): string {
   const values: number[] = [];
   for (const sample of samples) {
     const v = sample.values[channel];
@@ -282,5 +287,6 @@ function channelStats(channel: string, samples: TelemetrySample[]): string {
     if (v < min) min = v;
     if (v > max) max = v;
   }
-  return `${channel}: last ${last}, min ${min}, max ${max}`;
+  const unit = units && Object.hasOwn(units, channel) ? ` ${units[channel]}` : '';
+  return `${channel}: last ${last}${unit}, min ${min}${unit}, max ${max}${unit}`;
 }

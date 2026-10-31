@@ -1,0 +1,8 @@
+Booting sensor node
+temp: 21.5 C, hum: 40 %
+temp: 21.6 C, hum: 41 %
+Free heap: 12345 bytes
+temp:21.7C hum:41%
+temp=21.8C,hum=42%
+2 sensors found
+temp: 21.9 C, hum: 42 %

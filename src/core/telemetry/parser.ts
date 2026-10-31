@@ -12,12 +12,21 @@
  * held lines, which keep their original arrival time. A candidate expires after
  * MAX_HOLD_LINES lines of any kind, so a stray number cannot hide for long.
  *
+ * A value may carry a trailing unit ("21.5C", "3.3V", "12.5 ms"), which is kept
+ * per channel and not folded into the number. Only units on a fixed whitelist
+ * count (see units.ts), so "12345 bytes" or "5 errors" is still a log line. In a
+ * space separated line a whitelisted token after a value joins that value instead
+ * of being a column of its own. In auto mode the units of a CSV line are part of
+ * its shape: "12.5 ms" then "13.1 ms" confirm each other, "12 ms" then "3 V" do
+ * not. Once a shape is locked, a line of the same width fits whatever its units.
+ *
  * Scanning is by hand with indexOf rather than regex backtracking, so a hostile
  * 4 KiB line costs linear time.
  */
 
 import { EmbeddedError } from '../errors.js';
 import type { ParsedLine, TelemetryOptions, TelemetryParserKind } from './types.js';
+import { isUnit, splitValueToken } from './units.js';
 
 export const MAX_CHANNELS = 64;
 export const MAX_NAME_CHARS = 64;
@@ -29,10 +38,16 @@ const RELOCK_LINES = 3;
 const MAX_HOLD_LINES = 16;
 
 type Value = number | null;
+type Unit = string | undefined;
+
+interface Parsed {
+  value: Value;
+  unit: Unit;
+}
 
 type Reading =
-  | { kind: 'csv'; fields: Value[] }
-  | { kind: 'labelled' | 'json'; names: string[]; values: Value[] };
+  | { kind: 'csv'; fields: Value[]; units: Unit[] }
+  | { kind: 'labelled' | 'json'; names: string[]; values: Value[]; units: Unit[] };
 
 type Shape = { kind: 'csv'; arity: number } | { kind: 'labelled' } | { kind: 'json' };
 
@@ -48,11 +63,6 @@ interface Candidate {
   startedAt: number;
 }
 
-// Written without an ambiguous `\d+\.?\d*` so a long digit run cannot backtrack.
-const NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-// [R] Arduino's Serial.print(float) prints these for non-finite values, per its
-// Print.cpp. Not yet seen from a real board.
-const NULL_TOKENS = new Set(['nan', 'inf', '+inf', '-inf', 'ovf']);
 // Must start with a letter so a name cannot begin with = + - @, which a
 // spreadsheet would run as a formula once the data is exported.
 const NAME_RE = /^[\p{L}_][\p{L}\p{N}_ .%/()[\]#°-]*$/u;
@@ -86,13 +96,27 @@ function trimSpaces(text: string): string {
   return text.slice(start, end);
 }
 
-function parseToken(token: string): Value | typeof NOT_NUMERIC {
-  if (NUMBER_RE.test(token)) {
-    const n = Number(token);
-    return Number.isFinite(n) ? n : null;
-  }
-  if (NULL_TOKENS.has(token.toLowerCase())) return null;
-  return NOT_NUMERIC;
+function parseToken(token: string): Parsed | typeof NOT_NUMERIC {
+  const split = splitValueToken(token);
+  if (split === undefined) return NOT_NUMERIC;
+  const { value: text, rest } = split;
+  if (rest !== '' && !isUnit(rest)) return NOT_NUMERIC;
+  const unit = rest === '' ? undefined : rest;
+  const n = Number(text);
+  if (Number.isNaN(n)) return { value: null, unit };
+  return { value: Number.isFinite(n) ? n : null, unit };
+}
+
+/** A field of a comma or tab separated line, where the unit may follow a space. */
+function parseField(field: string): Parsed | typeof NOT_NUMERIC {
+  const whole = parseToken(field);
+  if (whole !== NOT_NUMERIC) return whole;
+  const gap = field.indexOf(' ');
+  if (gap === -1) return NOT_NUMERIC;
+  const value = parseToken(field.slice(0, gap));
+  const unit = trimSpaces(field.slice(gap + 1));
+  if (value === NOT_NUMERIC || value.unit !== undefined || !isUnit(unit)) return NOT_NUMERIC;
+  return { value: value.value, unit };
 }
 
 function splitFields(line: string): string[] {
@@ -105,22 +129,49 @@ function splitFields(line: string): string[] {
   return text.split(' ').filter((field) => field !== '');
 }
 
-function parseCsv(line: string): Reading | undefined {
-  const fields = splitFields(line);
-  if (fields.length === 0 || fields.length > MAX_CHANNELS) return undefined;
-  const values: Value[] = [];
-  let finite = false;
+function parseDelimited(fields: string[]): Parsed[] | undefined {
+  const parsed: Parsed[] = [];
   for (const field of fields) {
     if (field === '') {
-      values.push(null);
+      parsed.push({ value: null, unit: undefined });
       continue;
     }
-    const value = parseToken(field);
-    if (value === NOT_NUMERIC) return undefined;
-    if (value !== null) finite = true;
-    values.push(value);
+    const one = parseField(field);
+    if (one === NOT_NUMERIC) return undefined;
+    parsed.push(one);
   }
-  return finite ? { kind: 'csv', fields: values } : undefined;
+  return parsed;
+}
+
+function parseSpaced(tokens: string[]): Parsed[] | undefined {
+  const parsed: Parsed[] = [];
+  for (const token of tokens) {
+    if (isUnit(token)) {
+      const previous = parsed[parsed.length - 1];
+      if (previous === undefined || previous.unit !== undefined) return undefined;
+      previous.unit = token;
+      continue;
+    }
+    const one = parseToken(token);
+    if (one === NOT_NUMERIC) return undefined;
+    parsed.push(one);
+  }
+  return parsed;
+}
+
+function parseCsv(line: string): Reading | undefined {
+  const text = trimSpaces(line);
+  const fields = splitFields(line);
+  if (fields.length === 0) return undefined;
+  const delimited = text.includes(',') || text.includes('\t');
+  const parsed = delimited ? parseDelimited(fields) : parseSpaced(fields);
+  if (parsed === undefined || parsed.length > MAX_CHANNELS) return undefined;
+  if (!parsed.some((p) => p.value !== null)) return undefined;
+  return {
+    kind: 'csv',
+    fields: parsed.map((p) => p.value),
+    units: parsed.map((p) => p.unit),
+  };
 }
 
 function parseHeader(line: string): string[] | undefined {
@@ -130,10 +181,32 @@ function parseHeader(line: string): string[] | undefined {
   return fields;
 }
 
+function skipSpaces(line: string, from: number): number {
+  let at = from;
+  while (at < line.length && line.charCodeAt(at) === 32) at++;
+  return at;
+}
+
+/**
+ * Returns where a whitelisted unit token following `from` ends, or `from` when
+ * none does. Only spaces are skipped, never a comma, so "a:1, V:2" is not a unit.
+ * A token with a `:` or `=` after it is the next label, which is how
+ * "V = 3.3 A = 0.5" keeps both of its channels.
+ */
+function unitAfter(line: string, from: number): number {
+  const start = skipSpaces(line, from);
+  let end = start;
+  while (end < line.length && !isSeparator(line.charCodeAt(end))) end++;
+  if (end === start || !isUnit(line.slice(start, end))) return from;
+  const next = line.charAt(skipSpaces(line, end));
+  return next === ':' || next === '=' ? from : end;
+}
+
 function parseLabelled(line: string): Reading | undefined {
   const n = line.length;
   const names: string[] = [];
   const values: Value[] = [];
+  const units: Unit[] = [];
   const seen = new Set<string>();
   let finite = false;
   let nextColon = line.indexOf(':');
@@ -160,15 +233,23 @@ function parseLabelled(line: string): Reading | undefined {
     while (end < n && !isSeparator(line.charCodeAt(end))) end++;
     if (end === start) return undefined;
 
-    const value = parseToken(line.slice(start, end));
-    if (value === NOT_NUMERIC) return undefined;
-    if (value !== null) finite = true;
+    const parsed = parseToken(line.slice(start, end));
+    if (parsed === NOT_NUMERIC) return undefined;
+    if (parsed.unit === undefined) {
+      const unitEnd = unitAfter(line, end);
+      if (unitEnd !== end) {
+        parsed.unit = line.slice(skipSpaces(line, end), unitEnd);
+        end = unitEnd;
+      }
+    }
+    if (parsed.value !== null) finite = true;
     seen.add(label);
     names.push(label);
-    values.push(value);
+    values.push(parsed.value);
+    units.push(parsed.unit);
     i = end;
   }
-  return finite ? { kind: 'labelled', names, values } : undefined;
+  return finite ? { kind: 'labelled', names, values, units } : undefined;
 }
 
 function parseJson(line: string): Reading | undefined {
@@ -184,6 +265,7 @@ function parseJson(line: string): Reading | undefined {
 
   const names: string[] = [];
   const values: Value[] = [];
+  const units: Unit[] = [];
   let finite = false;
   for (const [key, raw] of Object.entries(parsed)) {
     if (key.length === 0 || key.length > MAX_NAME_CHARS || hasControlChar(key)) continue;
@@ -191,14 +273,16 @@ function parseJson(line: string): Reading | undefined {
     if (raw === null) {
       names.push(key);
       values.push(null);
+      units.push(undefined);
     } else if (typeof raw === 'number') {
       const value = Number.isFinite(raw) ? raw : null;
       if (value !== null) finite = true;
       names.push(key);
       values.push(value);
+      units.push(undefined);
     }
   }
-  return finite ? { kind: 'json', names, values } : undefined;
+  return finite ? { kind: 'json', names, values, units } : undefined;
 }
 
 function readLine(line: string, kind: TelemetryParserKind | undefined): Reading | undefined {
@@ -221,7 +305,11 @@ function sameShape(a: Shape | undefined, b: Shape): boolean {
 
 function matchesCandidate(first: Reading, reading: Reading): boolean {
   if (first.kind === 'csv') {
-    return reading.kind === 'csv' && first.fields.length === reading.fields.length;
+    return (
+      reading.kind === 'csv' &&
+      first.fields.length === reading.fields.length &&
+      first.units.every((unit, i) => unit === reading.units[i])
+    );
   }
   if (reading.kind !== first.kind || !('names' in reading)) return false;
   if (first.kind === 'json') return true;
@@ -359,17 +447,28 @@ export class TelemetryLineParser {
   }
 
   private sample(reading: Reading, t: number): ParsedLine {
-    if (reading.kind === 'csv') {
-      const names = this.explicitNames ?? this.headerNames ?? [];
-      const values = Object.fromEntries(
-        reading.fields.map((value, i) => [names[i] ?? `ch${i}`, value] as const),
-      );
-      return { kind: 'sample', t, values };
-    }
+    const names =
+      reading.kind === 'csv'
+        ? reading.fields.map(
+            (_, i) => (this.explicitNames ?? this.headerNames ?? [])[i] ?? `ch${i}`,
+          )
+        : reading.names;
     const values = Object.fromEntries(
-      reading.names.map((name, i) => [name, reading.values[i] ?? null] as const),
+      names.map((name, i) => {
+        const value = reading.kind === 'csv' ? reading.fields[i] : reading.values[i];
+        return [name, value ?? null] as const;
+      }),
     );
-    return { kind: 'sample', t, values };
+    const units = Object.fromEntries(
+      names.flatMap((name, i) => {
+        const unit = reading.units[i];
+        return unit === undefined ? [] : [[name, unit] as const];
+      }),
+    );
+    // Not plain assignment: a channel named `__proto__` must stay an own property.
+    return Object.keys(units).length > 0
+      ? { kind: 'sample', t, values, units }
+      : { kind: 'sample', t, values };
   }
 }
 

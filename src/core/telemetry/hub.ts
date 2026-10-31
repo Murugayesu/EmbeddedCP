@@ -48,6 +48,8 @@ const DEFAULT_WAIT_WINDOW = 1000;
 const MIN_DOWNSAMPLE_TARGET = 2;
 /** Room for a result's scalar fields and the envelope the registrar wraps it in. */
 const ENVELOPE_CHARS = 256;
+/** `,"units":` around the map. */
+const UNITS_KEY_CHARS = 10;
 
 type Subscriber = (update: TelemetryUpdate) => void;
 
@@ -71,6 +73,8 @@ class Pipeline {
   private splitter = new BoundedLineSplitter();
   private lastT = 0;
   private capWarned = false;
+  private unitWarned = false;
+  private readonly unitOf = new Map<string, string>();
 
   constructor(
     readonly sessionId: string,
@@ -116,34 +120,43 @@ class Pipeline {
     }
     if (batch.length === 0 && lines.length === 0) return;
     this.wake();
-    this.notify({
+    this.notify(this.update(batch, lines, this.state()));
+  }
+
+  get units(): Record<string, string> | undefined {
+    // Not a spread or assignment: a channel named `__proto__` must stay an own property.
+    return this.unitOf.size === 0 ? undefined : Object.fromEntries(this.unitOf);
+  }
+
+  private update(
+    samples: TelemetrySample[],
+    lines: string[],
+    state: SessionState,
+  ): TelemetryUpdate {
+    const update: TelemetryUpdate = {
       sessionId: this.sessionId,
       cursor: this.records.cursor,
       channels: [...this.channels],
-      samples: batch,
+      samples,
       lines,
       parser: this.kind,
-      state: this.state(),
-    });
+      state,
+    };
+    const units = this.units;
+    if (units) update.units = units;
+    return update;
   }
 
   onEvent(event: SessionEvent, state: SessionState): void {
     if (event.type === 'resumed') {
       // The sketch may have changed behind the suspend, and a fragment from before
-      // it cannot join what follows.
+      // it cannot join what follows. Nor can a unit outlive the sketch that printed it.
       this.parser.reset();
       this.splitter.reset();
+      this.unitOf.clear();
     }
     this.wake();
-    this.notify({
-      sessionId: this.sessionId,
-      cursor: this.records.cursor,
-      channels: [...this.channels],
-      samples: [],
-      lines: [],
-      parser: this.kind,
-      state,
-    });
+    this.notify(this.update([], [], state));
   }
 
   onRetired(): void {
@@ -187,6 +200,31 @@ class Pipeline {
     const sample: TelemetrySample = { t: this.lastT, values };
     this.records.pushSample(sample);
     batch.push(sample);
+    this.recordUnits(parsed.units, values);
+  }
+
+  // A rejected channel is absent from `values` and so records no unit.
+  private recordUnits(
+    units: Record<string, string> | undefined,
+    values: Record<string, number | null>,
+  ): void {
+    if (!units) return;
+    for (const [name, unit] of Object.entries(units)) {
+      if (!Object.hasOwn(values, name)) continue;
+      const previous = this.unitOf.get(name);
+      // Auto-ranging firmware prints "950 ms" and then "1.2 s". Values are not
+      // converted, so the latest unit wins and the mix is flagged once.
+      if (previous !== undefined && previous !== unit && !this.unitWarned) {
+        this.unitWarned = true;
+        this.shared.logger.warn('a telemetry channel changed unit; values are not converted', {
+          sessionId: this.sessionId,
+          channel: name,
+          from: previous,
+          to: unit,
+        });
+      }
+      this.unitOf.set(name, unit);
+    }
   }
 
   /**
@@ -359,19 +397,28 @@ export class TelemetryHub implements TelemetrySource {
   retained(
     sessionId: string,
     sinceSample?: number,
-  ): { samples: TelemetrySample[]; channels: string[]; cursor: number; dropped: number } {
+  ): {
+    samples: TelemetrySample[];
+    channels: string[];
+    cursor: number;
+    dropped: number;
+    units?: Record<string, string>;
+  } {
     const pipeline = this.pipelines.get(sessionId);
     if (!pipeline) {
       this.requireKnown(sessionId);
       throw notStarted(sessionId);
     }
     const slice = pipeline.records.read(sinceSample, pipeline.records.capacity);
-    return {
+    const result: ReturnType<TelemetryHub['retained']> = {
       samples: slice.samples,
       channels: [...pipeline.channels],
       cursor: slice.cursor,
       dropped: slice.dropped,
     };
+    const units = pipeline.units;
+    if (units) result.units = units;
+    return result;
   }
 
   private paged(
@@ -451,6 +498,8 @@ export class TelemetryHub implements TelemetrySource {
     const rate = estimateRateHz(pipeline.records);
     if (rate !== undefined) result.sampleRateHz = rate;
     if (lines.length > 0) result.lines = lines;
+    const units = pipeline.units;
+    if (units) result.units = units;
     return result;
   }
 
@@ -512,7 +561,11 @@ export class TelemetryHub implements TelemetrySource {
 /** The result also carries fixed fields and the channel list, which the cap has to cover. */
 function recordBudget(pipeline: Pipeline, maxChars: number | undefined): number | undefined {
   if (maxChars === undefined) return undefined;
-  const envelope = ENVELOPE_CHARS + JSON.stringify([...pipeline.channels]).length;
+  const units = pipeline.units;
+  const envelope =
+    ENVELOPE_CHARS +
+    JSON.stringify([...pipeline.channels]).length +
+    (units ? JSON.stringify(units).length + UNITS_KEY_CHARS : 0);
   return Math.max(1, maxChars - envelope);
 }
 
