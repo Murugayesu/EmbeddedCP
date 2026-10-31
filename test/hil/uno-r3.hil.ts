@@ -2,9 +2,9 @@
  * Hardware in the loop: an Arduino UNO R3 driven through the built server, with
  * a second board attached at the same time.
  *
- * Written from the exploratory script `campaign-uno-r3.ts`, and it has not itself
- * been run yet. Nothing here describes verified behaviour; the first run is what
- * will show which assertions hold.
+ * Written from the exploratory script `campaign-uno-r3.ts`. Run on an UNO R3 with
+ * a XIAO ESP32-C3 as second board on macOS on 2026-11-01: 16 steps passed, 3 skipped
+ * and step 11 failed, because that XIAO was still running MicroPython.
  *
  * It covers what a single-board suite cannot: an AVR flashed through avrdude, two
  * boards on one host (the server must never touch the other one), the library
@@ -34,7 +34,9 @@
  *   Second    Flashed once, by the step that uploads AnalogTelemetry to it, so the
  *             suite does not depend on an earlier campaign having left that
  *             sketch there. Every other step only opens a serial session on it or
- *             points a dry run at it, and leaves it alone.
+ *             points a dry run at it, and leaves it alone. A XIAO must already be
+ *             running Arduino firmware: arduino_upload cannot flash one left on
+ *             MicroPython, and the three steps after it then skip.
  *   Host      arduino_lib_install puts Servo in the user's real Arduino library
  *             folder, not a scratch one, and it stays there afterwards. Builds and
  *             the PlatformIO project live in a temporary folder that is removed.
@@ -99,6 +101,12 @@ const SERVO_SKETCH =
 const PIO_PROGRAM =
   '#include <Arduino.h>\nvoid setup() { Serial.begin(115200); }\n' +
   'void loop() { Serial.println("pio-uno alive"); delay(500); }\n';
+
+/** Seen as arduino-cli's "uploading error: exit status 2", which names neither cause nor cure. */
+const SECOND_XIAO_HINT =
+  'A XIAO left on MicroPython cannot take this upload. Run the restore in ' +
+  'xiao-c3-adapters.hil.ts, or call esp_flash with the Arduino images, noStub: true and ' +
+  "before: 'usb-reset', then run this suite again.";
 
 /** Why a dry run or a refusal is still an acceptable answer to an upload with no port. */
 const NO_PORT_CODES = ['INVALID_ARGUMENT', 'PORT_NOT_FOUND', 'PORT_AMBIGUOUS'];
@@ -478,7 +486,8 @@ describe.skipIf(gate)(
           { timeoutMs: UPLOAD_TIMEOUT_MS },
         );
 
-        expect(result.ok, result.text).toBe(true);
+        const hint = env.fqbn2 === XIAO_FQBN ? `\n\n${SECOND_XIAO_HINT}` : '';
+        expect(result.ok, `${result.text}${hint}`).toBe(true);
         expect(result.data?.executed, result.text).toBe(true);
         secondOnTelemetry = true;
       },
