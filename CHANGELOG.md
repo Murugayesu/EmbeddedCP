@@ -138,6 +138,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The `--method` finding is read from the v0.32.0 source, not run.
 - `telemetry_export` proves the new file is inside a project root before writing to it, so a
   directory swapped for a link after the path was checked cannot redirect the export's content.
+- Telemetry no longer renames CSV channels mid-run. A log line with as many words as the stream
+  has columns, such as `Sensor warm-up complete`, was taken as a header. A header now counts only
+  before the first row, and only when commas or tabs separate its names.
 - Telemetry no longer waits forever on a sketch that prints one reading per line, such as
   `temp:21` then `hum:40`. A repeating cycle of up to 8 labelled lines now locks once it has
   repeated, and each pass becomes one sample. An event log of labels that do not repeat stays

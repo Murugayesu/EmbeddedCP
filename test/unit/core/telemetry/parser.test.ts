@@ -104,6 +104,9 @@ describe('fixtures', () => {
     const r = runFixture('mixed-log.txt');
     expect(r.samples).toHaveLength(5);
     expect(r.logs).toEqual(['WiFi connected', 'Sensor warm-up complete']);
+    // Three words on a three-column stream, which must not read as a header.
+    for (const sample of r.samples)
+      expect(Object.keys(sample.values)).toEqual(['ch0', 'ch1', 'ch2']);
   });
 
   describe('the real ESP32-C3 boot capture', () => {
@@ -464,11 +467,77 @@ describe('headers', () => {
     },
   );
 
-  it('renames the columns when a locked board reprints its header', () => {
+  it('keeps its channels through a log line as wide as the stream', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, [
+      '512,3.3,21.5',
+      '498,3.3,21.6',
+      'Sensor warm-up complete',
+      '517,3.3,21.7',
+    ]);
+    expect(logsOf(out)).toEqual(['Sensor warm-up complete']);
+    expect(samplesOf(out).map((s) => s.values)).toEqual([
+      { ch0: 512, ch1: 3.3, ch2: 21.5 },
+      { ch0: 498, ch1: 3.3, ch2: 21.6 },
+      { ch0: 517, ch1: 3.3, ch2: 21.7 },
+    ]);
+  });
+
+  it('does the same on a two-column stream', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, ['1,2', '3,4', 'Sensor ready', '5,6']);
+    expect(samplesOf(out).at(-1)?.values).toEqual({ ch0: 5, ch1: 6 });
+  });
+
+  it('does the same for a parser forced to csv', () => {
+    const p = new TelemetryLineParser({ parser: 'csv' });
+    const out = feedAll(p, ['1,2,3', 'Sensor warm-up complete', '4,5,6']);
+    expect(samplesOf(out).at(-1)?.values).toEqual({ ch0: 4, ch1: 5, ch2: 6 });
+  });
+
+  it('treats a comma-separated line after the first row as a log, not a rename', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, ['1,2', '3,4', 'x,y', '5,6']);
+    expect(logsOf(out)).toEqual(['x,y']);
+    expect(samplesOf(out).at(-1)?.values).toEqual({ ch0: 5, ch1: 6 });
+  });
+
+  it('keeps its names when a board that reset prints the same header again', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, ['a,b', '1,2', 'a,b', '3,4']);
+    expect(samplesOf(out).map((s) => s.values)).toEqual([
+      { a: 1, b: 2 },
+      { a: 3, b: 4 },
+    ]);
+  });
+
+  it('never takes space-separated words as a header, even before the first row', () => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, ['Sensor ready', '1,2', '3,4']);
+    expect(logsOf(out)).toEqual(['Sensor ready']);
+    expect(samplesOf(out)[0]?.values).toEqual({ ch0: 1, ch1: 2 });
+  });
+
+  it('takes a tab-separated header', () => {
+    const p = new TelemetryLineParser();
+    expect(samplesOf(feedAll(p, ['temp\thum', '21.5\t40']))[0]?.values).toEqual({
+      temp: 21.5,
+      hum: 40,
+    });
+  });
+
+  it('takes a new header after a reset, which is how a re-flash arrives', () => {
+    const p = new TelemetryLineParser();
+    feedAll(p, ['a,b', '1,2', '3,4']);
+    p.reset();
+    expect(samplesOf(feedAll(p, ['c,d', '7,8']))[0]?.values).toEqual({ c: 7, d: 8 });
+  });
+
+  it('takes a new width after a reset under its own header', () => {
     const p = new TelemetryLineParser();
     feedAll(p, ['1,2', '3,4']);
-    feedAll(p, ['x,y']);
-    expect(samplesOf(p.feed('5,6', 9))[0]?.values).toEqual({ x: 5, y: 6 });
+    p.reset();
+    expect(samplesOf(feedAll(p, ['x,y,z', '7,8,9']))[0]?.values).toEqual({ x: 7, y: 8, z: 9 });
   });
 
   it('drops old header names when the stream relocks to another width', () => {
