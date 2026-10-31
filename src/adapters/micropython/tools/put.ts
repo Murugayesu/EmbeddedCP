@@ -49,6 +49,9 @@ const AUTORUN: Record<'mpremote' | 'drive', string[]> = {
   drive: ['code.py', 'code.txt', 'main.py', 'main.txt', 'boot.py'],
 };
 
+/** Everything either runtime starts by itself, so CircuitPython's code.py is gated too. */
+const BOOT_FILES = new Set([...AUTORUN.mpremote, ...AUTORUN.drive]);
+
 interface PutData {
   executed: boolean;
   via: 'mpremote' | 'drive';
@@ -68,8 +71,6 @@ interface PutData {
   upToDate?: string[];
   suspendedSessions?: SuspendedSession[];
 }
-
-const BOOT_FILES = new Set(['boot.py', 'main.py']);
 
 function lastSegment(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? '';

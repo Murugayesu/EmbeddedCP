@@ -336,7 +336,7 @@ describe('mpy_put to a CircuitPython drive', () => {
     const code = path.join(root, 'code.py');
     await fs.writeFile(code, 'print(1)\n');
     const { h, volume, copies } = driveHarness();
-    const { envelope } = await call(h, 'mpy_put', { source: code, drive: volume });
+    const { envelope } = await call(h, 'mpy_put', { source: code, drive: volume, confirm: true });
     expect(envelope.ok).toBe(true);
     expect(envelope.data?.via).toBe('drive');
     expect(copies).toHaveLength(1);
@@ -673,7 +673,10 @@ describe('the confirmation gate on code that runs unfiltered', () => {
   it.each([
     ['boot.py', undefined],
     ['main.py', undefined],
-    ['code.txt', '/boot.py'],
+    ['code.py', undefined],
+    ['code.txt', undefined],
+    ['main.txt', undefined],
+    ['other.txt', '/boot.py'],
   ])('refuses mpy_put of %s (to %s) without confirm', async (name, destination) => {
     const dir = await fs.mkdtemp(path.join(root, 'boot-'));
     const source = path.join(dir, name);

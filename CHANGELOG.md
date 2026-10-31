@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- MicroPython: `mpy_put` of CircuitPython's own autorun files (`code.py`, `code.txt`,
+  `main.txt`) was not gated; the confirmation now covers every file either runtime starts by
+  itself.
 - Pico on macOS: a volume named with a newline could forge a line in `mount`'s output and
   make an HFS+ volume look like FAT. Any line of the table that is not the expected shape now
   makes the whole table untrusted, so no volume is accepted.
