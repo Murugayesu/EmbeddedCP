@@ -61,8 +61,10 @@ export interface SplitToken {
 // backtracking however long the digit run is. A prefix match lets the exponent win:
 // "1.5e3" is all number, while "5eV" leaves "eV", which is not a unit.
 const NUMBER_PREFIX_RE = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/s;
-// [R] Arduino's Serial.print(float) prints these for non-finite values, per its
-// Print.cpp. Not yet seen from a real board.
+// [R] Print.cpp in the Arduino AVR core 1.8.6 and the esp32 core 3.0.5 prints nan, inf
+// and ovf, with no sign, because those checks come before the sign is written. -inf
+// and +inf are for Serial.printf, where the C library formats the number. None of
+// these has been seen from a real board yet.
 const NULL_PREFIX_RE = /^(nan|[+-]?inf|ovf)(.*)$/is;
 
 /** Splits "21.5C" into "21.5" and "C", or a null token such as "nanV" likewise. */
