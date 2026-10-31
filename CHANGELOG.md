@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Probe: `probe_info` and `probe_reset` rejected the MAC-style serial (`11:22:33:44:55:66`
   form) that probe-rs prints for Espressif USB-JTAG probes, so a `probe_list` result could not
   be passed back. Colons are now allowed in serials.
+- `serial_read` no longer returns a blank line that the board never printed when a CRLF was
+  split by the buffer wrapping, and `dropped` no longer counts the LF of a line already
+  delivered, so a sequence gap can be reconciled against it exactly.
 - macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even
   with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
   named after a one-digit location, and can identify a board with no native serial binding.

@@ -154,8 +154,10 @@ async function drive(options: RunOptions): Promise<Run> {
 
 interface Walked {
   from: number;
-  /** An LF swallowed because it completed a CRLF whose CR an earlier read consumed. */
+  /** An LF swallowed because it completed a CRLF whose CR was already consumed or evicted. */
   skipped: number;
+  /** 1 when the cursor sat on an evicted LF of a line the reader already has. */
+  owed: number;
   entries: Array<{ offset: number; text: string; span: number }>;
   end: number;
 }
@@ -164,11 +166,13 @@ interface Walked {
 function walk(record: ReadRecord, bufferBytes: number): Walked {
   const { stream } = truth();
   const { result } = record;
-  const from = record.since + result.dropped;
   const oldest = Math.max(0, record.total - bufferBytes);
+  const from = Math.max(record.since, oldest);
+  const onCrlf = stream[record.since] === LF && stream[record.since - 1] === CR;
+  const owed = record.since < oldest && onCrlf ? 1 : 0;
   let offset = from;
   let skipped = 0;
-  if (stream[offset] === LF && offset > 0 && stream[offset - 1] === CR && offset - 1 >= oldest) {
+  if (stream[offset] === LF && stream[offset - 1] === CR) {
     offset += 1;
     skipped = 1;
   }
@@ -183,7 +187,7 @@ function walk(record: ReadRecord, bufferBytes: number): Walked {
     entries.push({ offset, text, span });
     offset += span;
   }
-  return { from, skipped, entries, end: offset };
+  return { from, skipped, owed, entries, end: offset };
 }
 
 let cachedSlow: Promise<Run> | undefined;
@@ -196,6 +200,98 @@ let cachedSlow: Promise<Run> | undefined;
 function slowRun(): Promise<Run> {
   cachedSlow ??= drive({ bufferBytes: 4096, maxBytes: 2048, pollEvery: 40 });
   return cachedSlow;
+}
+
+let cachedDraining: Promise<Run> | undefined;
+
+/**
+ * Takes everything a 1 KiB ring holds every 40 packets. Each read runs up to the
+ * newest byte, so about one in sixty ends on a CR whose LF arrives only in the
+ * next packet, and the ring overwrites that LF before the next poll.
+ */
+function drainingRun(): Promise<Run> {
+  cachedDraining ??= drive({ bufferBytes: 1024, pollEvery: 40 });
+  return cachedDraining;
+}
+
+interface Reconciled {
+  droppingReads: number;
+  owedLfs: number;
+  lostLfs: number;
+  fragments: number;
+  fragmentBytes: number;
+  totalDropped: number;
+  missingLines: number;
+  missingBytes: number;
+  wrongBytes: number;
+  violation?: string;
+}
+
+/** Sorts every byte below the final cursor into what happened to the line holding it. */
+function reconcile(run: Run): Reconciled {
+  const { stream, starts, startToSeq } = truth();
+  const tally: Reconciled = {
+    droppingReads: 0,
+    owedLfs: 0,
+    lostLfs: 0,
+    fragments: 0,
+    fragmentBytes: 0,
+    totalDropped: 0,
+    missingLines: 0,
+    missingBytes: 0,
+    wrongBytes: 0,
+  };
+  let lastSeq = -1;
+  const delivered = new Set<number>();
+  const covered = new Uint8Array(stream.length);
+
+  for (const record of run.reads) {
+    const { result } = record;
+    const walked = walk(record, run.bufferBytes);
+    if (result.dropped > 0) tally.droppingReads++;
+    tally.totalDropped += result.dropped;
+    tally.owedLfs += walked.owed;
+    // A drop that resumes on the LF of a lost CRLF skips it instead of inventing a line.
+    if (result.dropped > 0 && walked.skipped === 1) tally.lostLfs++;
+    for (let b = record.since; b < walked.end; b++) covered[b] = (covered[b] ?? 0) + 1;
+    let fragmentsInRead = 0;
+
+    walked.entries.forEach((entry, position) => {
+      const seq = startToSeq.get(entry.offset);
+      if (seq === undefined) {
+        tally.fragments++;
+        fragmentsInRead++;
+        tally.fragmentBytes += entry.span;
+        if (position !== 0 || result.dropped === 0) {
+          tally.violation ??= `fragment not at a resume point: ${entry.text.slice(0, 20)}`;
+        }
+        return;
+      }
+      const match = /^seq=(\d+) sum=(\d+) payload=0123456789abcdef0123456789abcdef$/.exec(
+        entry.text,
+      );
+      const ok =
+        match !== null &&
+        Number(match[1]) === seq &&
+        Number(match[2]) === checksumOf(seq) &&
+        entry.text === lineText(seq) &&
+        seq > lastSeq;
+      if (!ok) tally.violation ??= `bad line at seq ${seq}: ${entry.text}`;
+      lastSeq = seq;
+      delivered.add(seq);
+    });
+    if (fragmentsInRead > 1) tally.violation ??= 'more than one fragment in a single read';
+  }
+
+  const finalCursor = run.reads.at(-1)?.result.cursor ?? 0;
+  for (let seq = 0; seq < LINE_COUNT; seq++) {
+    if ((starts[seq] ?? Number.POSITIVE_INFINITY) >= finalCursor) break;
+    if (delivered.has(seq)) continue;
+    tally.missingLines++;
+    tally.missingBytes += lineBytes(seq);
+  }
+  for (let b = 0; b < finalCursor; b++) if (covered[b] !== 1) tally.wrongBytes++;
+  return tally;
 }
 
 describe('the Firehose sketch and its replay', () => {
@@ -260,11 +356,11 @@ describe('a reader that falls behind the Firehose', () => {
       const walked = walk(record, run.bufferBytes);
       const expected = referenceSplit(stream.subarray(walked.from + walked.skipped, result.cursor));
       const exact =
-        walked.from === record.since + result.dropped &&
+        result.dropped === walked.from - record.since - walked.owed &&
         walked.end === result.cursor &&
         JSON.stringify(result.lines) === JSON.stringify(expected);
       if (!exact) mismatch ??= `since=${record.since} dropped=${result.dropped}`;
-      delivered += walked.skipped + walked.entries.reduce((n, e) => n + e.span, 0);
+      delivered += walked.skipped + walked.owed + walked.entries.reduce((n, e) => n + e.span, 0);
       dropped += result.dropped;
       if (result.dropped > 0) droppingReads++;
     }
@@ -278,84 +374,53 @@ describe('a reader that falls behind the Firehose', () => {
     expect(delivered + dropped + unread).toBe(stream.length);
   });
 
-  it('delivers only intact lines or the one fragment at each resume point, and the seq gaps match the lost bytes', async () => {
-    const { stream, starts, startToSeq } = truth();
-    const run = await slowRun();
+  // A fragment is the surviving tail of a line whose head was dropped, and a skipped
+  // LF is the last byte of one, so together with `dropped` they are every byte of
+  // every line that never arrived whole. Nothing else may appear on either side:
+  // a delivered line's LF is not in `dropped`, which is what makes this exact.
+  it.each([
+    ['polls rarely and takes little', slowRun],
+    ['drains a small ring on every poll', drainingRun],
+  ])('reconciles dropped exactly against the missing seq numbers when it %s', async (_, run) => {
+    const tally = reconcile(await run());
 
-    let lastSeq = -1;
-    let fragments = 0;
-    let fragmentBytes = 0;
-    let droppingReads = 0;
-    let totalDropped = 0;
-    let orphanedLf = 0;
-    const delivered = new Set<number>();
-    const covered = new Uint8Array(stream.length);
-    let violation: string | undefined;
+    expect(tally.violation).toBeUndefined();
+    expect(tally.droppingReads).toBeGreaterThan(100);
+    expect(tally.fragments).toBeLessThanOrEqual(tally.droppingReads);
+    expect(tally.missingLines).toBeGreaterThan(1000);
+    expect(tally.missingBytes).toBe(tally.totalDropped + tally.fragmentBytes + tally.lostLfs);
+    // Each byte below the final cursor was delivered or reported dropped, exactly once.
+    expect(tally.wrongBytes).toBe(0);
+  });
 
-    for (const record of run.reads) {
-      const { result } = record;
-      const walked = walk(record, run.bufferBytes);
-      if (result.dropped > 0) droppingReads++;
-      totalDropped += result.dropped;
-      if (
-        result.dropped > 0 &&
-        stream[record.since] === LF &&
-        stream[Math.max(0, record.since - 1)] === CR
-      ) {
-        orphanedLf++;
+  it('exercises a delivered LF being evicted, so the reconciliation above proves that case', async () => {
+    // Without this the draining run could stop landing on a CR and the test above
+    // would pass without ever meeting the case it exists for.
+    expect((await drainingRun()).reads.length).toBeGreaterThan(1000);
+    expect(reconcile(await drainingRun()).owedLfs).toBeGreaterThan(0);
+  });
+
+  it('returns a blank line only as the empty tail of a line lost right up to its CR', async () => {
+    // The stream holds no blank lines, so any here was made by the reader. A drop
+    // that resumes exactly on a CR leaves a line with no text left, which is still
+    // reported as the fragment at that resume point. Nothing else may produce one.
+    const { stream } = truth();
+    let blanks = 0;
+    let misplaced = 0;
+    for (const run of [await slowRun(), await drainingRun()]) {
+      for (const record of run.reads) {
+        const { from, skipped } = walk(record, run.bufferBytes);
+        record.result.lines.forEach((line, position) => {
+          if (line !== '') return;
+          blanks++;
+          const resumedOnCr = stream[from + skipped] === CR;
+          if (position !== 0 || record.result.dropped === 0 || !resumedOnCr) misplaced++;
+        });
       }
-      for (let b = record.since; b < walked.end; b++) covered[b] = (covered[b] ?? 0) + 1;
-      let fragmentsInRead = 0;
-
-      walked.entries.forEach((entry, position) => {
-        const seq = startToSeq.get(entry.offset);
-        if (seq === undefined) {
-          fragments++;
-          fragmentsInRead++;
-          fragmentBytes += entry.span;
-          if (position !== 0 || result.dropped === 0) {
-            violation ??= `fragment not at a resume point: ${entry.text.slice(0, 20)}`;
-          }
-          return;
-        }
-        const match = /^seq=(\d+) sum=(\d+) payload=0123456789abcdef0123456789abcdef$/.exec(
-          entry.text,
-        );
-        const ok =
-          match !== null &&
-          Number(match[1]) === seq &&
-          Number(match[2]) === checksumOf(seq) &&
-          entry.text === lineText(seq) &&
-          seq > lastSeq;
-        if (!ok) violation ??= `bad line at seq ${seq}: ${entry.text}`;
-        lastSeq = seq;
-        delivered.add(seq);
-      });
-      if (fragmentsInRead > 1) violation ??= 'more than one fragment in a single read';
     }
-
-    expect(violation).toBeUndefined();
-    expect(droppingReads).toBeGreaterThan(100);
-    expect(fragments).toBeLessThanOrEqual(droppingReads);
-
-    // A fragment is the surviving tail of a line whose head was dropped, so the
-    // lines that never arrived whole account for the dropped bytes plus the
-    // fragments' own bytes, not the dropped bytes alone. The exception is a
-    // maxBytes cut that lands between a CR and its LF: that line was delivered
-    // whole, yet its orphaned LF can still be overwritten and counted as dropped.
-    const finalCursor = run.reads.at(-1)?.result.cursor ?? 0;
-    let missingBytes = 0;
-    for (let seq = 0; seq < LINE_COUNT; seq++) {
-      if ((starts[seq] ?? Number.POSITIVE_INFINITY) >= finalCursor) break;
-      if (!delivered.has(seq)) missingBytes += lineBytes(seq);
-    }
-    expect(missingBytes).toBe(totalDropped + fragmentBytes - orphanedLf);
-
-    // Each byte below the final cursor was either delivered or reported dropped,
-    // exactly once.
-    let wrong = 0;
-    for (let b = 0; b < finalCursor; b++) if (covered[b] !== 1) wrong++;
-    expect(wrong).toBe(0);
+    expect(misplaced).toBe(0);
+    // Deterministic for this stream, and non-zero, so the rule above is really tested.
+    expect(blanks).toBeGreaterThan(0);
   });
 
   it('keeps absolute offsets exact while the ring wraps thousands of times', async () => {
