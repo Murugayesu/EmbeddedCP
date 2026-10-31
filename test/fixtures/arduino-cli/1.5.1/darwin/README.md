@@ -1,0 +1,8 @@
+# arduino-cli 1.5.1 on macOS
+
+Most files here are real captures with serial numbers redacted to `<SERIAL>`; names with
+`.synthetic` were not seen in the wild.
+
+| File | What it is |
+| --- | --- |
+| `board-list-uno-and-c3.synthetic.json` | `board list --json` with an UNO on `/dev/cu.usbmodem11301` and an ESP32-C3 (native USB, VID 303a PID 1001) on `/dev/cu.usbmodem101`, which arduino-cli identifies as `esp32:esp32:esp32_family`. Written by hand in the shape of `board-list-two-unos.synthetic.json` from what a coordinator reported seeing on that desk; the display name and exact property set are assumed, and the serial is a placeholder. |

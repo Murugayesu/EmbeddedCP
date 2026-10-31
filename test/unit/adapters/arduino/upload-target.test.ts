@@ -150,8 +150,8 @@ describe('a real upload never chooses a port', () => {
     expect(envelope.data?.portSource).toBe('argument');
     const argv = uploads(h)[0] ?? [];
     expect(argv[argv.indexOf('--port') + 1]).toBe('COM6');
-    // An explicit port needs no discovery at all, so nothing can influence it.
-    expect(argsMatching(h, 'board', 'list')).toEqual([]);
+    // The listing is read only to check the board on the named port; it never picks the port.
+    expect(argsMatching(h, 'board', 'list')).toHaveLength(1);
   });
 
   it('shows the one candidate on a dry run as a suggestion, and runs nothing', async () => {

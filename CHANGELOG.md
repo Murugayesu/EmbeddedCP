@@ -14,6 +14,14 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
   scripted serial backend, never on a board. 57 tools.
 
+### Security
+
+- `arduino_upload` now checks the board on the port it was given. With an UNO and an ESP32-C3
+  attached, `fqbn: arduino:avr:uno` aimed at the C3's port was accepted, even in a dry run. A
+  port that `board list` identifies as a different platform than the FQBN is refused with
+  `BOARD_MISMATCH` unless `confirm: true`; an unidentified port is allowed and the result says
+  it was not checked. Tested against a hand-written `board list` fixture only.
+
 ### Fixed
 
 - ESP: `esp_flash`, `esp_erase_flash` and `esp_chip_info` failed with TARGET_NOT_FOUND ("No
