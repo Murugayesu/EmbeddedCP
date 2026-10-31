@@ -8,6 +8,7 @@
  */
 
 import { z } from 'zod';
+import { isEmbeddedError } from '../../../core/errors.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { ResetMethod } from '../argv.js';
@@ -62,12 +63,15 @@ export function registerResetTool(reg: ToolRegistrar, deps: ProbeToolDeps): void
       const dryRun = isDryRun(args);
       const cli = await deps.runtime.requireProbeRs();
       const target = await resolveProbe(deps, args.probe, { dryRun, signal: tool.signal });
-      const argv = resetArgv({
+      const attach = {
         ...(args.chip !== undefined ? { chip: args.chip } : {}),
         ...(target.selector !== undefined ? { selector: target.selector } : {}),
         ...(args.protocol !== undefined ? { protocol: args.protocol } : {}),
         ...(args.speedKHz !== undefined ? { speedKHz: args.speedKHz } : {}),
         ...(args.connectUnderReset === true ? { connectUnderReset: true } : {}),
+      };
+      const argv = resetArgv({
+        ...attach,
         ...(args.method !== undefined ? { method: args.method } : {}),
       });
 
@@ -84,11 +88,34 @@ export function registerResetTool(reg: ToolRegistrar, deps: ProbeToolDeps): void
 
       const lease = await acquireProbe(deps, leaseKey(target.probe ?? {}), 'probe', []);
       try {
-        await deps.runtime.run('probe-rs', cli, argv, {
-          timeoutMs: RESET_TIMEOUT_MS,
-          signal: tool.signal,
-          operation: 'reset',
-        });
+        const run = (a: string[]) =>
+          deps.runtime.run('probe-rs', cli, a, {
+            timeoutMs: RESET_TIMEOUT_MS,
+            signal: tool.signal,
+            operation: 'reset',
+          });
+        try {
+          await run(argv);
+        } catch (err) {
+          // probe-rs 0.32's `reset` has no --method and always resets through the
+          // core, so for `core` the flag is redundant and dropping it is the same
+          // reset. `pin` cannot be emulated, so that one stays an error.
+          const refused =
+            isEmbeddedError(err, 'VERSION_MISMATCH') && err.stderrTail?.includes('--method');
+          if (!refused || args.method !== 'core') throw err;
+          const without = resetArgv({ ...attach });
+          await run(without);
+          return {
+            ...plan,
+            args: without,
+            display: displayCommand(cli.path, without),
+            notes: [
+              ...plan.notes,
+              'This probe-rs has no --method for reset and resets through the core, which is what method: core asks for, so the flag was dropped.',
+            ],
+            executed: true,
+          };
+        }
         return { ...plan, executed: true };
       } finally {
         await lease.release();

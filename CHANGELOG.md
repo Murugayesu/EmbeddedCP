@@ -35,6 +35,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Probe: `probe_reset` with `method: core` failed on probe-rs 0.32, whose `reset` has no
+  `--method`. It now retries without the flag (0.32 resets through the core anyway) and says
+  so; `method: pin` reports the refused flag. Any other probe-rs failure now carries the exit
+  code and the last lines of its output in the message, and says when it printed nothing.
+  The `--method` finding is read from the v0.32.0 source, not run.
 - `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
   ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
   port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.

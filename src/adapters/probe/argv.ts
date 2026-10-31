@@ -208,8 +208,10 @@ export function downloadArgv(request: DownloadRequest): string[] {
 }
 
 /**
- * `--method` is left out unless asked for, because it is recent: older releases
- * reject it. Run separately after `download`, whose own `--start` flag is newer still.
+ * `--method` is left out unless asked for, because it is recent: probe-rs 0.32's
+ * `reset` rejects it (its source has no such option, [R] read from the v0.32.0 tag,
+ * and `reset --chip esp32c3 --protocol jtag` without it exited 0 on a real board).
+ * `probe_reset` retries without it for `core`, which is what 0.32 does anyway. Run separately after `download`, whose own `--start` flag is newer still.
  */
 export function resetArgv(options: AttachOptions & { method?: ResetMethod }): string[] {
   const { method, ...attach } = options;

@@ -136,6 +136,7 @@ export class ProbeRuntime {
       stdout: result.stdout,
       stderr: result.stderr,
       exitCode: result.code,
+      signal: result.signal,
       args,
       platform: this.ctx.os.platform,
     });

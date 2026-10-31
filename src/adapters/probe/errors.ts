@@ -28,9 +28,20 @@ export type ProbeFailure =
   | 'write-failed'
   | 'missing-script'
   | 'st-recursion'
+  | 'unsupported-flag'
   | 'unknown';
 
+/** clap's wording, in every version probe-rs has shipped with it. */
+const UNSUPPORTED_FLAG = /unexpected argument '(--?[\w-]+)'/;
+
+/** The flag clap refused, e.g. `--method` on a probe-rs whose `reset` predates it. */
+export function unsupportedFlag(output: string): string | undefined {
+  return UNSUPPORTED_FLAG.exec(output)?.[1];
+}
+
 const RULES: ReadonlyArray<readonly [ProbeFailure, RegExp]> = [
+  // First: clap's usage text goes on to mention probes, chips and "required".
+  ['unsupported-flag', UNSUPPORTED_FLAG],
   ['st-recursion', /Infinite eval recursion/i],
   ['missing-script', /Can't find (?:interface|target)\//i],
   // Real: stlink, CMSIS-DAP and J-Link spellings of the same condition.
@@ -60,6 +71,8 @@ export interface ProbeFailureContext {
   stdout: string;
   stderr: string;
   exitCode: number | null;
+  /** Set when the process was killed rather than exiting; then there is no exit code. */
+  signal?: string | null;
   args: string[];
   platform: string;
 }
@@ -76,6 +89,17 @@ function driverSteps(platform: string): string[] {
     ];
   }
   return ['macOS: no driver is needed; try a different cable or USB port.'];
+}
+
+const exit = (ctx: ProbeFailureContext) =>
+  ctx.exitCode !== null
+    ? ` (exit code ${ctx.exitCode})`
+    : ctx.signal
+      ? ` (killed by ${ctx.signal})`
+      : '';
+
+function lastLines(tail: string): string {
+  return tail ? `: ${tail.split('\n').slice(-4).join(' | ')}` : ' and printed nothing.';
 }
 
 export function probeFailureError(kind: ProbeFailure, ctx: ProbeFailureContext): EmbeddedError {
@@ -176,18 +200,37 @@ export function probeFailureError(kind: ProbeFailure, ctx: ProbeFailureContext):
           'Builds differ: ESP-IDF OpenOCD and ST OpenOCD name some configs differently.',
         ],
       });
+    case 'unsupported-flag': {
+      const flag = unsupportedFlag(`${ctx.stdout}\n${ctx.stderr}`) ?? 'a flag';
+      return new EmbeddedError(
+        'VERSION_MISMATCH',
+        `This ${tool} does not accept ${flag} for the ${ctx.operation}.`,
+        {
+          ...base,
+          remediation: [
+            `Omit the input that adds ${flag}, or update probe-rs; flags have moved between releases.`,
+          ],
+        },
+      );
+    }
     case 'st-recursion':
       return new EmbeddedError('TOOL_FAILED', "ST's OpenOCD cannot use interface/stlink.cfg.", {
         ...base,
         remediation: ['Pass openocdInterface: "stlink-dap".'],
       });
     default:
-      return new EmbeddedError('TOOL_FAILED', `${tool} failed during the ${ctx.operation}.`, {
-        ...base,
-        remediation: [
-          'Run probe_list to check the probe is still visible, then retry once.',
-          'If it fails the same way, run the command from details.args in a terminal.',
-        ],
-      });
+      // The tail goes in the message too: a client that shows only the message must
+      // never be left with a failure that says nothing.
+      return new EmbeddedError(
+        'TOOL_FAILED',
+        `${tool} failed during the ${ctx.operation}${exit(ctx)}${lastLines(tail)}`,
+        {
+          ...base,
+          remediation: [
+            'Run probe_list to check the probe is still visible, then retry once.',
+            'If it fails the same way, run the command from details.args in a terminal.',
+          ],
+        },
+      );
   }
 }
