@@ -131,7 +131,7 @@ again with different content: fix forward with a new patch version.
 | Job | Permissions | Does |
 | --- | --- | --- |
 | `gates` | `contents: read` | Runs all of `ci.yml` |
-| `package` | `contents: read` | Preflight, `npm pack`, installs the tarball, builds the MCPB |
+| `package` | `contents: read` | `npm pack`, preflight, installs the tarball, builds the MCPB |
 | `publish-npm` | `id-token: write` | Publishes that exact tarball with provenance |
 | `github-release` | `contents: write` | Creates the release and attaches the `.mcpb` |
 | `mcp-registry` | `id-token: write` | Publishes `server.json` |

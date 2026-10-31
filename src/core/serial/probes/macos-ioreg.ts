@@ -9,6 +9,14 @@
  * stale third-party kernel extension is claiming the device and not publishing
  * a `/dev/cu.*` node.
  *
+ * `system_profiler` is asked for two data types in one run because Apple renamed
+ * the USB one, and the old name does not fail: on macOS 27.2 `SPUSBDataType` is
+ * gone from `-listDataTypes` and still prints an empty list and exits 0 with a
+ * board attached, so a probe asking only for it reports a Mac with no USB devices.
+ * `SPUSBHostDataType` holds the devices there, under different field names. Seen
+ * on macOS 27.2 arm64. The older shape comes from documentation, and that an older
+ * macOS tolerates the newer name is inferred from how 27.2 treats an unknown one. [R]
+ *
  * The plist parser here is deliberately small and local. XML plists use six
  * element types, ioreg emits four of them, and none of that is worth a
  * dependency in a server that must install cleanly on a locked-down machine.
@@ -25,7 +33,7 @@ import { normalizeId } from '../usb-ids.js';
 const IOREG_PATH = '/usr/sbin/ioreg';
 const SYSTEM_PROFILER_PATH = '/usr/sbin/system_profiler';
 export const IOREG_ARGS = ['-r', '-c', 'IOSerialBSDClient', '-a', '-l'];
-export const SYSTEM_PROFILER_ARGS = ['SPUSBDataType', '-json'];
+export const SYSTEM_PROFILER_ARGS = ['SPUSBHostDataType', 'SPUSBDataType', '-json'];
 
 const IOREG_TIMEOUT_MS = 10_000;
 /** system_profiler walks the whole USB tree and is routinely slower than ioreg. */
@@ -35,7 +43,7 @@ const CACHE_TTL_MS = 5_000;
 const IOREG_ADVICE =
   'Run `ioreg -r -c IOSerialBSDClient -a -l` in a terminal to see whether the tool itself works.';
 const PROFILER_ADVICE =
-  'Run `system_profiler SPUSBDataType -json` in a terminal to see what it printed.';
+  'Run `system_profiler SPUSBHostDataType SPUSBDataType -json` in a terminal to see what it printed.';
 const SYSTEM_INFORMATION_ADVICE =
   'Open System Information, USB, to check whether macOS sees the board at all.';
 
@@ -258,6 +266,25 @@ function leadingHexId(value: unknown): string | undefined {
   return m?.[1] ? normalizeId(m[1]) : undefined;
 }
 
+/** The same fact under its `SPUSBHostDataType` name or its `SPUSBDataType` name. */
+function hostOrLegacy(
+  node: Record<string, unknown>,
+  hostKey: string,
+  legacyKey: string,
+): string | undefined {
+  const value = node[hostKey] ?? node[legacyKey];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * A Mac that fills in both data types would otherwise list every device twice.
+ * The location is compared as bare hex because only the old type appends ` / 1`.
+ */
+function deviceKey(device: UsbTreeDevice): string {
+  const location = /^\s*(?:0x)?([0-9a-fA-F]+)/.exec(device.locationId ?? '')?.[1]?.toLowerCase();
+  return [device.vendorId, device.productId, device.serialNumber, location].join(':');
+}
+
 export function parseSystemProfilerUsb(json: string): UsbTreeDevice[] {
   const text = json.trim();
   if (text.length === 0) return [];
@@ -271,7 +298,7 @@ export function parseSystemProfilerUsb(json: string): UsbTreeDevice[] {
       cause: err,
     });
   }
-  const out: UsbTreeDevice[] = [];
+  const found = new Map<string, UsbTreeDevice>();
   const visit = (value: unknown, depth: number): void => {
     if (depth > MAX_DEPTH) return;
     if (Array.isArray(value)) {
@@ -280,24 +307,29 @@ export function parseSystemProfilerUsb(json: string): UsbTreeDevice[] {
     }
     if (typeof value !== 'object' || value === null) return;
     const node = value as Record<string, unknown>;
-    const vendorId = leadingHexId(node.vendor_id);
-    const productId = leadingHexId(node.product_id);
+    const vendorId = leadingHexId(hostOrLegacy(node, 'USBDeviceKeyVendorID', 'vendor_id'));
+    const productId = leadingHexId(hostOrLegacy(node, 'USBDeviceKeyProductID', 'product_id'));
     if (vendorId && productId) {
       const device: UsbTreeDevice = {
         name: typeof node._name === 'string' ? node._name : 'USB device',
         vendorId,
         productId,
       };
-      if (typeof node.serial_num === 'string') device.serialNumber = node.serial_num;
-      if (typeof node.location_id === 'string') device.locationId = node.location_id;
-      if (typeof node.manufacturer === 'string') device.manufacturer = node.manufacturer;
-      out.push(device);
+      const serialNumber = hostOrLegacy(node, 'USBDeviceKeySerialNumber', 'serial_num');
+      const locationId = hostOrLegacy(node, 'USBKeyLocationID', 'location_id');
+      const manufacturer = hostOrLegacy(node, 'USBDeviceKeyVendorName', 'manufacturer');
+      if (serialNumber) device.serialNumber = serialNumber;
+      if (locationId) device.locationId = locationId;
+      if (manufacturer) device.manufacturer = manufacturer;
+      const key = deviceKey(device);
+      if (!found.has(key)) found.set(key, device);
     }
     visit(node._items, depth + 1);
+    visit(node.SPUSBHostDataType, depth + 1);
     visit(node.SPUSBDataType, depth + 1);
   };
   visit(root, 0);
-  return out;
+  return [...found.values()];
 }
 
 /**
@@ -305,15 +337,25 @@ export function parseSystemProfilerUsb(json: string): UsbTreeDevice[] {
  *
  * A CDC device gets `/dev/cu.usbmodem<location><interface>`, where <location>
  * is the location id with its leading and trailing zeros removed: location
- * `0x01100000` becomes `usbmodem1101`. It is the only link available when the
- * device reports no usable serial number.
+ * `0x01100000` becomes `usbmodem1101`, and a board in a Mac's own port can be a
+ * single digit, as location `0x00100000` and `usbmodem101` were on a real
+ * ESP32-C3. It is the only link available when the device's serial number does
+ * not appear in the node name, and that C3's, a MAC address, does not.
  */
 export function locationTag(locationId: string | undefined): string | undefined {
   if (!locationId) return undefined;
   const hex = /^\s*(?:0x)?([0-9a-fA-F]+)/.exec(locationId)?.[1];
   if (!hex) return undefined;
   const trimmed = hex.replace(/^0+/, '').replace(/0+$/, '');
-  return trimmed.length >= 2 ? trimmed.toLowerCase() : undefined;
+  return trimmed.length > 0 ? trimmed.toLowerCase() : undefined;
+}
+
+/**
+ * The whole name is matched, not a substring, because a tag can be one digit:
+ * searching for `1` would claim every usbmodem node on the machine.
+ */
+function isUsbmodemAt(callout: string, tag: string): boolean {
+  return new RegExp(`^/dev/cu\\.usbmodem${tag}\\d{1,2}$`).test(callout);
 }
 
 /** Whether this serial node belongs to this USB device. */
@@ -329,7 +371,7 @@ export function nodeBelongsTo(node: IoregSerialNode, device: UsbTreeDevice): boo
   // /dev/cu.usbserial-0001, /dev/cu.wchusbserial14330, /dev/cu.SLAB_USBtoUART.
   if (serial && serial.length >= 3 && callout.includes(serial.toLowerCase())) return true;
   const tag = locationTag(device.locationId);
-  return tag !== undefined && callout.startsWith('/dev/cu.usbmodem') && callout.includes(tag);
+  return tag !== undefined && isUsbmodemAt(callout, tag);
 }
 
 export function toProbeResult(devices: UsbTreeDevice[], nodes: IoregSerialNode[]): UsbProbeResult {
@@ -341,13 +383,19 @@ export function toProbeResult(devices: UsbTreeDevice[], nodes: IoregSerialNode[]
     portPath: nodes.find((n) => nodeBelongsTo(n, device))?.calloutDevice,
   }));
 
-  const ports: ProbedPort[] = nodes.map((node) => ({
-    path: node.calloutDevice,
-    vendorId: node.vendorId,
-    productId: node.productId,
-    serialNumber: node.serialNumber,
-    description: node.productName,
-  }));
+  // The plain ioreg listing gives a node no USB identity, and with no native
+  // binding these are the only ports there are. A port with no vendor id is taken
+  // for a Bluetooth pseudo-port, so the identity has to come from its device.
+  const ports: ProbedPort[] = nodes.map((node) => {
+    const owner = devices.find((device) => nodeBelongsTo(node, device));
+    return {
+      path: node.calloutDevice,
+      vendorId: node.vendorId ?? owner?.vendorId,
+      productId: node.productId ?? owner?.productId,
+      serialNumber: node.serialNumber ?? owner?.serialNumber,
+      description: node.productName ?? owner?.name,
+    };
+  });
 
   return { kind: 'macos-usb', devices: probed, ports };
 }

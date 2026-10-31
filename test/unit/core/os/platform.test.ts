@@ -64,8 +64,17 @@ describe('platform directories', () => {
     expect(lockDir(a)).toBe(lockDir(b));
   });
 
-  it('keeps the per-user temporary directory on macOS', () => {
-    const os = buildOsInfo('darwin', { tmpDir: '/var/folders/ab/T' });
-    expect(lockDir(os)).toBe('/var/folders/ab/T/embedded-mcp/locks');
+  it('uses one lock directory on macOS whether or not the host passed TMPDIR on', () => {
+    // The MCP client's stdio transport drops TMPDIR, so two hosts of one user can
+    // see /var/folders and /tmp, and their locks would exclude nothing.
+    const inherited = buildOsInfo('darwin', { tmpDir: '/var/folders/ab/T' });
+    const stripped = buildOsInfo('darwin', { tmpDir: '/tmp' });
+    expect(lockDir(inherited)).toBe('/tmp/embedded-mcp/locks');
+    expect(lockDir(inherited)).toBe(lockDir(stripped));
+  });
+
+  it('keeps the temporary directory on Windows, which has no shared /tmp', () => {
+    const os = buildOsInfo('win32', { tmpDir: 'C:\\Users\\dev\\AppData\\Local\\Temp' });
+    expect(lockDir(os)).toBe('C:\\Users\\dev\\AppData\\Local\\Temp\\embedded-mcp\\locks');
   });
 });

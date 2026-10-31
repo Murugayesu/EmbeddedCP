@@ -67,7 +67,7 @@ export interface ProbeFailureContext {
 function driverSteps(platform: string): string[] {
   if (platform === 'linux') {
     return [
-      'Linux: install the udev rules from https://probe.rs/docs/getting-started/probe-setup/, run udevadm control --reload and udevadm trigger, and add your user to the plugdev group.',
+      'Linux: install the udev rules from https://probe.rs/docs/getting-started/probe-setup/, run udevadm control --reload and udevadm trigger, and add your user to the plugdev group. Arch and Fedora have no plugdev group: create it first with `sudo groupadd plugdev`.',
     ];
   }
   if (platform === 'win32') {

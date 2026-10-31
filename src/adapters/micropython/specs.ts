@@ -13,6 +13,7 @@
  */
 
 import type { OsInfo } from '../../core/os/platform.js';
+import { pythonFrameworkBinDirs } from '../../core/toolchain/install-roots.js';
 import type { ToolSpec, VersionedLocation } from '../../core/toolchain/locator.js';
 
 /**
@@ -63,6 +64,8 @@ function mpremoteCandidates(os: OsInfo): string[] {
     j(home, '.local', 'share', 'pipx', 'venvs', 'mpremote', 'bin', 'mpremote'),
     j(home, '.local', 'pipx', 'venvs', 'mpremote', 'bin', 'mpremote'),
     j(home, '.local', 'share', 'uv', 'tools', 'mpremote', 'bin', 'mpremote'),
+    // A plain `pip install mpremote` into the python.org build leaves its script here.
+    ...pythonFrameworkBinDirs(os).map((dir) => j(dir, 'mpremote')),
   ];
 }
 

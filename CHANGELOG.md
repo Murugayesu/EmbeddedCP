@@ -7,6 +7,21 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even
+  with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
+  named after a one-digit location, and can identify a board with no native serial binding.
+- macOS: two hosts could keep port locks in different folders, because `TMPDIR` does not
+  always reach the server. Locks now live under `/tmp`, as they do on Linux. Set
+  `EMBEDDED_MCP_LOCK_DIR` to use another folder.
+- macOS: tools installed with `pip` into the python.org Python are found without `PATH`,
+  and so is OpenOCD from the Apple-silicon build of STM32CubeIDE. Neither has been seen
+  with those tools installed.
+- Linux, from reading the code and not yet run there: brltty is detected for USB ids with
+  a leading zero such as FTDI's, snap advice names the snap and not its command, and
+  plugdev advice covers Arch and Fedora, which have no such group.
+
 ## [0.1.0] - 2026-10-31
 
 

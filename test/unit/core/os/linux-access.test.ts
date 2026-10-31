@@ -10,6 +10,7 @@ import {
   missingSerialGroup,
   parseEtcGroup,
   serialGroupName,
+  UDEV_RULES_ADVICE,
 } from '../../../../src/core/os/linux-access.js';
 import { FakeHostFs, hostFs } from './fake-host-fs.js';
 
@@ -115,5 +116,13 @@ describe('missingSerialGroup', () => {
     expect(missingSerialGroup(groups, { ...dev, gids: [20] })).toBeUndefined();
     expect(missingSerialGroup(groups, { uid: 0, gids: [], user: 'root' })).toBeUndefined();
     expect(missingSerialGroup([], dev)).toBeUndefined();
+  });
+});
+
+describe('UDEV_RULES_ADVICE', () => {
+  it('tells Arch and Fedora, which have no plugdev group, how to create it', () => {
+    const text = UDEV_RULES_ADVICE.join(' ');
+    expect(text).toContain('sudo groupadd plugdev');
+    expect(text).toMatch(/Arch and Fedora/);
   });
 });

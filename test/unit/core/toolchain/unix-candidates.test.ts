@@ -3,13 +3,18 @@
  *
  * These assert the search list, not that any path is real: every location here
  * comes from a package manager's documentation and none has been seen on a
- * machine. [R]
+ * machine except where a test says it was seen on a Mac. [R]
  */
 
 import { describe, expect, it } from 'vitest';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
 import { ARDUINO_CLI, ESPTOOL, OPENOCD } from '../../../../src/core/toolchain/candidates.js';
-import { unixBinDirs } from '../../../../src/core/toolchain/install-roots.js';
+import {
+  pythonFrameworkBinDirs,
+  unixBinDirs,
+} from '../../../../src/core/toolchain/install-roots.js';
+import type { DirEntry, VersionedLocation } from '../../../../src/core/toolchain/versioned.js';
+import { expandVersionedLocation } from '../../../../src/core/toolchain/versioned.js';
 
 const linux = buildOsInfo('linux', { homeDir: '/home/dev' });
 const darwin = buildOsInfo('darwin', { homeDir: '/Users/dev' });
@@ -83,5 +88,60 @@ describe('tool candidates', () => {
   it('leaves the Windows lists as they were', () => {
     expect(ESPTOOL.candidates(win)).toEqual(['C:\\Users\\dev\\.local\\bin\\esptool.exe']);
     expect(ARDUINO_CLI.versionedCandidates?.(win)).toEqual([]);
+  });
+});
+
+describe('macOS tool locations', () => {
+  const dir = (name: string): DirEntry => ({
+    name,
+    isDirectory: () => true,
+    isSymbolicLink: () => false,
+  });
+
+  const arduinoLocation = (locations: VersionedLocation[], tool: string): VersionedLocation => {
+    const found = locations.find((l) => l.root.startsWith('/Users/dev/Library/Arduino15/'));
+    if (!found?.root.endsWith(tool)) throw new Error(`no Arduino15 location for ${tool}`);
+    return found;
+  };
+
+  it('reads the Arduino esptool_py layout seen on a Mac, newest version first', async () => {
+    const location = arduinoLocation(ESPTOOL.versionedCandidates?.(darwin) ?? [], 'esptool_py');
+    const { candidates } = await expandVersionedLocation(location, darwin, async () => [
+      dir('4.5.1'),
+      dir('4.6'),
+    ]);
+    expect(candidates.slice(0, 2)).toEqual([
+      '/Users/dev/Library/Arduino15/packages/esp32/tools/esptool_py/4.6/esptool',
+      '/Users/dev/Library/Arduino15/packages/esp32/tools/esptool_py/4.6/esptool.py',
+    ]);
+  });
+
+  it('reads the Arduino openocd-esp32 layout seen on a Mac as <version>/bin/openocd', async () => {
+    const location = arduinoLocation(OPENOCD.versionedCandidates?.(darwin) ?? [], 'openocd-esp32');
+    const { candidates } = await expandVersionedLocation(location, darwin, async () => [
+      dir('v0.12.0-esp32-20230921'),
+      dir('v0.12.0-esp32-20240821'),
+    ]);
+    expect(candidates[0]).toBe(
+      '/Users/dev/Library/Arduino15/packages/esp32/tools/openocd-esp32/v0.12.0-esp32-20240821/bin/openocd',
+    );
+  });
+
+  it('looks in both the Apple-silicon and Intel STM32CubeIDE openocd plugins', () => {
+    const prefixes = (OPENOCD.versionedCandidates?.(darwin) ?? [])
+      .filter((l) => l.root.startsWith('/Applications/STM32CubeIDE.app'))
+      .map((l) => l.prefix);
+    expect(prefixes).toEqual([
+      'com.st.stm32cube.ide.mcu.externaltools.openocd.macosaarch64_',
+      'com.st.stm32cube.ide.mcu.externaltools.openocd.macos64_',
+    ]);
+  });
+
+  it('finds esptool where python.org Python leaves pip-installed scripts, on macOS only', () => {
+    const framework = '/Library/Frameworks/Python.framework/Versions/Current/bin';
+    expect(pythonFrameworkBinDirs(darwin)).toEqual([framework]);
+    expect(ESPTOOL.candidates(darwin)).toContain(`${framework}/esptool`);
+    expect(pythonFrameworkBinDirs(linux)).toEqual([]);
+    expect(ESPTOOL.candidates(linux).some((p) => p.includes('Python.framework'))).toBe(false);
   });
 });

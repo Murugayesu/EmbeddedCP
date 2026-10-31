@@ -69,6 +69,16 @@ describe('candidates', () => {
     }
   });
 
+  it('finds a pip-installed mpremote in the python.org framework on macOS only', () => {
+    const framework = '/Library/Frameworks/Python.framework/Versions/Current/bin/mpremote';
+    expect(MPREMOTE.candidates(buildOsInfo('darwin', { homeDir: '/Users/alice' }))).toContain(
+      framework,
+    );
+    expect(MPREMOTE.candidates(buildOsInfo('linux', { homeDir: '/home/alice' }))).not.toContain(
+      framework,
+    );
+  });
+
   it('scans the per-version pip directory on macOS', () => {
     const os = buildOsInfo('darwin', { homeDir: '/Users/alice' });
     expect(MPREMOTE.versionedCandidates?.(os)).toEqual([

@@ -219,6 +219,20 @@ describe('devices with no serial port', () => {
     expect(found[0]?.source).toBe('macos-usb');
   });
 
+  it('still finds a real board on macOS when the native binding lists nothing', async () => {
+    // Real captures. The binding being empty leaves the probe as the only source,
+    // and a port with no vendor id would be filtered out as a Bluetooth node.
+    const { enumerator } = await macEnumerator(
+      'ioreg-serial-esp32c3.xml',
+      'system-profiler-esp32c3.json',
+    );
+    const ports = await enumerator.list();
+    expect(ports.map((p) => p.path)).toEqual(['/dev/cu.usbmodem101']);
+    expect(ports[0]?.source).toEqual(['macos-usb']);
+    expect(ports[0]?.vendorId).toBe('303a');
+    await expect(enumerator.devicesWithoutPorts()).resolves.toEqual([]);
+  });
+
   it('says nothing about an ST-Link on macOS, which has no VCP to miss', async () => {
     const { enumerator } = await macEnumerator('ioreg-no-board.xml', 'system-profiler-stlink.json');
     const found = await enumerator.devicesWithoutPorts();

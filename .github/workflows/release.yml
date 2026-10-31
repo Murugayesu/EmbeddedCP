@@ -48,10 +48,12 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci
-      - name: Refuse anything not releasable
-        run: node scripts/preflight-release.mjs --tag "$RELEASE_TAG" --notes-out release-notes.md
+      # Pack first: that is what builds dist/, and preflight silently skips its scan
+      # of dist/ when there is none, so it would never read what npm is about to ship.
       - name: Pack the tarball
         run: npm pack
+      - name: Refuse anything not releasable
+        run: node scripts/preflight-release.mjs --tag "$RELEASE_TAG" --notes-out release-notes.md
       - name: Install the tarball and run it
         run: node scripts/smoke-tarball.mjs --tarball embedded-mcp-*.tgz
       - name: Build and verify the MCPB bundle

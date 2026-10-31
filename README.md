@@ -164,8 +164,8 @@ install locations, and the doctor reports every place it looked.
 The full steps, USB drivers and permissions are in the guides for
 [Windows](docs/platforms/windows.md), [macOS](docs/platforms/macos.md),
 [Linux](docs/platforms/linux.md) and [Raspberry Pi](docs/platforms/raspberry-pi.md).
-Those guides say which steps were run and which were only read. The macOS, Linux and
-Raspberry Pi guides were not run at all.
+Those guides say which steps were run and which were only read. The macOS guide says
+what has run on a Mac. The Linux and Raspberry Pi guides were not run at all.
 
 ## Configuration
 

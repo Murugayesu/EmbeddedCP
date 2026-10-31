@@ -1,9 +1,9 @@
 /**
  * The macOS probe, run against captured `ioreg` and `system_profiler` output.
  *
- * `test/fixtures/os/darwin` mixes real captures from a Mac with no board attached and
- * hand-written recordings of what the same commands print when one is; see the
- * README there for which is which.
+ * `test/fixtures/os/darwin` mixes real captures, with and without a board attached,
+ * and hand-written recordings of output no Mac here has produced; see the README
+ * there for which is which.
  */
 
 import fs from 'node:fs/promises';
@@ -17,6 +17,7 @@ import {
   IOREG_ARGS,
   locationTag,
   MacosUsbProbe,
+  nodeBelongsTo,
   parseIoregSerialNodes,
   parsePlist,
   parseSystemProfilerUsb,
@@ -139,6 +140,70 @@ describe('system_profiler USB tree', () => {
     expect(devices[1]?.serialNumber).toBeUndefined();
   });
 
+  it('finds a board under SPUSBHostDataType, where macOS 27 keeps it', async () => {
+    // Real capture of the command the probe runs: the C3 is under the new data
+    // type, and the old one came back empty with it plugged in.
+    const raw = await load('system-profiler-esp32c3.json');
+    expect(JSON.parse(raw).SPUSBDataType).toEqual([]);
+    expect(parseSystemProfilerUsb(raw)).toEqual([
+      {
+        name: 'USB JTAG/serial debug unit',
+        vendorId: '303a',
+        productId: '1001',
+        serialNumber: '00:11:22:33:44:55',
+        locationId: '0x00100000',
+        manufacturer: 'Espressif',
+      },
+    ]);
+  });
+
+  it('lists a device once when both data types report it', () => {
+    const json = JSON.stringify({
+      SPUSBHostDataType: [
+        {
+          _name: 'Bus',
+          _items: [
+            {
+              _name: 'CP2102',
+              USBDeviceKeyVendorID: '0x10c4',
+              USBDeviceKeyProductID: '0xea60',
+              USBDeviceKeySerialNumber: '0001',
+              USBKeyLocationID: '0x01100000',
+            },
+          ],
+        },
+      ],
+      SPUSBDataType: [
+        {
+          _name: 'Bus',
+          _items: [
+            {
+              _name: 'CP2102',
+              vendor_id: '0x10c4  (Silicon Laboratories, Inc.)',
+              product_id: '0xea60',
+              serial_num: '0001',
+              location_id: '0x01100000 / 1',
+            },
+          ],
+        },
+      ],
+    });
+    expect(parseSystemProfilerUsb(json)).toHaveLength(1);
+  });
+
+  it('keeps two identical boards apart when neither has a serial number', () => {
+    const board = (location: string) => ({
+      _name: 'CH340',
+      USBDeviceKeyVendorID: '0x1a86',
+      USBDeviceKeyProductID: '0x7523',
+      USBKeyLocationID: location,
+    });
+    const json = JSON.stringify({
+      SPUSBHostDataType: [{ _items: [board('0x00100000'), board('0x00200000')] }],
+    });
+    expect(parseSystemProfilerUsb(json)).toHaveLength(2);
+  });
+
   it('reports bad JSON as an error rather than an empty machine', () => {
     expect(() => parseSystemProfilerUsb('<not json>')).toThrowError();
     try {
@@ -153,7 +218,43 @@ describe('matching devices to their serial nodes', () => {
   it('derives the digits macOS puts in a usbmodem node name', () => {
     expect(locationTag('0x01100000 / 1')).toBe('11');
     expect(locationTag('0x14200000 / 3')).toBe('142');
+    expect(locationTag('0x00100000')).toBe('1');
+    expect(locationTag('0x00000000')).toBeUndefined();
     expect(locationTag(undefined)).toBeUndefined();
+  });
+
+  it('pairs a real board whose node is named after a one-digit location', async () => {
+    // Real capture. Its serial number is a MAC address that is not in the node
+    // name, so /dev/cu.usbmodem101 can only be reached from location 0x00100000.
+    const nodes = parseIoregSerialNodes(await load('ioreg-serial-esp32c3.xml'));
+    const devices = parseSystemProfilerUsb(await load('system-profiler-esp32c3.json'));
+    const result = toProbeResult(devices, nodes);
+    expect(result.devices.map((d) => d.portPath)).toEqual(['/dev/cu.usbmodem101']);
+  });
+
+  it('gives a matched port its identity, so the fallback can call it a board', async () => {
+    const nodes = parseIoregSerialNodes(await load('ioreg-serial-esp32c3.xml'));
+    const devices = parseSystemProfilerUsb(await load('system-profiler-esp32c3.json'));
+    const { ports } = toProbeResult(devices, nodes);
+    expect(ports.find((p) => p.path === '/dev/cu.usbmodem101')).toEqual({
+      path: '/dev/cu.usbmodem101',
+      vendorId: '303a',
+      productId: '1001',
+      serialNumber: '00:11:22:33:44:55',
+      description: 'USB JTAG/serial debug unit',
+    });
+    // The Bluetooth and console nodes match no USB device and stay anonymous.
+    expect(ports.filter((p) => p.vendorId === undefined)).toHaveLength(4);
+  });
+
+  it("does not let a short location tag claim another location's node", () => {
+    const device = { name: 'a', vendorId: '303a', productId: '1001', locationId: '0x00100000' };
+    const near = (name: string) =>
+      nodeBelongsTo({ calloutDevice: `/dev/cu.usbmodem${name}` }, device);
+    expect(near('101')).toBe(true);
+    expect(near('1101')).toBe(false);
+    expect(near('2101')).toBe(false);
+    expect(near('14101')).toBe(false);
   });
 
   it('pairs a bridge with its node by the serial number in the node name', async () => {
