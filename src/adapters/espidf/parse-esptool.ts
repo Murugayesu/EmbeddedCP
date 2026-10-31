@@ -155,6 +155,36 @@ export function isStubSilence(output: string): boolean {
   return /No serial data received|Unable to verify flash chip connection/.test(output);
 }
 
+/**
+ * The ROM loader implements only the read/write commands, so a whole-chip erase
+ * needs the stub. esptool 4.6 says "ESP32-C3 ROM does not support function
+ * erase_flash." (test/fixtures/esptool/4.6.0/darwin/erase-flash-rom-unsupported).
+ */
+export function romCannotErase(
+  port: string,
+  why: 'asked' | 'stub-silent' | 'esptool',
+): EmbeddedError {
+  const reason = {
+    asked: 'noStub was set, and the ROM loader has no erase command.',
+    'stub-silent':
+      'the flasher stub, which erase needs, gets no serial data on this native-USB port, and the ROM loader has no erase command to fall back on.',
+    esptool: 'esptool reports the ROM loader does not support erase_flash.',
+  }[why];
+  return new EmbeddedError(
+    'TOOL_FAILED',
+    `Cannot erase the flash on ${port}: ${reason} Nothing was erased.`,
+    {
+      hint: 'Writing works without the stub; erasing does not.',
+      remediation: [
+        'To clear specific regions, call esp_flash with images (and noStub: true): it overwrites exactly the regions it is given, so write 0xFF-filled files over what you want gone.',
+        `For a true full erase, put the chip into download mode by hand (hold BOOT, press and release EN/RESET, then release BOOT), run port_list for the port it now shows, then call esp_erase_flash on it with before: "no-reset" and without noStub.`,
+        'On a board with two USB sockets, the one labelled UART goes through a bridge chip and runs the stub reliably.',
+      ],
+      details: { port, operation: 'erase', reason: why },
+    },
+  );
+}
+
 const ROM_LOADER_STEP =
   'On a chip with its own USB, call again with noStub: true: it skips the flasher stub and talks to the ROM loader, which survives the USB re-enumeration the stub triggers.';
 
@@ -192,6 +222,12 @@ export function classifyEsptoolFailure(output: string, ctx: FailureContext): Emb
     details: { port: ctx.port, command: ctx.display, exitCode: ctx.exitCode },
   };
   const has = (re: RegExp) => re.test(output);
+
+  if (ctx.operation === 'erase') {
+    if (has(/ROM does not support function erase_flash/i))
+      return romCannotErase(ctx.port, 'esptool');
+    if (ctx.nativeUsb && isStubSilence(output)) return romCannotErase(ctx.port, 'stub-silent');
+  }
 
   // argparse (v4) and click (v5) reject a chip the installed esptool predates
   // before touching the port. v5 draws a box and wraps, so the wording can span lines.

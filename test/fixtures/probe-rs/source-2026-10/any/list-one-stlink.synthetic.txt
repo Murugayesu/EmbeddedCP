@@ -1,2 +1,2 @@
 The following debug probes were found:
-[0]: STLink V2-1 -- 0483:374b:066BFF485550898667063230 (ST-LINK)
+[0]: STLink V2-1 -- 0483:374b:0123456789ABCDEF01234567 (ST-LINK)

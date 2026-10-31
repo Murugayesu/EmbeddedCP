@@ -81,3 +81,8 @@ failed with `Unable to verify flash chip connection (No serial data received.)`,
 the progress lines are observed; the revision, feature list and port name are filler (the
 port is a placeholder, no MAC is included). Exit code `1` is likewise assumed. The `.exit.txt`
 holds it. Replace with a real capture when one is recorded.
+
+`4.6.0/darwin/erase-flash-rom-unsupported.stdout.txt` is synthetic-from-observation like the file
+above: only the fatal line, `A fatal error occurred: ESP32-C3 ROM does not support function
+erase_flash.`, is esptool 4.6's real text, as seen running `--no-stub erase_flash` on the same
+XIAO ESP32-C3. The progress lines around it are filler.

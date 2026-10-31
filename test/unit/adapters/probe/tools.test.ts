@@ -729,3 +729,106 @@ describe('a probe whose serial is a MAC address', () => {
     ]);
   });
 });
+
+describe('probe_reset on a probe-rs whose reset has no --method (0.32)', () => {
+  const rejected = () => probeRsFixture('reset-method-rejected.stderr.synthetic.txt');
+
+  it('retries method: core without the flag, which is the same reset, and says so', async () => {
+    const runner = baseRunner()
+      .on('probe-rs', [
+        'reset',
+        '--chip',
+        'esp32c3',
+        '--probe',
+        STLINK_SELECTOR,
+        '--protocol',
+        'jtag',
+        '--non-interactive',
+        '--method',
+      ])
+      .reply({ code: 2, stderr: rejected() })
+      .on('probe-rs', ['reset'])
+      .reply({ stdout: '' });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', {
+      probe: STLINK_SELECTOR,
+      chip: 'esp32c3',
+      protocol: 'jtag',
+      method: 'core',
+    });
+    expect(envelope.error).toBeUndefined();
+    const resets = toolCalls(h, 'probe-rs').filter((a) => a[0] === 'reset');
+    expect(resets).toHaveLength(2);
+    expect(resets[1]).toEqual([
+      'reset',
+      '--chip',
+      'esp32c3',
+      '--probe',
+      STLINK_SELECTOR,
+      '--protocol',
+      'jtag',
+      '--non-interactive',
+    ]);
+    expect(envelope.data?.args).toEqual(resets[1]);
+  });
+
+  it('cannot emulate method: pin, so it reports the refused flag and the output', async () => {
+    const runner = baseRunner().on('probe-rs', ['reset']).reply({ code: 2, stderr: rejected() });
+    const h = harness({ runner });
+    const { envelope, summary } = await call(h, 'probe_reset', { method: 'pin' });
+    expect(envelope.error?.code).toBe('VERSION_MISMATCH');
+    expect(summary).toContain('--method');
+    expect(toolCalls(h, 'probe-rs').filter((a) => a[0] === 'reset')).toHaveLength(1);
+  });
+});
+
+describe('an unclassified probe-rs failure', () => {
+  it('carries the stderr tail in the message and in details', async () => {
+    const runner = baseRunner()
+      .on('probe-rs', ['reset'])
+      .reply({ code: 1, stderr: 'something new went wrong\n' });
+    const h = harness({ runner });
+    const { envelope, summary } = await call(h, 'probe_reset', { probe: STLINK_SELECTOR });
+    expect(envelope.error?.code).toBe('TOOL_FAILED');
+    expect(envelope.error?.message).toContain('something new went wrong');
+    expect(summary).toContain('something new went wrong');
+    expect(summary).toContain('Tool output:');
+  });
+
+  it('says plainly when probe-rs printed nothing, with the exit code', async () => {
+    const runner = baseRunner().on('probe-rs', ['reset']).reply({ code: 3 });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', { probe: STLINK_SELECTOR });
+    expect(envelope.error?.message).toContain('exit code 3');
+    expect(envelope.error?.message).toContain('printed nothing');
+  });
+});
+
+describe('probe-rs output in an error message', () => {
+  it('is stripped of escape codes and controls and capped, however much probe-rs printed', async () => {
+    const noisy = `\u001b[31mERROR\u001b[0m ${'x'.repeat(10_000)}\u0007\u0000 end`;
+    const runner = baseRunner().on('probe-rs', ['reset']).reply({ code: 1, stderr: noisy });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', { probe: STLINK_SELECTOR });
+    const message = envelope.error?.message ?? '';
+    expect(message.length).toBeLessThan(700);
+    expect([...message].every((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127)).toBe(true);
+    expect(message).not.toContain('[31m');
+    expect(message.endsWith('end')).toBe(true);
+  });
+
+  it('does not spawn a second reset when a different flag was refused', async () => {
+    const runner = baseRunner().on('probe-rs', ['reset']).reply({
+      code: 2,
+      stderr: "error: unexpected argument '--speed' found\n",
+    });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', {
+      probe: STLINK_SELECTOR,
+      method: 'core',
+      speedKHz: 1000,
+    });
+    expect(envelope.error?.code).toBe('VERSION_MISMATCH');
+    expect(toolCalls(h, 'probe-rs').filter((a) => a[0] === 'reset')).toHaveLength(1);
+  });
+});

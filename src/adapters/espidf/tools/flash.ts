@@ -60,6 +60,8 @@ interface FlashData {
   suspendedSessions?: SuspendedSession[];
   /** Set when the stub got no answer and the ROM loader was used instead. */
   romLoaderRetry?: { reason: string };
+  /** True when the write ran without the flasher stub, asked for or from a build's flasher_args. */
+  noStub?: boolean;
   outputTail?: string;
 }
 
@@ -226,6 +228,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
           ...(esptool.tool.version ? { version: esptool.tool.version } : {}),
         },
         ...(connection.chip ? { chip: connection.chip } : {}),
+        ...(connection.noStub ? { noStub: true } : {}),
       };
       if (dryRun) return plan;
       assertPortChosen(resolved);
@@ -248,7 +251,12 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
       const data: FlashData = {
         ...plan,
         ...(run.romLoaderRetry
-          ? { args: run.argv, command: run.result.display, romLoaderRetry: run.romLoaderRetry }
+          ? {
+              args: run.argv,
+              command: run.result.display,
+              romLoaderRetry: run.romLoaderRetry,
+              noStub: true,
+            }
           : {}),
         executed: true,
         durationMs: Date.now() - started,
@@ -310,6 +318,9 @@ function summarizeFlash(data: FlashData): string {
     `Flashed ${list} to ${data.port} in ${Math.round((data.durationMs ?? 0) / 1000)}s` +
       `${data.verified ? `; ${data.verified} image(s) verified by hash` : ''}. The board was reset and is running the new firmware.`,
     ...data.notes.map((n) => `WARNING: ${n}`),
+    ...(data.noStub && !data.romLoaderRetry
+      ? ['The ROM loader was used (--no-stub): slower than the stub.']
+      : []),
     ...describeRomLoader(data),
     ...describePortMove(data.port, data.portAfter),
     ...describeSessions(data.port, data.suspendedSessions ?? [], data.portAfter),
