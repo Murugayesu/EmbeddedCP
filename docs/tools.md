@@ -131,7 +131,13 @@ resets.
 ## MicroPython and CircuitPython
 
 Adapter id `micropython`. MicroPython boards need mpremote. CircuitPython boards use their
-CIRCUITPY drive.
+CIRCUITPY drive. With two boards attached the second mounts under a numbered name, such as
+`CIRCUITPY 1` on macOS or `CIRCUITPY1` on Linux, and both are found. On Windows each board is
+its own drive letter. Numbered names are `[R]`: no second board has been tried.
+
+No tool chooses between drives. With more than one mounted, `mpy_ls` stops with
+`PORT_AMBIGUOUS` and lists each path and the board on it. `mpy_put` only writes to a drive named
+in `drive`. With one mounted and no `drive` given, `mpy_ls` says which drive it listed.
 
 | Tool | Tier | What it does |
 | --- | --- | --- |
