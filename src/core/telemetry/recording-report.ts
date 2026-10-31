@@ -8,10 +8,18 @@
  * buckets adjacent pairs merge and the bucket size doubles. A one-sample spike
  * is usually why anyone opens the report, and a mean or a stride would erase
  * it. The summary is always over every sample.
+ *
+ * The limits count readings as well as rows, because this memory is held once per
+ * recording and a row of 64 channels is not the size of a row of three.
  */
 
 import type { ReportData, ReportFacts } from '../dashboard/report-types.js';
-import { REPORT_MAX_LINES, REPORT_MAX_SAMPLES } from '../dashboard/report-types.js';
+import {
+  REPORT_CELL_BUDGET,
+  REPORT_MAX_LINE_CHARS,
+  REPORT_MAX_LINES,
+  REPORT_MAX_SAMPLES,
+} from '../dashboard/report-types.js';
 import { ChannelSummaryBuilder } from './summary.js';
 import type { TelemetrySample } from './types.js';
 
@@ -24,7 +32,15 @@ export interface ReportMeta {
 }
 
 /** Two points per bucket, so this many buckets keep the output within the embed limit. */
-const MAX_BUCKETS = Math.floor(REPORT_MAX_SAMPLES / 2);
+const MOST_BUCKETS = Math.floor(REPORT_MAX_SAMPLES / 2);
+
+/** Four numbers per channel per bucket, so a wider run affords fewer buckets. */
+function bucketLimit(channels: number): number {
+  return Math.min(MOST_BUCKETS, Math.floor(REPORT_CELL_BUDGET / (Math.max(1, channels) * 4)));
+}
+
+/** Compacts this many dropped lines at once, so a chatty run does not shift an array per line. */
+const LINE_COMPACT_AT = 4096;
 
 class Bucket {
   n = 0;
@@ -132,6 +148,9 @@ export class ReportAccumulator {
   private size = 2;
   private total = 0;
   private lines: string[] = [];
+  /** The oldest line still kept: lines before it are dropped, awaiting a compact. */
+  private lineHead = 0;
+  private lineChars = 0;
   private linesTotal = 0;
   private startedAt: number | undefined;
   private endedAt: number | undefined;
@@ -144,8 +163,12 @@ export class ReportAccumulator {
     this.span(t);
     const ordinal = this.total++;
     if (this.exact) {
+      for (const name of Object.keys(values)) this.channelIndex(name);
       this.exact.push({ t, values: { ...values } });
-      if (this.exact.length > REPORT_MAX_SAMPLES) this.decimate();
+      const held = this.exact.length;
+      if (held > REPORT_MAX_SAMPLES || held * this.names.length > REPORT_CELL_BUDGET) {
+        this.decimate();
+      }
       return;
     }
     this.bucketAdd(ordinal, t, values);
@@ -163,16 +186,26 @@ export class ReportAccumulator {
   addLine(text: string, t?: number): void {
     if (t !== undefined) this.span(t);
     this.lines.push(text);
+    this.lineChars += text.length;
     this.linesTotal += 1;
-    // Trimmed in steps so a chatty run does not shift a large array per line.
-    if (this.lines.length >= REPORT_MAX_LINES * 2) this.lines = this.lines.slice(-REPORT_MAX_LINES);
+    while (
+      this.lineChars > REPORT_MAX_LINE_CHARS ||
+      this.lines.length - this.lineHead > REPORT_MAX_LINES
+    ) {
+      this.lineChars -= this.lines[this.lineHead]?.length ?? 0;
+      this.lineHead += 1;
+    }
+    if (this.lineHead >= LINE_COMPACT_AT) {
+      this.lines = this.lines.slice(this.lineHead);
+      this.lineHead = 0;
+    }
   }
 
   build(meta: ReportMeta): ReportData {
     const facts: ReportFacts = { ...meta.facts };
     if (this.startedAt !== undefined) facts.startedAt = this.startedAt;
     if (this.endedAt !== undefined) facts.endedAt = this.endedAt;
-    const lines = this.lines.slice(-REPORT_MAX_LINES);
+    const lines = this.lines.slice(this.lineHead);
     return {
       facts,
       channels: meta.channels,
@@ -203,17 +236,18 @@ export class ReportAccumulator {
   private bucketAdd(ordinal: number, t: number, values: Record<string, number | null>): void {
     let current = this.buckets[this.buckets.length - 1];
     if (!current || current.n >= this.size) {
-      this.buckets.push(new Bucket(t));
-      if (this.buckets.length > MAX_BUCKETS) this.compact();
-      current = this.buckets[this.buckets.length - 1];
+      current = new Bucket(t);
+      this.buckets.push(current);
     }
-    if (!current) return;
     current.n += 1;
     current.t1 = t;
     for (const name of Object.keys(values)) {
       const value = Object.hasOwn(values, name) ? values[name] : undefined;
       current.note(this.channelIndex(name), value, ordinal);
     }
+    // After the values, and a loop: a channel appearing late lowers the limit for
+    // every bucket already held, and one compaction may not reach the new limit.
+    while (this.buckets.length > bucketLimit(this.names.length)) this.compact();
   }
 
   private compact(): void {

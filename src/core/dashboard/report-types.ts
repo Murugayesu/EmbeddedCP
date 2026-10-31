@@ -60,5 +60,12 @@ export interface ReportData {
 
 /** Above this a report embeds decimated points, because a browser could not load the file. */
 export const REPORT_MAX_SAMPLES = 200_000;
+/**
+ * The same limit in readings, because rows alone do not bound memory: a row of 64
+ * channels costs twenty times one of three. A wide run decimates sooner.
+ */
+export const REPORT_CELL_BUDGET = 2_000_000;
 /** The newest lines a report embeds. The CSV keeps them all. */
 export const REPORT_MAX_LINES = 20_000;
+/** Lines are bounded in length, but twenty thousand of the longest would still be 80 MiB. */
+export const REPORT_MAX_LINE_CHARS = 8 * 1024 * 1024;
