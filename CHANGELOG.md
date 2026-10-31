@@ -42,6 +42,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and refuses a missing value or several matches rather than guessing.
 - Preflight now checks `packaging/mcpb/manifest.json` for the `OWNER` placeholder and a missing
   repository.
+- Preflight's history scan names the commit behind each finding and lists every commit a
+  rewrite has to cover, and it no longer treats the configured owner's name as personal.
+- `set-owner` and preflight ignore `GIT_DIR` and similar variables, so a hook cannot point
+  them at another repository.
+- Dependabot opens no pull requests until the repository is public.
 
 ### Fixed
 
@@ -90,6 +95,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Preflight: a scan that could not run now refuses rather than passing, the history scan
   reads merge commits, which it used to skip, and it also looks for GitLab tokens, JWTs,
   password assignments and bearer tokens.
+- Port locks: breaking a stale lock could delete one another process had just taken, leaving
+  two owners of one port. The file is now moved aside and checked first, and put back if it
+  was the newer lock. A relative `EMBEDDED_MCP_LOCK_DIR` is ignored with a warning, because it
+  would mean a different folder to each process.
 - macOS: a USB device could stop the probe with a malformed character reference in one of
   its strings, or claim another board's port with a short serial number.
 - `npm test` and the install checks ran `--doctor` against the real machine, which ran

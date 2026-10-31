@@ -25,10 +25,14 @@ home directory. A `[scan]` refusal means a scan could not run, which is never a 
 
 It cannot see everything, because it only knows the names in git config and the
 account on this machine. Pass any others in `EMBEDDED_MCP_PREFLIGHT_DENY`, separated
-by commas. One known item remains: the initial commit holds two Bluetooth headset
-model names in an `arduino-cli` capture. They are product names, not a person's, and
-they have been removed from the current tree. Removing them from history means
-`git filter-repo` or a fresh root commit, and it has to happen before the push.
+by commas. A finding names its commit, and the last line lists every commit a rewrite
+has to cover. The scan reads every ref, so it only passes in a clone that holds nothing
+but the branch being published.
+
+One known item remains: older commits hold two Bluetooth headset model names in an
+`arduino-cli` capture. They are product names, not a person's, and they are gone from the
+current tree. Step 0 of FIRST-PUSH.md rewrites them out, in a new clone, and that clone is
+what gets pushed from then on. The rewrite has to happen before the push.
 
 **The launcher's file mode** is already recorded as executable, and preflight refuses
 it if that is lost. Windows cannot set it, so if a commit from there drops it:
@@ -64,10 +68,10 @@ and it gains `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "s
 `"repository": { "type": "git", "url": "https://github.com/OWNER/embedded-mcp.git" }`
 and `"support": "https://github.com/OWNER/embedded-mcp/issues"`.
 
-Also finish `CHANGELOG.md` before the first tag. `[0.1.0]` already has a date and most
-of the work since then is under `[Unreleased]`, and the release notes are taken from the
-section for the version being tagged, so they would leave all of that out. Move it into
-`[0.1.0]`, or give this release a new version, and date it for the day it ships.
+**At tag time, fold `[Unreleased]` into `[0.1.0]`** in `CHANGELOG.md`, with the tag's
+date. The version stays `0.1.0`, because nothing has been published under it. The release
+notes are taken from the section for the version being tagged, so anything left in
+`[Unreleased]` would be missing from them. Step 12 of FIRST-PUSH.md does this.
 
 ## Set up the services
 
@@ -75,7 +79,9 @@ These are done once, by hand, on each website.
 
 **GitHub** `[R]`:
 
-On a free plan, steps 2 to 4 only work once the repository is public. [FIRST-PUSH.md](FIRST-PUSH.md)
+Dependabot stays at `open-pull-requests-limit: 0` until the repository is public, because
+each of its pull requests starts every CI job. On a free plan, steps 2 to 4 below only
+work once the repository is public. [FIRST-PUSH.md](FIRST-PUSH.md)
 puts them in that order.
 
 1. Create the repository and push.

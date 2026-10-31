@@ -51,13 +51,13 @@ What this means for push day:
   queued jobs is normal. Expect roughly 30 to 60 minutes (also a guess).
 - Private Linux and Windows machines have 2 CPUs and public ones have 4, so a timing
   problem can show up on one and not the other.
-- **Do not push a `v*` tag until step 12 is done.** npm rejects provenance from a
+- **Do not push a `v*` tag until steps 9 and 12 are done.** npm rejects provenance from a
   private repository, and `release.yml` always asks for it.
 
-## Before you start **[R]**
+## Before you start
 
-Use the main checkout, on `release/v0.1.0`, and one terminal throughout, because later
-steps reuse a shell variable.
+Run this in the main checkout, on `release/v0.1.0`, with every other session stopped. Use
+one terminal throughout, because later steps reuse shell variables. **run** on macOS.
 
 ```bash
 git switch release/v0.1.0
@@ -66,23 +66,72 @@ git config user.email
 test -f scripts/set-owner.mjs && test -f .github/FIRST-PUSH.md && echo ready
 ```
 
-`git status --short` must print nothing, because step 1 refuses a dirty tree. The email
-must be a GitHub noreply address, because the commits below get published. The last
-line must print `ready`.
+`git status --short` must print nothing. The email must be a GitHub noreply address,
+because the commits below get published. The last line must print `ready`.
 
-Then scan for your own name and email. Preflight only knows git config and this
-machine's account name, so this list is how it learns to look for them.
+## 0. Rewrite the history, then run preflight
+
+Two Bluetooth headset model names from a real `arduino-cli` capture are gone from the
+current tree and still in older commits. A push publishes every commit, and a later
+rewrite recalls nothing, so they come out now. They are product names, not a person's.
+
+This happens in a new clone, because the history scan reads every ref, and this
+repository's other branches keep the old commits. **From here on you work in that clone,
+and everything is pushed from it. Never push from the old checkout: that would publish
+the old history.**
+
+**run** on macOS, on an independent clone of 66 commits. It took 3 seconds, left the final
+tree identical and left only noreply identities.
+
+The clone does not inherit this repository's git identity, so a commit made there would
+use your global one, which may be a personal address. Those lines copy it across. The
+bundle holds the old history and stays private: keep it out of every repository.
 
 ```bash
-EMBEDDED_MCP_PREFLIGHT_DENY='Your Name,you@example.com' npm run preflight
+ORIGIN="$PWD"
+git bundle create ../embedded-mcp-before-rewrite.bundle --all
+git clone --no-local --single-branch --branch release/v0.1.0 . ../embedded-mcp-publish
+cd ../embedded-mcp-publish
+git remote remove origin
+git config user.name "$(git -C "$ORIGIN" config user.name)"
+git config user.email "$(git -C "$ORIGIN" config user.email)"
+git config user.email
 ```
 
-It must refuse the four owner items and report no `[leak]` line. **run** on macOS, with
-and without a list, with that result.
+The last line must print the noreply address again.
 
-This scan belongs here and not after step 1. An email adds its first part to the list,
-and that is often your GitHub login, so after step 1 it would flag every address
-set-owner wrote.
+This reads the names into a variable, so they never appear in this file, then replaces
+every old copy of the capture with the clean one. The first command must print `2`.
+
+```bash
+export F=arduino-cli/1.5.1/darwin/board-list-no-board.json
+OLD=$(git log --format=%h --diff-filter=A -- "fixtures/$F" | tail -1)
+NAMES=$(git show "$OLD:fixtures/$F" | grep -o 'cu\.[A-Za-z0-9]*' | sed 's/^cu\.//' | grep -v -E '^(Bluetooth|debug)$' | sort -u | paste -sd, -)
+echo "$NAMES" | tr ',' '\n' | wc -l
+export BLOB=$(git hash-object -w "test/fixtures/$F")
+```
+
+```bash
+FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --index-filter 'for f in "fixtures/$F" "test/fixtures/$F"; do if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git update-index --cacheinfo 100644,"$BLOB","$f"; fi; done' -- --all
+git for-each-ref --format='delete %(refname)' refs/original | git update-ref --stdin
+git for-each-ref --format='%(refname)'
+```
+
+The last line must print one branch and nothing else. Now run the gate, adding your own
+name and email, because preflight only knows git config and this machine's account name.
+
+```bash
+EMBEDDED_MCP_PREFLIGHT_DENY="$NAMES,Your Name,you@example.com" npm run preflight
+```
+
+It must refuse the four owner items and report no `[leak]` line. A finding names its
+commit, and the last `[leak]` line lists every commit still to rewrite. **run** on macOS
+with that result, using the two names. Only the line with your own name and email is
+**[R]**. Then install the dependencies for the gates:
+
+```bash
+npm ci
+```
 
 ## 1. Set the owner
 
@@ -101,18 +150,7 @@ In that case `git restore .` undoes the changes.
 **run** on macOS, with a made-up owner, on a full copy of this tree in a new repository.
 The commit in that block is **[R]**.
 
-## 2. Pause Dependabot **[R]**
-
-Dependabot starts when `dependabot.yml` first reaches GitHub, and each pull request it
-opens starts all 71 jobs. A few of those would spend the allowance before you have read
-the first run. Step 12 puts the file back.
-
-```bash
-git mv .github/dependabot.yml .github/dependabot.yml.paused &&
-  git commit -m "Pause Dependabot until the repository is public"
-```
-
-## 3. Run the gates
+## 2. Run the gates
 
 These are the same gates on the final tree, plus the release check, which must now
 pass with nothing refused.
@@ -125,48 +163,17 @@ npm run preflight
 **run** on macOS, on that same copy after step 1: the gates passed, and preflight passed
 with nothing refused and no warnings.
 
-## 4. Fast-forward main **[R]**
+## 3. Make it main
 
-`main` is not checked out anywhere and is an ancestor of the release branch, so this
-moves it forward, and refuses if it cannot. Later fixes land on `main`, so stay there.
-
-```bash
-git fetch . release/v0.1.0:main && git switch main
-git rev-parse HEAD release/v0.1.0
-```
-
-The last command must print the same hash twice.
-
-## 5. Decide about the history
-
-**This is your decision, and it has to be made before step 7.** A push publishes every
-commit, and a later rewrite recalls nothing, because clones and forks keep what they
-already have.
-
-What stays public if you keep the history: two Bluetooth headset model names, in a real
-`arduino-cli` capture. They are product model names, not a person's name, so the
-sensitivity is low. They are gone from the current tree, but every older commit still
-has them, at `fixtures/arduino-cli/1.5.1/darwin/board-list-no-board.json` first and at
-the same path under `test/` later.
-
-To see them (**run**, on macOS):
+`main` in the old checkout is an ancestor of `release/v0.1.0`, and in this clone the
+rewritten branch is all there is, so it simply takes the name. **run** on macOS.
 
 ```bash
-git show 6ffe3bd:fixtures/arduino-cli/1.5.1/darwin/board-list-no-board.json
+git branch -M main
+git status -sb
 ```
 
-- **Keep them:** go to step 6.
-- **Remove them:** rewrite now, with `git filter-repo` covering both paths or with a
-  fresh root commit made from the finished tree. Both change every commit hash. Work in
-  a separate clone, because `git filter-repo` refuses anything but a fresh one and your
-  other branches stay safe. Run `npm run preflight` there, then do the remaining steps
-  from that clone. **[R]**
-
-```bash
-git clone --no-local --single-branch --branch main . ../embedded-mcp-publish
-```
-
-## 6. Create the private repository **[R]**
+## 4. Create the private repository **[R]**
 
 Install the GitHub CLI and log in. On Windows the install is
 `winget install --id GitHub.cli --source winget`. Login asks questions, so nothing
@@ -187,10 +194,9 @@ gh repo create <owner>/embedded-mcp --private --source=. --remote=origin
 git remote -v
 ```
 
-Do not add `--push` to `gh repo create`: this repository has local branches that must
-stay local, and step 7 pushes one branch by name.
+Do not add `--push` to `gh repo create`: step 5 pushes the one branch by name.
 
-## 7. Push main **[R]**
+## 5. Push main **[R]**
 
 ```bash
 git push -u origin main
@@ -207,7 +213,7 @@ gh auth refresh --scopes workflow
 gh auth setup-git
 ```
 
-## 8. Watch the first CI run **[R]**
+## 6. Watch the first CI run **[R]**
 
 Give GitHub a few seconds to register the run, then:
 
@@ -229,14 +235,14 @@ gh run view "$RUN_ID" --json jobs --jq '.jobs[] | select(.conclusion != "success
 | What you see | What it means | What to do |
 | --- | --- | --- |
 | Queued | Waiting for a free slot (20 jobs, 5 on macOS) | Wait |
-| Failed, with steps in the log | The job really ran | Step 9 |
-| Failed at once, no steps, a note about a spending limit or payments | The allowance has run out (reported by other users, not seen here) | Do not rerun. It runs in step 12 |
+| Failed, with steps in the log | The job really ran | Step 7 |
+| Failed at once, no steps, a note about a spending limit or payments | The allowance has run out (reported by other users, not seen here) | Do not rerun. It runs in step 10 |
 | Queued for hours while nothing else moves | Not expected: all six labels are documented for private use. Users report that a job with an unserved label waits rather than fails | `gh run cancel "$RUN_ID"`, which stops the whole run |
 
 `gh run cancel` has no per-job option. If you want to keep some allowance back, you can
-use it once Linux and Windows have finished, and the macOS cells will run in step 12.
+use it once Linux and Windows have finished, and the macOS cells will run in step 10.
 
-## 9. When a cell fails **[R]**
+## 7. When a cell fails **[R]**
 
 **Find the log.** The first column is the job ID. Use that one, not the number in the
 job's web address.
@@ -270,7 +276,7 @@ gh run watch "$RUN_ID" --compact --exit-status --interval 30
 ```
 
 **Fix with a normal commit on `main`.** Do not amend or force-push. The push starts a
-new full run and cancels any run in progress, so get a new `RUN_ID` from step 8. While
+new full run and cancels any run in progress, so get a new `RUN_ID` from step 6. While
 private, put all the fixes you can into one push, because each push costs a full run.
 
 ```bash
@@ -295,9 +301,9 @@ cell has to go, record why in `docs/decisions.md`: what failed, what was tried, 
 would bring it back. Then make the README and `docs/platforms/` say the same thing. A
 cell that did not run is "not run", never "passed".
 
-## 10. Flip to public **[R]**
+## 8. Flip to public **[R]**
 
-Go public when every job has either passed, failed with a decision recorded in step 9,
+Go public when every job has either passed, failed with a decision recorded in step 7,
 or never started because the allowance ran out.
 
 **What this exposes:**
@@ -324,7 +330,7 @@ gh repo edit <owner>/embedded-mcp --visibility public --accept-visibility-change
 gh repo view <owner>/embedded-mcp --json visibility --jq .visibility
 ```
 
-## 11. Turn on what needs a public repository **[R]**
+## 9. Turn on what needs a public repository **[R]**
 
 None of these three can be set on a private repository on a free plan, which is why
 they come now. Private vulnerability reporting needs a public repository on every plan.
@@ -344,24 +350,38 @@ Then, in Settings, follow the GitHub list in
   `Prevent self-reviews` off, or nobody can approve your own release.
 - Add the `v*` tag ruleset.
 
-## 12. Restore Dependabot and run the matrix for free **[R]**
+## 10. Let Dependabot open pull requests, and run the matrix for free **[R]**
 
-This push starts the first run on public runners, which covers any cell the allowance
-did not reach.
+`dependabot.yml` holds `open-pull-requests-limit: 0` until now, so it opened nothing while
+each run was billed. This removes that from both entries. The edit itself is **run** on
+macOS. The push starts the first run on public runners, which covers any cell the
+allowance did not reach.
 
 ```bash
-git mv .github/dependabot.yml.paused .github/dependabot.yml &&
-  git commit -m "Restore Dependabot now the repository is public" &&
+perl -i -ne 'print unless /open-pull-requests-limit: 0|FIRST-PUSH\.md$/' .github/dependabot.yml &&
+  git commit -am "Let Dependabot open pull requests now the repository is public" &&
   git push origin main
 ```
 
-Watch it as in step 8, and handle failures as in step 9. Dependabot's pull requests
+Watch it as in step 6, and handle failures as in step 7. Dependabot's pull requests
 arrive after this, and each one runs the matrix, now free.
 
-## 13. Record what really happened **[R]**
+## 11. Record what really happened **[R]**
 
 Change `No workflow has run yet` in `CONTRIBUTING.md`, and remove an `[R]` from
 `ci.yml` only for what a run actually showed. Commit that on `main`.
+
+## 12. Before the first tag: fold the changelog **[R]**
+
+Do this on the day of the tag. Nothing has been published, so the version stays `0.1.0`,
+and the release notes come from that section, so anything left in `[Unreleased]` would
+be missing from them. Move every entry from `[Unreleased]` into `[0.1.0]` in
+`CHANGELOG.md`, leave `[Unreleased]` empty, change the date on `[0.1.0]` to today, and
+remove any line in that section the work has made untrue. Then:
+
+```bash
+npm run preflight && git commit -am "Fold the unreleased notes into 0.1.0" && git push origin main
+```
 
 ## What is still undone
 
