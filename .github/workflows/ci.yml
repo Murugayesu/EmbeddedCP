@@ -14,8 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # A user-level ~/.npmrc pinning `os=` would make npm fetch the wrong platform
-  # binaries. Runners are clean, but this keeps the intent explicit.
   npm_config_fund: 'false'
 
 jobs:
@@ -61,7 +59,7 @@ jobs:
           - macos-26-intel
           - windows-latest
           - windows-11-arm
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -91,7 +89,7 @@ jobs:
           - macos-26-intel
           - windows-latest
           - windows-11-arm
-        node: [22, 24]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -143,8 +141,10 @@ jobs:
       matrix:
         # windows-11-arm is left out because arduino-cli publishes no Windows
         # ARM64 build. The Arduino AVR toolchain has aarch64-linux-gnu builds,
-        # so Linux ARM is a real test rather than an emulated one.
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        # so Linux ARM is a real test rather than an emulated one. Its macOS builds
+        # are x86-64 only, so macos-latest runs avr-gcc under Rosetta and
+        # macos-26-intel is the cell that runs it natively. [R]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-26-intel, windows-latest]
         node: [22, 24]
     steps:
       # Exported for every later step so the install, the doctor and the server
@@ -168,6 +168,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       # This action has no v2 tag: `v2` is a branch, and it resolves the same.
+      # It declares node20 even on master. Node 20 was removed from runners on
+      # 2026-09-23 and the runner upgrades such actions to Node 24, so this should
+      # work, but this action's code has not been shown to work there. [R]
       - uses: arduino/setup-arduino-cli@v2
         with:
           version: '1.x'

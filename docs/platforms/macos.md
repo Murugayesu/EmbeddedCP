@@ -24,7 +24,8 @@ brew install node@24
 
 Versioned Homebrew formulas are not linked into `/opt/homebrew/bin`, so note the full
 path, which is `/opt/homebrew/opt/node@24/bin/node` on Apple silicon. CI is configured to
-test Node 22 and 24. `brew install node` also works but installs a newer major version.
+test Node 22 and 24, and Node 26 in the unit and MCP smoke jobs.
+`brew install node` also works but installs a newer major version.
 
 You can also use the [official installer](https://nodejs.org/en/download).
 

@@ -42,7 +42,8 @@ curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash
 nvm install 24
 ```
 
-CI is configured to test Node 22 and 24. Official builds need glibc 2.28 or newer. Other options are on
+CI is configured to test Node 22 and 24, and Node 26 in the unit and MCP smoke jobs. Official builds need
+glibc 2.28 or newer. Other options are on
 the [Node.js download page](https://nodejs.org/en/download) and from
 [NodeSource](https://github.com/nodesource/distributions).
 
