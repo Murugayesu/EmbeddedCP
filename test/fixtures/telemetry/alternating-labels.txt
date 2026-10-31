@@ -1,0 +1,9 @@
+Booting sensor node
+temp:21
+hum:40
+temp:22
+hum:41
+temp:23
+hum:42
+temp:24
+hum:43

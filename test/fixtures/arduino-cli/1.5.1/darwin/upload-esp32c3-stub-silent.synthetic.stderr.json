@@ -1,0 +1,7 @@
+{
+  "error": "Failed uploading: uploading error: exit status 2",
+  "output": {
+    "stdout": "esptool v4.6\nSerial port /dev/cu.usbmodem101\nConnecting...\nChip is ESP32-C3 (revision v0.4)\nUploading stub...\nRunning stub...\n",
+    "stderr": "\nA fatal error occurred: Unable to verify flash chip connection (No serial data received.).\n"
+  }
+}

@@ -1,6 +1,9 @@
 /**
  * Exploratory hardware campaign against a Seeed XIAO ESP32-C3 on macOS.
  *
+ * Exploratory, not run by CI. The maintained version is `xiao-c3.hil.ts`; this
+ * stays for free-form runs that want a step log rather than a pass or fail.
+ *
  * Not a test file (no project includes it). It drives the built server over
  * stdio exactly as a client would and writes a step-by-step log, so each real
  * behaviour can be turned into a `test/hil` case or a doc statement with

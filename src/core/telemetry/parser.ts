@@ -20,6 +20,21 @@
  * its shape: "12.5 ms" then "13.1 ms" confirm each other, "12 ms" then "3 V" do
  * not. Once a shape is locked, a line of the same width fits whatever its units.
  *
+ * A sketch often prints one reading per line: "temp:21", "hum:40", and round
+ * again. No two neighbours match, so repetition alone would never trust it, yet
+ * an event log of distinct labels has to stay a log. What separates them is that
+ * the sketch cycles, so a run of labelled lines that repeats its own pattern of
+ * up to MAX_CYCLE_LINES distinct label sets locks as labelled, and each pass of the
+ * cycle becomes one sample holding the values seen in that pass and null for the
+ * rest. A two-line pattern needs a third pass, because two lines of an event log
+ * can alternate twice by chance. Nothing is held while that is decided, because an
+ * event log must not wait behind a test it will never pass: the lines go out as
+ * logs, and the passes that proved the cycle also become samples, keeping their
+ * arrival time. A line that had already gone out as a log therefore appears twice.
+ * Once locked, a label the cycle has not seen joins it, while there is room, so a
+ * battery reading printed every so often or a channel added by a re-flash is
+ * charted rather than logged for ever.
+ *
  * Scanning is by hand with indexOf rather than regex backtracking, so a hostile
  * 4 KiB line costs linear time.
  */
@@ -36,6 +51,11 @@ const CONFIRM_LINES = 2;
 // while a re-flashed sketch with a new format is still picked up within a moment.
 const RELOCK_LINES = 3;
 const MAX_HOLD_LINES = 16;
+const MAX_CYCLE_LINES = 8;
+// Evidence for a cycle goes stale like a held line does. Twice MAX_HOLD_LINES
+// leaves room for two passes of the longest cycle with a text line after each reading.
+const CYCLE_WINDOW_LINES = 2 * MAX_HOLD_LINES;
+const MAX_RECENT_READINGS = 2 * MAX_CYCLE_LINES;
 
 type Value = number | null;
 type Unit = string | undefined;
@@ -55,12 +75,24 @@ interface Entry {
   line: string;
   t: number;
   reading: Reading;
+  lineNo: number;
 }
 
 interface Candidate {
   first: Reading;
   queue: Entry[];
   startedAt: number;
+}
+
+/** A locked cycle of labelled lines, and the pass of it now being collected. */
+interface Cycle {
+  keys: string[];
+  names: string[];
+  /** The position the next line is expected at. */
+  next: number;
+  values: Map<string, Value>;
+  units: Map<string, string>;
+  lastT: number;
 }
 
 // Must start with a letter so a name cannot begin with = + - @, which a
@@ -318,6 +350,57 @@ function matchesCandidate(first: Reading, reading: Reading): boolean {
   return reading.names.length === names.size && reading.names.every((name) => names.has(name));
 }
 
+/** Which labels a line carries, whatever order it prints them in. */
+function labelsKey(reading: Reading): string {
+  return reading.kind === 'labelled' ? [...reading.names].sort().join('\0') : '';
+}
+
+/** Passes a pattern must show to be believed. */
+function passesFor(period: number): number {
+  return period === 2 ? 3 : 2;
+}
+
+/** The shortest period of distinct keys that the tail of `keys` has just repeated. */
+function repeatedPeriod(keys: readonly string[]): number | undefined {
+  for (let period = 2; period <= MAX_CYCLE_LINES; period++) {
+    const start = keys.length - passesFor(period) * period;
+    if (start < 0) continue;
+    const pass = keys.slice(-period);
+    // A repeated key is not a pattern. One key on its own reaches here when held
+    // lines expire, and a cycle of it would keep only every other reading.
+    if (new Set(pass).size !== pass.length) continue;
+    if (keys.slice(start).every((key, i) => key === pass[i % period])) return period;
+  }
+  return undefined;
+}
+
+function collect(cycle: Cycle, reading: Reading, t: number): void {
+  if (reading.kind !== 'labelled') return;
+  reading.names.forEach((name, i) => {
+    cycle.values.set(name, reading.values[i] ?? null);
+    const unit = reading.units[i];
+    if (unit !== undefined) cycle.units.set(name, unit);
+  });
+  cycle.lastT = t;
+}
+
+/** Empties the pass being collected into a sample, or into nothing if it is empty. */
+function flushPass(cycle: Cycle): ParsedLine[] {
+  const { names, units, values, lastT } = cycle;
+  cycle.next = 0;
+  if (values.size === 0) return [];
+  const sample: Extract<ParsedLine, { kind: 'sample' }> = {
+    kind: 'sample',
+    t: lastT,
+    values: Object.fromEntries(names.map((name) => [name, values.get(name) ?? null])),
+  };
+  // Not plain assignment: a channel named `__proto__` must stay an own property.
+  if (units.size > 0) sample.units = Object.fromEntries(units);
+  cycle.values = new Map();
+  cycle.units = new Map();
+  return [sample];
+}
+
 function logOf(entry: { line: string; t: number }): ParsedLine {
   return { kind: 'log', t: entry.t, line: entry.line };
 }
@@ -327,6 +410,9 @@ export class TelemetryLineParser {
   private readonly explicitNames: string[] | undefined;
   private active: Shape | undefined;
   private candidate: Candidate | undefined;
+  private cycle: Cycle | undefined;
+  /** Recent labelled lines that fit nothing yet, as evidence of a cycle. */
+  private recent: Entry[] = [];
   private header: string[] | undefined;
   private headerNames: string[] | undefined;
   private lineNo = 0;
@@ -377,35 +463,54 @@ export class TelemetryLineParser {
     // Confirms at once: a header directly above data is far stronger evidence
     // than repetition, and it is how a board that reset and reprinted is renamed.
     if (headerApplies) {
-      const out = this.demoteCandidate();
+      const out = [...this.leaveCycle(), ...this.demoteCandidate()];
+      this.recent = [];
       this.lock(shapeOf(reading));
       this.adoptHeader(header);
       out.push(this.sample(reading, t));
       return out;
     }
 
-    if (this.active && sameShape(this.active, shapeOf(reading))) {
+    if (this.cycle && this.fitsCycle(this.cycle, reading)) {
+      return this.feedCycle(this.cycle, reading, t);
+    }
+    if (!this.cycle && this.active && sameShape(this.active, shapeOf(reading))) {
       const out = this.demoteCandidate();
+      this.recent = [];
       out.push(this.sample(reading, t));
       return out;
     }
-    return this.holdReading({ line, t, reading });
+    return this.holdReading({ line, t, reading, lineNo: this.lineNo });
   }
 
-  /** Forgets held readings but keeps what was learned about the shape. */
+  /**
+   * Forgets held readings but keeps what was learned about the shape. That
+   * includes a part-collected pass and the evidence for a cycle, either of which
+   * would otherwise turn lines that are only being learned from into samples.
+   */
   discardHeld(): void {
     this.candidate = undefined;
+    this.recent = [];
+    if (this.cycle) {
+      this.cycle.values = new Map();
+      this.cycle.units = new Map();
+    }
   }
 
   reset(): void {
     this.active = undefined;
     this.candidate = undefined;
+    this.cycle = undefined;
+    this.recent = [];
     this.header = undefined;
     this.headerNames = undefined;
     this.lineNo = 0;
   }
 
-  private holdReading(entry: Entry & { reading: Reading }): ParsedLine[] {
+  private holdReading(entry: Entry): ParsedLine[] {
+    const cycled = this.confirmCycle(entry);
+    if (cycled) return cycled;
+
     const out: ParsedLine[] = [];
     if (this.candidate && matchesCandidate(this.candidate.first, entry.reading)) {
       this.candidate.queue.push(entry);
@@ -432,8 +537,89 @@ export class TelemetryLineParser {
     const candidate = this.candidate;
     this.candidate = undefined;
     if (!candidate) return [];
+    const out = this.leaveCycle();
+    this.recent = [];
     this.lock(shapeOf(candidate.first));
-    return candidate.queue.map((entry) => this.sample(entry.reading, entry.t));
+    out.push(...candidate.queue.map((entry) => this.sample(entry.reading, entry.t)));
+    return out;
+  }
+
+  /** Locks a cycle if this line has just repeated one, and returns what that emits. */
+  private confirmCycle(entry: Entry): ParsedLine[] | undefined {
+    if (entry.reading.kind !== 'labelled') {
+      this.recent = [];
+      return undefined;
+    }
+    this.recent.push(entry);
+    this.recent = this.recent
+      .filter((e) => this.lineNo - e.lineNo < CYCLE_WINDOW_LINES)
+      .slice(-MAX_RECENT_READINGS);
+    const period = repeatedPeriod(this.recent.map((e) => labelsKey(e.reading)));
+    if (period === undefined) return undefined;
+
+    const proof = this.recent.slice(-passesFor(period) * period);
+    const first = proof.slice(0, period);
+    // Every line before the held one has already gone out as a log.
+    const out = [
+      ...this.leaveCycle(),
+      ...(this.candidate?.queue ?? []).filter((e) => !proof.includes(e)).map(logOf),
+    ];
+    this.candidate = undefined;
+    this.recent = [];
+    this.lock({ kind: 'labelled' });
+    const names = [
+      ...new Set(first.flatMap((e) => (e.reading.kind === 'labelled' ? e.reading.names : []))),
+    ];
+    const cycle: Cycle = {
+      keys: first.map((e) => labelsKey(e.reading)),
+      names,
+      next: 0,
+      values: new Map(),
+      units: new Map(),
+      lastT: entry.t,
+    };
+    this.cycle = cycle;
+    for (let at = 0; at < proof.length; at += period) {
+      for (const line of proof.slice(at, at + period)) collect(cycle, line.reading, line.t);
+      out.push(...flushPass(cycle));
+    }
+    return out;
+  }
+
+  /** Whether a line belongs to the cycle, adding its label set if there is room for it. */
+  private fitsCycle(cycle: Cycle, reading: Reading): boolean {
+    if (reading.kind !== 'labelled') return false;
+    const key = labelsKey(reading);
+    if (cycle.keys.includes(key)) return true;
+    if (cycle.keys.length >= MAX_CYCLE_LINES) return false;
+    // Placed where it arrived, so the next line is still the one expected next.
+    cycle.keys.splice(cycle.next, 0, key);
+    for (const name of reading.names) if (!cycle.names.includes(name)) cycle.names.push(name);
+    return true;
+  }
+
+  private feedCycle(cycle: Cycle, reading: Reading, t: number): ParsedLine[] {
+    const out = this.demoteCandidate();
+    this.recent = [];
+    const key = labelsKey(reading);
+    // Ahead in this pass means a line went missing, which is what the nulls are
+    // for. Behind means a new pass began before this one finished.
+    let slot = cycle.keys.indexOf(key, cycle.next);
+    if (slot === -1) {
+      out.push(...flushPass(cycle));
+      slot = cycle.keys.indexOf(key);
+    }
+    collect(cycle, reading, t);
+    cycle.next = slot + 1;
+    if (cycle.next === cycle.keys.length) out.push(...flushPass(cycle));
+    return out;
+  }
+
+  /** Stops following a cycle, keeping whatever its unfinished pass collected. */
+  private leaveCycle(): ParsedLine[] {
+    const out = this.cycle ? flushPass(this.cycle) : [];
+    this.cycle = undefined;
+    return out;
   }
 
   private lock(shape: Shape): void {

@@ -74,6 +74,7 @@ import type { ArduinoToolDeps } from './deps.js';
 import { additionalUrlsField, callOptions } from './deps.js';
 import type { BoardCheck } from './upload-board-check.js';
 import { checkBoardOnPort } from './upload-board-check.js';
+import { explainEspStubSilence } from './upload-esp-stub.js';
 import type { SuspendedSession, UploadData } from './upload-summary.js';
 import { summarizeUpload } from './upload-summary.js';
 import { assertNoErase, assertTargetArgs, readProfile, resolveTarget } from './upload-target.js';
@@ -334,7 +335,8 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
           await lease.release();
         }
       } catch (err) {
-        throw await namePortHolder(err, deps, request.port ?? 'the port', tool);
+        const named = await namePortHolder(err, deps, request.port ?? 'the port', tool);
+        throw await explainEspStubSilence(named, deps.ctx, fqbn, target.port);
       }
 
       const finished = Date.now();

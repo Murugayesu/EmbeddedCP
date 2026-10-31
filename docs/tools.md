@@ -54,7 +54,7 @@ tool, and the exceptions.
 | `telemetry_stop` | `none` | Stops parsing. The buffer stays readable and exportable. |
 | `telemetry_export` | `local` | Writes the retained samples to a `.csv` file inside a project directory. Refuses to overwrite an existing file. |
 
-Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
+Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A sketch that prints one reading per line, such as `temp:21` then `hum:40`, is recognised once that order repeats, for orders of up to 8 lines (a two-line order needs three passes), and each pass becomes one sample with `null` for any label it missed. A new label joins the order while there is room. Labels that do not repeat in order stay log lines. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
 
 ## Telemetry dashboard
 
@@ -79,10 +79,12 @@ offline. It stops itself after ten minutes with no page connected, and keeping a
 counts as using the session, so the idle sweep leaves that session open.
 See [Safety](../README.md#the-telemetry-dashboard) for how it is protected.
 
-A board that prints each reading on its own line, such as `temp:21` then `hum:40`, draws as joined
-lines, because a line that lacks a channel is not a fault. Auto-detection needs two consecutive
-lines of one shape, though, so if a board alternates from its first line the chart stays on
-"Waiting for numeric data". Call `telemetry_start` with `parser: "labelled"` first.
+A board that prints each reading on its own line, such as `temp:21` then `hum:40`, starts drawing
+once that order has repeated. Lines from before that show in the log as well, because they could
+not be told from a log until then. If the order is longer than 8 lines or never settles, the chart stays
+on "Waiting for numeric data": call `telemetry_start` with `parser: "labelled"` first. That gives
+one sample per line, which draws as joined lines, because a line that lacks a channel is not a
+fault.
 
 ## Arduino
 
@@ -99,7 +101,7 @@ Adapter id `arduino`. Needs arduino-cli.
 | `arduino_lib_list` | `none` | Lists installed libraries. |
 | `arduino_lib_install` | `local` | Installs a library. |
 | `arduino_compile` | `none` | Builds a sketch and returns diagnostics, section sizes and binary paths. Writes a build folder. |
-| `arduino_upload` | `normal` | Compiles the current sources and uploads that build. Needs `port`, or `noPort: true` for a board that has none. A named port that `board list` identifies as another platform than the FQBN (`esp32:esp32` against `arduino:avr`) is refused with `BOARD_MISMATCH`, in a dry run too, unless `confirm: true`. A port with no identified board is allowed and the result says it was unchecked. |
+| `arduino_upload` | `normal` | Compiles the current sources and uploads that build. Needs `port`, or `noPort: true` for a board that has none. If an esp32 upload to a native-USB port (vendor `303a`) fails because esptool's stub got no serial data, the error says so and points at `esp_flash` with `noStub: true`, since arduino-cli cannot be given `--no-stub`. A named port that `board list` identifies as another platform than the FQBN (`esp32:esp32` against `arduino:avr`) is refused with `BOARD_MISMATCH`, in a dry run too, unless `confirm: true`. A port with no identified board is allowed and the result says it was unchecked. |
 | `arduino_chip_info` | `none` | **Resets.** Reads the signature an AVR bootloader reports and, by default, the whole flash, and compares the bootloader with the stock one. This does not identify the physical chip. Writes nothing. Needs `port`. Has its own `dryRun`, which can suggest one. |
 | `arduino_doctor` | `none` | Checks arduino-cli, cores, the sketchbook and what is connected. |
 | `arduino_ide_status` | `none` | Reports the Arduino IDE 2.x install, what it has open, whether its Serial Monitor is running, and a sketch's files. |
