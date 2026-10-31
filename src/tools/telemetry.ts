@@ -50,8 +50,10 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       'Starts turning the numeric lines of an open serial session into channels. Parsing ' +
       'starts now and does not backfill: the header and shape are learned from what is ' +
       'already buffered. It auto-detects CSV, label:value and JSON lines. Two matching lines ' +
-      'are needed to confirm a shape, so the first sample can appear a line late. Pass parser ' +
-      'to force one, or channelNames to name CSV columns. serial_read is unaffected. Read ' +
+      'are needed to confirm a shape, so the first sample can appear a line late. A sketch that ' +
+      'prints one label per line in a repeating order is confirmed once the order repeats, and ' +
+      'each pass becomes one sample. Pass parser to force one, or channelNames to name CSV ' +
+      'columns. serial_read is unaffected. Read ' +
       'samples with telemetry_read. Trailing units such as 21.5C or 12.5 ms are read and kept ' +
       'per channel.',
     // Changes server state only; parsing bytes already arriving needs no prompt.

@@ -1,0 +1,14 @@
+Free heap: 12345
+Chip rev: 3
+Flash size: 4
+Tasks: 5
+Reset reason: 1
+Boot count: 2
+conn:1
+err:2
+conn:3
+warn:4
+err:5
+warn:6
+conn:7
+err:9
