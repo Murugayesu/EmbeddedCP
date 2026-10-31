@@ -372,6 +372,28 @@ describe('rpi_deploy', () => {
       expect(remoteCalls(h)).toEqual([]);
     });
 
+    it.skipIf(process.platform === 'win32')(
+      'refuses a link with an ordinary name whose target is a hidden file inside the root',
+      async () => {
+        await fs.writeFile(path.join(root, '.env'), 'SECRET=1\n');
+        const source = await tree('linked', ['main.py']);
+        await fs.symlink(path.join(root, '.env'), path.join(source, 'config.txt'));
+        const h = deployHarness();
+        const { envelope } = await call(h, 'rpi_deploy', { ...args(), source });
+        expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+        expect(envelope.error?.message).toContain('config.txt');
+        expect(remoteCalls(h)).toEqual([]);
+      },
+    );
+
+    it.skipIf(process.platform === 'win32')('still copies a link to an ordinary file', async () => {
+      const source = await tree('linked-ok', ['main.py']);
+      await fs.symlink(path.join(source, 'main.py'), path.join(source, 'alias.py'));
+      const h = deployHarness();
+      const { envelope } = await call(h, 'rpi_deploy', { ...args(), source, dryRun: true });
+      expect(envelope.error).toBeUndefined();
+    });
+
     it('refuses a clean folder copied to /home, which merges into every home directory', async () => {
       const h = deployHarness();
       const { envelope } = await call(h, 'rpi_deploy', { ...args(), remotePath: '/home' });

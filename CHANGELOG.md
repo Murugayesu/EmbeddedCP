@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- MicroPython and Raspberry Pi: a symlink with an ordinary name inside a deploy folder, whose
+  target is a hidden file under the same root (`config.txt -> ../.env`), was copied because only
+  the link's name was checked for a leading dot. `mpy_put` and `rpi_deploy` now refuse such a
+  link.
 - MicroPython: `mpy_run` with `code` and `mpy_put` of a `boot.py` or `main.py` now need
   `confirm: true` (tier `high`). Unfiltered Python on the board can write registers through
   `machine.mem32` and reach protections the server refuses to expose directly. Running a

@@ -56,6 +56,10 @@ export async function scanLocalTree(
       if (entry.isSymbolicLink()) {
         const target = await resolveInsideRoots(full, roots, { label: 'linked file' });
         if ((await fs.stat(target)).isDirectory()) throw linkedDirectory(full);
+        // The link's own name is checked by callers that refuse hidden files; its
+        // target may be `.env` under a harmless name.
+        const hidden = await hiddenTarget(target, roots);
+        if (hidden) throw linkedHidden(full, hidden);
       } else if (!entry.isFile()) {
         throw notRegular(full);
       }
@@ -66,6 +70,31 @@ export async function scanLocalTree(
     }
   }
   return tree;
+}
+
+/** The first hidden segment of the target below the root that contains it, if any. */
+async function hiddenTarget(target: string, roots: readonly string[]): Promise<string | undefined> {
+  for (const root of roots) {
+    const real = await fs.realpath(root).catch(() => root);
+    const relative = path.relative(real, target);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) continue;
+    return relative.split(path.sep).find((segment) => segment.startsWith('.'));
+  }
+  return undefined;
+}
+
+function linkedHidden(link: string, segment: string): EmbeddedError {
+  return new EmbeddedError(
+    'NEVER_ALLOWED',
+    `\`${link}\` is a link to a hidden path (\`${segment}\`).`,
+    {
+      hint: 'A link with an ordinary name would carry a file such as .env off this machine.',
+      remediation: [
+        'Remove the link, or copy the real file under its own name if it should leave.',
+      ],
+      details: { path: link, hidden: segment },
+    },
+  );
 }
 
 function assertWithin(bytes: number, files: number, limits: TreeLimits, top: string): void {
