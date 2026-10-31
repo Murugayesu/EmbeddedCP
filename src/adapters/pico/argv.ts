@@ -30,12 +30,39 @@ export function assertSerial(value: string): string {
   });
 }
 
+/**
+ * Where a raw image may land on an RP2040 or RP2350: the flash window (XIP, up to the
+ * RP2350's 64 MB) and SRAM (520 KB on the RP2350). A `.bin` is written wherever its
+ * address says, so anything else, such as the ROM, peripherals or the OTP/bootloader
+ * regions, is refused before picotool is asked.
+ */
+const LOAD_REGIONS: ReadonlyArray<readonly [start: number, end: number]> = [
+  [0x1000_0000, 0x1400_0000],
+  [0x2000_0000, 0x2008_2000],
+];
+
 export function assertAddress(value: string): string {
-  if (/^0x[0-9a-f]{1,8}$/i.test(value)) return value;
-  throw new EmbeddedError('ADDRESS_INVALID', `\`${value}\` is not a load address.`, {
-    remediation: ['Pass a hex address such as 0x10000000.'],
-    details: { address: value },
-  });
+  if (!/^0x[0-9a-f]{1,8}$/i.test(value)) {
+    throw new EmbeddedError('ADDRESS_INVALID', `\`${value}\` is not a load address.`, {
+      remediation: ['Pass a hex address such as 0x10000000.'],
+      details: { address: value },
+    });
+  }
+  const address = Number.parseInt(value, 16);
+  if (!LOAD_REGIONS.some(([start, end]) => address >= start && address < end)) {
+    throw new EmbeddedError(
+      'ADDRESS_INVALID',
+      `${value} is not in the flash or RAM of an RP chip.`,
+      {
+        hint: 'A raw image goes wherever it is told; the boot ROM, peripherals and the bootloader are not places to load one.',
+        remediation: [
+          'Use an address in flash (0x10000000 upward) or SRAM (0x20000000 upward), or flash the .uf2 or .elf, which carry their own.',
+        ],
+        details: { address: value },
+      },
+    );
+  }
+  return value;
 }
 
 function assertFile(file: string): string {

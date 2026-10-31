@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Pico: `pico_flash` with picotool took any hex address for a `.bin`. It must now be in the
+  flash window (`0x10000000` to `0x14000000`) or SRAM (`0x20000000` to `0x20082000`), as the
+  probe and STM32 adapters already check theirs.
 - Port names: any `/dev/<name>` passed the port check, so `/dev/null`, `/dev/sda` or
   `/dev/mem` could be handed to a flasher. Only tty, rfcomm, `serial<n>`, macOS `cu.`/`tty.`
   and `/dev/serial/by-id|by-path` shapes are accepted now, and `=` is refused in stable names.
