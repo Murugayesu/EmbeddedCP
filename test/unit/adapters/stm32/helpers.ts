@@ -51,7 +51,7 @@ export function ideFixture(name: string): string {
   return readFileSync(new URL(name, IDE_FIXTURES), 'utf8');
 }
 
-export const NUCLEO_SN = '066BFF485550898667063230';
+export const NUCLEO_SN = '0123456789ABCDEF01234567';
 export const DONGLE_SN = '37FF71064E57343625581443';
 
 export const HOST: PlatformId =

@@ -79,3 +79,7 @@ refuses). `test/unit/core/os/fake-host-fs.ts` turns one into a `HostFs`.
 | `host-pi4.json` | A Pi 4 where `/dev/serial0` is `ttyS0`, `ttyAMA0` is the Bluetooth UART, and the kernel console occupies the UART. |
 | `host-pi-zero-no-serial0.json` | A Pi Zero W with no `/dev/serial0`, so the fallback has to skip the Bluetooth UART. |
 | `host-wsl2.json` | WSL2 with no USB forwarded. |
+
+The ST-Link serial number in `system-profiler-stlink.json` and `pnp-stlink-composite.json` is the
+placeholder `0123456789ABCDEF01234567` (24 hex digits, like a real one), substituted for a value
+that might have been a real device's. Both files are hand-written, so nothing real changed.

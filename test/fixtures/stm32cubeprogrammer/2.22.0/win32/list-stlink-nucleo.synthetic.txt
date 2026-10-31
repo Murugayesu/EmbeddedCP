@@ -7,7 +7,7 @@
 -------- Connected ST-LINK Probes List --------
 
 ST-Link Probe 0 :
-   ST-LINK SN  : 066BFF485550898667063230
+   ST-LINK SN  : 0123456789ABCDEF01234567
    ST-LINK FW  : V2J45M31
    Access Port Number  : 2
    Board Name  : NUCLEO-F401RE
