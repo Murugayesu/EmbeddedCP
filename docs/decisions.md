@@ -356,6 +356,10 @@ path again, and a swapped file could end up inside a report, so the report is bu
 records arrive. This also keeps what the CSV cannot: a reported nan stays a gap, and log text stays
 as the board printed it, without the guard added for spreadsheets.
 
+A recording counts as activity for the idle sweep, which is what lets it outlast the ten-minute
+window with nobody reading. Only records count, so a board that goes silent is still swept and the
+recording ends with its report, rather than a dead board holding the port for ever.
+
 The recorder uses one `subscribe` call and needs no hook in the hub. Channels are not known in
 advance and can appear partway through, and a file's first line cannot grow without moving
 everything after it. So the header is a fixed 8 KiB, padded by a final empty cell, and is

@@ -71,6 +71,9 @@ tools save data, and they differ in what they can save:
   added to `<recordTo>/<label-or-sessionId>-<start time>.csv` as it arrives, so a long run is not
   limited by the buffer. `telemetry_stop`, or the session ending, finishes the file and writes an
   `.html` report beside it.
+  While the board keeps printing, a recording holds the session open and keeps the port, however
+  long the run. If the board goes quiet for ten minutes, the session closes as usual and the
+  recording ends with its report.
 
 The report needs nothing else to open: it works offline and in light and dark. It holds the chart,
 a table of minimum, maximum, mean, last value and count for each channel, the session's port, baud

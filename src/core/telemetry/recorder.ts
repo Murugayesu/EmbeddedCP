@@ -60,7 +60,7 @@ export interface RecordingStatus {
 }
 
 export interface RecorderDeps {
-  telemetry: Pick<TelemetryHub, 'subscribe' | 'status'>;
+  telemetry: Pick<TelemetryHub, 'subscribe' | 'status' | 'touch'>;
   sessions: Pick<SerialSessionManager, 'list'>;
   /** The project roots every file is proved to be inside. */
   roots: readonly string[];
@@ -231,7 +231,25 @@ export class Recording {
     if (update.state === 'closed' || update.state === 'error') void this.finish();
   }
 
+  /**
+   * Incoming data does not count as activity for the idle sweep, so without this
+   * an unattended recording is closed ten minutes in, which is the run it exists
+   * for. Updates stop when the board does, so a board gone silent is still swept
+   * and the recording ends with its report instead of holding the port for ever.
+   */
+  private keepSessionOpen(): void {
+    try {
+      this.deps.telemetry.touch(this.sessionId);
+    } catch (err) {
+      this.deps.logger.debug('a recording could not mark its session as active', {
+        sessionId: this.sessionId,
+        error: describe(err),
+      });
+    }
+  }
+
   private accept(update: TelemetryUpdate): void {
+    this.keepSessionOpen();
     try {
       this.parser = update.parser;
       // New channels take the next column to the right, so earlier rows stay valid.
