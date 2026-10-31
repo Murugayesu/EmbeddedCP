@@ -13,7 +13,7 @@ The previous handoff, written on 16 Sep 2026 for the Windows port, is kept as
 | Version | 0.1.0, unreleased. Nothing has been pushed or published anywhere. |
 | GitHub | Owner name not yet given. `node scripts/preflight-release.mjs` refuses on exactly that: `repository` in package.json, `mcpName`, and `OWNER` in server.json. Push to a private repository first so the workflows get their first run unseen. |
 | Gates | lint, typecheck, build, unit and package tests, protocol tests: all pass on macOS on every merge commit. Counts move with each merge; see `git log`. |
-| Tools | 57 on `release/v0.1.0`; 58 once the dashboard merges. `EMBEDDED_MCP_ADAPTERS` trims the list for clients that cap tools. |
+| Tools | 58 on `release/v0.1.0` (dashboard merged 2 Nov). `EMBEDDED_MCP_ADAPTERS` trims the list for clients that cap tools. |
 | Hardware proven | See below. Windows: UNO R3, XIAO RP2040 (from October). macOS: UNO R3 and XIAO ESP32-C3 (1 Nov). Linux: nothing has run. |
 
 ## How the work is organised
@@ -135,6 +135,7 @@ findings are listed here with what was done about them.
 | 2 Nov | `feat/telemetry-dashboard` (e559393) | 0 critical, 0 high, 1 medium (token in the browser launcher's argv on shared Linux hosts), 3 low (unbounded SSE clients, snapshot without a `max`, raw error echo). Loopback bind, Host check, nonce CSP, textContent-only rendering and cmd.exe allowlist found sound. All four fixed on the branch before merge (one-shot launch URL, 16-stream cap, snapshot `max`, fixed error body). |
 | 2 Nov | `fix/esp-probe-round2` (c2c93af, 8883c9a) | 0 critical/high, 1 medium (probe-rs stderr into `error.message` unbounded and unsanitised), 2 low (retry trigger by substring; raw port echoed before resolution), 1 info (plausible real ST-Link serial in a test helper). All fixed in 07cb0be before merge. Retry stays a strict subset of the first argv inside the same lease; erase never spawns esptool with `noStub`. |
 | 2 Nov | `compat/cross-os` round 3 (a93ad65) | 0 high/medium, 2 low (owner regex accepts homoglyphs; server.json only checked on `name`), 2 info. Every action SHA pin verified against GitHub; permissions least-privilege; no `pull_request_target`; no event context in `run:`. Lows folded into Nala round 4. Merged. |
+| 2 Nov | `feat/telemetry-dashboard` fixes (11ea43f, 08c782a, c1ec083) | the four findings above fixed with tests; one-shot `/go` link verified in headless Chrome; merged at 51eb285, 4,216 tests, 12 MCP. Remaining, documented: on a shared computer the launch link is readable in the process list until the browser loads it (60 s at most). |
 | 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | review running |
 
 ## Next steps, in order
