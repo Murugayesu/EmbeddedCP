@@ -133,7 +133,9 @@ findings are listed here with what was done about them.
 | --- | --- | --- |
 | 1 Nov, before the rule | `compat/cross-os` (2 rounds), `feat/telemetry-capture`, `fix/serial-hardware-findings`, `fix/ring-crlf-boundary`, `fix/esp-probe-hardware-findings` | merged without a separate review; a retroactive review of `main...release/v0.1.0` is running (2 Nov) and its findings will be recorded here |
 | 2 Nov | `feat/telemetry-dashboard` (e559393) | 0 critical, 0 high, 1 medium (token in the browser launcher's argv on shared Linux hosts), 3 low (unbounded SSE clients, snapshot without a `max`, raw error echo). Loopback bind, Host check, nonce CSP, textContent-only rendering and cmd.exe allowlist found sound. All four fixed on the branch before merge (one-shot launch URL, 16-stream cap, snapshot `max`, fixed error body). |
-| 2 Nov | `fix/esp-probe-round2`, `compat/cross-os` round 3 | reviews running |
+| 2 Nov | `fix/esp-probe-round2` (c2c93af, 8883c9a) | 0 critical/high, 1 medium (probe-rs stderr into `error.message` unbounded and unsanitised), 2 low (retry trigger by substring; raw port echoed before resolution), 1 info (plausible real ST-Link serial in a test helper). All fixed in 07cb0be before merge. Retry stays a strict subset of the first argv inside the same lease; erase never spawns esptool with `noStub`. |
+| 2 Nov | `compat/cross-os` round 3 (a93ad65) | 0 high/medium, 2 low (owner regex accepts homoglyphs; server.json only checked on `name`), 2 info. Every action SHA pin verified against GitHub; permissions least-privilege; no `pull_request_target`; no event context in `run:`. Lows folded into Nala round 4. Merged. |
+| 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | review running |
 
 ## Next steps, in order
 
