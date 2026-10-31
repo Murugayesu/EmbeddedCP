@@ -55,7 +55,12 @@ export const FAMILY_SUPPORT: Readonly<Record<BoardFamily, FamilySupport>> = {
   'esp32-s2': compiled(`${ESP_IDF}.`),
   'esp32-s3': compiled(`${ESP_IDF}; Blink compiled for esp32:esp32:esp32s3.`),
   'esp32-c2': compiled(`${ESP_IDF}.`),
-  'esp32-c3': compiled(`${ESP_IDF}; Blink compiled for esp32:esp32:esp32c3.`),
+  'esp32-c3': {
+    level: 'hardware',
+    evidence:
+      'Upload proven on one board only: a Seeed XIAO ESP32-C3, on macOS, through arduino_upload ' +
+      `with serial read, write and upload while a monitor was open. ${ESP_IDF}; esp_flash unproven.`,
+  },
   'esp32-c5': compiled(`${ESP_IDF}.`),
   'esp32-c6': compiled(`${ESP_IDF}; Blink compiled for esp32:esp32:esp32c6.`),
   'esp32-h2': compiled(`${ESP_IDF}.`),
@@ -97,6 +102,11 @@ const HARDWARE_BOARDS: ReadonlyMap<string, string> = new Map([
   [
     'xiao-rp2040',
     'Flash proven through pico_flash and arduino_upload on Windows, on a Seeed XIAO RP2040.',
+  ],
+  [
+    'xiao-esp32c3',
+    'Upload proven through arduino_upload on macOS, on a Seeed XIAO ESP32-C3, with the full ' +
+      'hardware suite: serial read and write, and upload while a monitor was open.',
   ],
 ]);
 

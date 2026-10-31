@@ -10,11 +10,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [0.1.0] - 2026-10-31
 
 
-Only two boards have been flashed on real hardware, both on Windows: an Arduino UNO R3
-through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`.
-Everything else below is covered by tests, or by real builds on Windows for the targets in
-`docs/boards.md`. The current code has never run on Linux or macOS, and the GitHub workflows
-have never run.
+Only three boards have been flashed on real hardware: on Windows, an Arduino UNO R3
+through `arduino_upload` and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`;
+on macOS, a Seeed XIAO ESP32-C3 through `arduino_upload`. Everything else below is covered
+by tests, or by real builds for the targets in `docs/boards.md`. The current code has never
+run on Linux, and the GitHub workflows have never run.
 
 ### Added
 

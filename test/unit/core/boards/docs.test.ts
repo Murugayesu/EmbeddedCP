@@ -32,10 +32,11 @@ describe('docs/boards.md', () => {
     expect(doc()).toContain(`${BOARD_CATALOG.length} boards`);
   });
 
-  it('claims hardware proof only for the two boards actually flashed, both on Windows', () => {
+  it('claims hardware proof only for the three boards actually flashed', () => {
     expect(doc()).toMatch(/Arduino UNO R3, on Windows/);
+    expect(doc()).toMatch(/XIAO ESP32-C3, on macOS/);
     const hardware = Object.entries(FAMILY_SUPPORT).filter(([, s]) => s.level === 'hardware');
-    expect(hardware.map(([family]) => family)).toEqual(['avr', 'rp2040']);
+    expect(hardware.map(([family]) => family)).toEqual(['avr', 'esp32-c3', 'rp2040']);
   });
 
   it('has no support row for a family with no boards', () => {
