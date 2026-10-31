@@ -16,7 +16,7 @@ import { displayCommand } from '../../core/process/runner.js';
 import type { LocateSource } from '../../core/toolchain/locator.js';
 import type { AdapterContext } from '../types.js';
 import { assertExplicitPort } from './argv.js';
-import { installSteps, MODULE_PREFIX, MPREMOTE, MPREMOTE_MODULE } from './specs.js';
+import { installSteps, MODULE_PREFIX, MPREMOTE, mpremoteModuleSpec } from './specs.js';
 
 export interface MpremoteCli {
   path: ResolvedExecutable;
@@ -53,7 +53,10 @@ export class MpremoteRuntime {
     const trace = await this.ctx.locator.explain(MPREMOTE);
     if (trace.overrideValue !== undefined) return undefined;
 
-    const module = await this.ctx.locator.locate(MPREMOTE_MODULE, options);
+    const module = await this.ctx.locator.locate(
+      mpremoteModuleSpec({ os: this.ctx.os, runner: this.ctx.runner }),
+      options,
+    );
     if (!module) return undefined;
     return {
       path: module.path,
