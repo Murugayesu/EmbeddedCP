@@ -112,8 +112,9 @@ jobs:
     needs: [check-tag, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # The name npm's trusted publisher entry must quote. Add required reviewers
-    # to this environment on GitHub for a human check before anything publishes.
+    # The name npm's trusted publisher entry must quote. Its required reviewers are
+    # the human check on all three publishing jobs. RELEASING.md says how many
+    # approvals that takes, and why this key alone cannot be relied on.
     environment: release
     permissions:
       contents: read
@@ -158,6 +159,7 @@ jobs:
     needs: [check-tag, publish-npm]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: release
     permissions:
       contents: write
     steps:
@@ -189,6 +191,11 @@ jobs:
     if: needs.check-tag.outputs.prerelease == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The registry reads only the audience and the repository owner from the login
+    # token, so this key, not the login, is what puts a reviewer in front of it.
+    # The environment does change the token's subject, which the registry stores
+    # without checking. Read in its source at this version and on main. [R]
+    environment: release
     permissions:
       contents: read
       id-token: write
