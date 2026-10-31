@@ -14,7 +14,9 @@
  *   EMBEDDED_MCP_HIL=1            enable this suite
  *   EMBEDDED_MCP_HIL_PORT         the board's port, exactly as port_list shows it
  *                                 (COM5, /dev/cu.usbserial-0001, /dev/ttyUSB0)
- *   EMBEDDED_MCP_HIL_FQBN         the board's FQBN, e.g. arduino:avr:uno
+ *   EMBEDDED_MCP_HIL_FQBN         the board's FQBN, e.g. arduino:avr:uno. Only an
+ *                                 arduino:avr board or the XIAO ESP32-C3 is accepted,
+ *                                 and the port has to prove it is that kind of board
  *   EMBEDDED_MCP_HIL_INTERACTIVE  set to 1 to also run steps 8 and 9, which need
  *                                 a person at the desk
  *
@@ -47,6 +49,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ServerHarness } from '../integration/server-harness.js';
 import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
+import { echoBoardIdentity, requireBoard } from './support.js';
 
 const PORT = process.env.EMBEDDED_MCP_HIL_PORT ?? '';
 const FQBN = process.env.EMBEDDED_MCP_HIL_FQBN ?? '';
@@ -211,10 +214,20 @@ beforeAll(async () => {
         'They are not defaulted: guessing the port could flash a board that is not the test board.',
     );
   }
+  const identity = echoBoardIdentity(FQBN);
+  if (!identity) {
+    throw new Error(
+      `EMBEDDED_MCP_HIL_FQBN is ${FQBN}, which this suite cannot verify against the port. ` +
+        'Use an arduino:avr board or esp32:esp32:XIAO_ESP32C3. Nothing was written.',
+    );
+  }
   workspace = await copySketches();
   server = await startServer(
     serverEnv(workspace.dir, { EMBEDDED_MCP_PROJECT_ROOTS: workspace.sketches }),
   );
+  // Before any step, because this suite has no gate of its own: `npm run test:hil`
+  // with no file argument reaches it whichever board is named.
+  await requireBoard(server, PORT, identity);
 }, 120_000);
 
 afterAll(async () => {
