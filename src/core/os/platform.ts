@@ -23,6 +23,12 @@ export interface OsInfo {
   /** Executable extensions to try when scanning PATH. Empty string means "as given". */
   pathExt: string[];
   env: NodeJS.ProcessEnv;
+  /**
+   * Numeric user id on POSIX; absent on Windows, which has none. Carried here
+   * rather than read from `process` so the per-user lock path is testable for any
+   * platform on any host.
+   */
+  uid?: number;
 }
 
 export function currentOsInfo(env: NodeJS.ProcessEnv = process.env): OsInfo {
@@ -32,6 +38,7 @@ export function currentOsInfo(env: NodeJS.ProcessEnv = process.env): OsInfo {
     homeDir: os.homedir(),
     tmpDir: os.tmpdir(),
     env,
+    ...(typeof process.getuid === 'function' ? { uid: process.getuid() } : {}),
   });
 }
 
@@ -40,6 +47,7 @@ export interface OsInfoOverrides {
   homeDir?: string;
   tmpDir?: string;
   env?: NodeJS.ProcessEnv;
+  uid?: number;
 }
 
 /** Builds an OsInfo for an arbitrary platform. Used by tests and by doctor output. */
@@ -56,6 +64,7 @@ export function buildOsInfo(platform: PlatformId, overrides: OsInfoOverrides = {
     delimiter: isWin ? ';' : ':',
     pathExt: isWin ? parsePathExt(env.PATHEXT) : [''],
     env,
+    ...(overrides.uid === undefined ? {} : { uid: overrides.uid }),
   };
 }
 
@@ -119,18 +128,29 @@ export function cacheDir(os: OsInfo): string {
 /**
  * Directory holding cross-process port lock files.
  *
- * Every process must arrive at the same directory or the locks exclude nothing,
- * so macOS and Linux use `/tmp` by name rather than trust `TMPDIR`. It differs
- * between two hosts on one machine: pam_tmpdir sets it per user on Linux, a host
- * can set its own, and the MCP client's stdio transport passes on only a short
- * allowlist that leaves it out. On a Mac that puts a server started that way in
- * `/tmp` and one that inherited a shell's environment in `/var/folders`. A process
- * with a private `/tmp`, such as a strict snap or a systemd `PrivateTmp` unit,
- * still cannot see other processes' locks; only `EMBEDDED_MCP_LOCK_DIR` can bridge
- * that.
+ * Every process of one user must arrive at the same directory or the locks
+ * exclude nothing, so macOS and Linux derive it from the uid alone:
+ * `/tmp/embedded-mcp-<uid>/locks`. Not from `TMPDIR`, which differs between two
+ * hosts on one machine (pam_tmpdir, a host's own value, and the MCP client's stdio
+ * transport passing on only a short allowlist that leaves it out), and not from
+ * `XDG_RUNTIME_DIR`, which a server started by an MCP host lacks while one started
+ * from a shell has. A process with a private `/tmp`, such as a strict snap or a
+ * systemd `PrivateTmp` unit, still cannot see other processes' locks; only
+ * `EMBEDDED_MCP_LOCK_DIR` can bridge that.
+ *
+ * The directory is per user because a shared one lets another local user plant a
+ * lock that blocks a port for ever. The cost is that two users on one machine do
+ * not see each other's locks; the kernel's exclusive open still protects the device.
  */
 export function lockDir(os: OsInfo): string {
   if (os.env.EMBEDDED_MCP_LOCK_DIR) return os.env.EMBEDDED_MCP_LOCK_DIR;
-  const base = os.platform === 'win32' ? os.tmpDir : '/tmp';
-  return os.path.join(base, 'embedded-mcp', 'locks');
+  if (os.platform === 'win32') return os.path.join(os.tmpDir, 'embedded-mcp', 'locks');
+  return os.path.join('/tmp', `embedded-mcp-${userKey(os)}`, 'locks');
+}
+
+/** The uid, or a sanitised login name where the uid is unknown; never a path separator. */
+function userKey(os: OsInfo): string {
+  if (os.uid !== undefined) return String(os.uid);
+  const name = (os.env.USER ?? os.env.LOGNAME ?? '').replace(/[^a-z0-9._-]/gi, '_');
+  return name.length > 0 ? name : 'user';
 }

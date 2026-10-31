@@ -1,9 +1,13 @@
 /**
  * Lock files on a shared or hostile filesystem.
  *
- * The read-only and multi-user cases are simulated, because Windows has neither
- * POSIX permissions nor a sticky bit: a path that is really a file stands in for an
- * unusable directory. What a real shared `/tmp` does has not been observed.
+ * Modes, symlinks and ownership are real wherever the host has them (the
+ * `posixOnly` cases); a second user cannot be created here, so another owner is
+ * simulated by an injected stat or by claiming a different uid in `OsInfo`. A path
+ * that is really a file stands in for an unusable directory. The default directory
+ * under `/tmp` is never touched: its checks run on the runtime-directory fallback,
+ * which goes through the same code. What a real shared `/tmp` does has not been
+ * observed.
  */
 
 import fs from 'node:fs/promises';
@@ -119,30 +123,168 @@ describe('a lock from another container with the same pid', () => {
   });
 });
 
-describe('the default directory on a shared machine', () => {
-  it('is opened to other users when this process creates it', async () => {
-    // The first user would otherwise lock every other user out of `/tmp`. Windows
-    // cannot show the mode, so this asserts what was requested, not the result.
-    const dir = path.join(await makeDir(), 'embedded-mcp', 'locks');
-    const os = buildOsInfo('linux', { env: { EMBEDDED_MCP_LOCK_DIR: dir } });
-    const chmod = vi.spyOn(fs, 'chmod');
-    await makeLocks(dir, { os }).acquire('dev:ttyusb0', 'flash');
-    expect(chmod).toHaveBeenCalledWith(dir, 0o1777);
+const posixOnly = it.skipIf(process.platform === 'win32');
+const myUid = typeof process.getuid === 'function' ? process.getuid() : 0;
+
+/** The runtime-directory fallback is the managed directory a test can place under a temp root. */
+async function runtimeFixture(uid = myUid) {
+  const root = await makeDir();
+  const blocker = path.join(root, 'not-a-directory');
+  await fs.writeFile(blocker, '');
+  const runtime = path.join(root, 'run');
+  await fs.mkdir(runtime);
+  const os = buildOsInfo('linux', { uid, env: { XDG_RUNTIME_DIR: runtime } });
+  const base = path.join(runtime, 'embedded-mcp');
+  const locks = (extra: Partial<ConstructorParameters<typeof PortLockFiles>[0]> = {}) =>
+    makeLocks(path.join(blocker, 'locks'), { os, ...extra });
+  return { root, runtime, base, locks };
+}
+
+describe('a private lock directory', () => {
+  posixOnly('is created 0700, so nobody else can plant a lock in it', async () => {
+    const { base, locks } = await runtimeFixture();
+    const lock = await locks().acquire('dev:ttyusb0', 'flash');
+    expect(lock.path.startsWith(base)).toBe(true);
+    expect((await fs.stat(base)).mode & 0o777).toBe(0o700);
+    expect((await fs.stat(path.join(base, 'locks'))).mode & 0o777).toBe(0o700);
   });
 
-  it('leaves a directory it did not create alone', async () => {
+  posixOnly('is accepted when a parent above it is a symlink, as /tmp is on macOS', async () => {
+    const { root } = await runtimeFixture();
+    const real = path.join(root, 'private-tmp');
+    await fs.mkdir(real);
+    await fs.symlink(real, path.join(root, 'tmp-link'));
+    const os = buildOsInfo('linux', {
+      uid: myUid,
+      env: { XDG_RUNTIME_DIR: path.join(root, 'tmp-link') },
+    });
+    const lock = await makeLocks(path.join(root, 'not-a-directory', 'locks'), { os }).acquire(
+      'dev:ttyusb0',
+      'flash',
+    );
+    expect(lock.path).not.toBe('');
+  });
+
+  posixOnly('refuses a base that is a planted symlink and leaves its target alone', async () => {
+    const { root, base, locks } = await runtimeFixture();
+    const target = path.join(root, 'victim');
+    await fs.mkdir(target);
+    await fs.chmod(target, 0o755);
+    await fs.symlink(target, base);
+
+    const lock = await locks().acquire('dev:ttyusb0', 'flash');
+    expect(lock.path).toBe('');
+    expect((await fs.stat(target)).mode & 0o777).toBe(0o755);
+    expect(await fs.readdir(target)).toEqual([]);
+  });
+
+  posixOnly('refuses a directory other users can write, without chmod-ing it', async () => {
+    const { base, locks } = await runtimeFixture();
+    await fs.mkdir(base);
+    await fs.chmod(base, 0o777);
+    const lock = await locks().acquire('dev:ttyusb0', 'flash');
+    expect(lock.path).toBe('');
+    expect((await fs.stat(base)).mode & 0o777).toBe(0o777);
+  });
+
+  posixOnly('refuses a directory owned by another uid', async () => {
+    // chown needs root, so the owner is swapped in the stat the check sees.
+    const { base, locks } = await runtimeFixture(4242);
+    const lstat = async (p: string) => {
+      const real = await fs.lstat(p);
+      return {
+        uid: 4243,
+        mode: real.mode,
+        isDirectory: () => real.isDirectory(),
+        isSymbolicLink: () => real.isSymbolicLink(),
+      };
+    };
+    const lock = await locks({ lstat }).acquire('dev:ttyusb0', 'flash');
+    expect(lock.path).toBe('');
+    expect(await fs.readdir(base)).toEqual([]);
+  });
+
+  posixOnly('is accepted when the stat shows this uid as the owner', async () => {
+    const { base, locks } = await runtimeFixture(4242);
+    const lstat = async (p: string) => {
+      const real = await fs.lstat(p);
+      return {
+        uid: 4242,
+        mode: real.mode,
+        isDirectory: () => real.isDirectory(),
+        isSymbolicLink: () => real.isSymbolicLink(),
+      };
+    };
+    const lock = await locks({ lstat }).acquire('dev:ttyusb0', 'flash');
+    expect(lock.path.startsWith(base)).toBe(true);
+  });
+});
+
+describe('a lock file someone else planted', () => {
+  const live: LockHolder = { pid: 1, purpose: 'flash', since: Date.now() };
+
+  posixOnly('is stale when another uid owns it, whatever its contents claim', async () => {
+    // The file is really ours; claiming uid 4242 makes the owner a stranger.
     const dir = await makeDir();
-    const os = buildOsInfo('linux', { env: { EMBEDDED_MCP_LOCK_DIR: dir } });
-    const chmod = vi.spyOn(fs, 'chmod');
-    await makeLocks(dir, { os }).acquire('dev:ttyusb0', 'flash');
-    expect(chmod).not.toHaveBeenCalled();
+    const os = buildOsInfo('linux', { uid: 4242 });
+    const locks = makeLocks(dir, { os, isAlive: () => true });
+    await fs.writeFile(locks.pathFor('dev:ttyusb0'), JSON.stringify(live), 'utf8');
+    expect((await locks.inspect('dev:ttyusb0'))?.stale).toBe(true);
+    await expect(locks.acquire('dev:ttyusb0', 'monitor')).resolves.toBeDefined();
   });
 
-  it('does not touch a directory the user chose for something else', async () => {
-    const dir = path.join(await makeDir(), 'mine');
+  posixOnly('still blocks when we own it and its process is alive, pid 1 included', async () => {
+    const dir = await makeDir();
+    const os = buildOsInfo('linux', { uid: myUid });
+    const locks = makeLocks(dir, { os, isAlive: () => true });
+    await fs.writeFile(locks.pathFor('dev:ttyusb0'), JSON.stringify(live), 'utf8');
+    await expect(locks.acquire('dev:ttyusb0', 'monitor')).rejects.toMatchObject({
+      code: 'PORT_BUSY_EXTERNAL',
+    });
+  });
+
+  posixOnly('is never followed when it is a symlink', async () => {
+    const dir = await makeDir();
+    const locks = makeLocks(dir, { isAlive: () => true });
+    const target = path.join(dir, 'elsewhere');
+    await fs.writeFile(target, JSON.stringify(live), 'utf8');
+    await fs.symlink(target, locks.pathFor('dev:ttyusb0'));
+
+    expect((await locks.inspect('dev:ttyusb0'))?.stale).toBe(true);
+    await locks.acquire('dev:ttyusb0', 'flash');
+    expect(await fs.readFile(target, 'utf8')).toBe(JSON.stringify(live));
+  });
+
+  it('is read only up to a small cap, so a huge file is stale and cannot exhaust memory', async () => {
+    const dir = await makeDir();
+    const locks = makeLocks(dir, { isAlive: () => true });
+    const huge = Buffer.alloc(8 * 1024 * 1024, 0x61);
+    await fs.writeFile(locks.pathFor('dev:ttyusb0'), huge);
+    const read = vi.spyOn(fs, 'readFile');
+    expect((await locks.inspect('dev:ttyusb0'))?.stale).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('a directory chosen with EMBEDDED_MCP_LOCK_DIR', () => {
+  posixOnly('is used as given, even shared and group-writable, and never chmod-ed', async () => {
+    const dir = await makeDir();
+    await fs.chmod(dir, 0o777);
+    const os = buildOsInfo('linux', { uid: myUid, env: { EMBEDDED_MCP_LOCK_DIR: dir } });
     const chmod = vi.spyOn(fs, 'chmod');
-    await makeLocks(dir).acquire('dev:ttyusb0', 'flash');
+    const lock = await makeLocks(dir, { os }).acquire('dev:ttyusb0', 'flash');
+    expect(lock.path.startsWith(dir)).toBe(true);
     expect(chmod).not.toHaveBeenCalled();
+    expect((await fs.stat(dir)).mode & 0o777).toBe(0o777);
+  });
+
+  posixOnly('treats a lock owned by another uid in it as advisory', async () => {
+    const dir = await makeDir();
+    const os = buildOsInfo('linux', { uid: 4242, env: { EMBEDDED_MCP_LOCK_DIR: dir } });
+    const locks = makeLocks(dir, { os, isAlive: () => true });
+    const theirs: LockHolder = { pid: 1, purpose: 'flash', since: Date.now() };
+    await fs.writeFile(locks.pathFor('dev:ttyusb0'), JSON.stringify(theirs), 'utf8');
+    expect((await locks.inspect('dev:ttyusb0'))?.stale).toBe(true);
   });
 });
 

@@ -15,14 +15,26 @@
  * read-only root, a full disk or a directory owned by another user must not stop
  * a flash, because the kernel still gives a serial port to one opener at a time.
  * So a lock that cannot be written falls back to a private directory, then to
- * holding nothing, with a warning. On Linux the default directory is under the
- * shared `/tmp`, which is why it is made world-writable and sticky: otherwise the
- * first user to run this server locks every other user out of the lock directory.
- * Sticky means nobody can delete another user's lock, so a stale one that cannot
- * be removed is stepped over rather than obeyed for ever.
+ * holding nothing, with a warning.
+ *
+ * The default directory is per user (see `lockDir`) and is trusted only if it is a
+ * real directory this user owns that nobody else can write to. A shared directory
+ * would let another local user plant a lock naming a live pid and block a port for
+ * ever, or pre-create the directory and push everyone else off it. The trade-off is
+ * that two users on one machine do not see each other's locks; the kernel's
+ * exclusive open still protects the device. A directory someone else made is
+ * refused, never repaired: only what this process just created is ours to chmod.
+ *
+ * A lock file's owner is read from the filesystem, never from its contents, which
+ * its writer controls. A lock owned by another uid is advisory and counts as stale,
+ * also in a directory chosen with `EMBEDDED_MCP_LOCK_DIR` and shared on purpose:
+ * there the person owns the permissions, but a lock only its own user can honestly
+ * claim is not allowed to block this one.
  */
 
 import { createHash } from 'node:crypto';
+import type { Stats } from 'node:fs';
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { EmbeddedError } from '../errors.js';
@@ -32,10 +44,12 @@ import { lockDir } from '../os/platform.js';
 import { resolvedPortKey } from '../os/port-identity.js';
 import type { LockHolder, PortPurpose } from './types.js';
 
-/** Sticky and world-writable, like `/tmp` itself. */
-const SHARED_DIR_MODE = 0o1777;
+/** Private: nobody else has any business in a directory that decides who holds a port. */
+const PRIVATE_DIR_MODE = 0o700;
 /** Readable by other users, who must be able to see who holds a port. */
 const LOCK_FILE_MODE = 0o644;
+/** A real lock is under 200 bytes; anything past this is not one and is not read. */
+const MAX_LOCK_BYTES = 4096;
 /** Filesystems cap a name at 255 bytes, and a by-id link can come close alone. */
 const MAX_FILE_STEM = 200;
 /** How far apart two clocks may disagree before a lock counts as from an older boot. */
@@ -51,11 +65,15 @@ export interface PortLockOptions {
   /** Injected so a dead holder can be simulated without killing a real process. */
   isAlive?: (pid: number) => boolean;
   now?: () => number;
+  /** Replaced in tests to simulate a directory owned by another user without chown. */
+  lstat?: (path: string) => Promise<DirStat>;
   /** When this machine booted, in the same clock as `now`. */
   bootedAt?: () => number;
   /** Follows a port symlink to its device. Replaced in tests of Linux on other hosts. */
   realpath?: (path: string) => Promise<string>;
 }
+
+export type DirStat = Pick<Stats, 'uid' | 'mode' | 'isDirectory' | 'isSymbolicLink'>;
 
 export interface HeldPortLock {
   key: string;
@@ -74,7 +92,9 @@ export interface LockInspection {
 export class PortLockFiles {
   /** Directories to try, most shared first. Only the head is ever in use. */
   private readonly dirs: string[];
-  private readonly shareDir: boolean;
+  /** Directories whose ownership and mode are verified: the ones this module picked itself. */
+  private readonly managed = new Set<string>();
+  private readonly lstat: (path: string) => Promise<DirStat>;
   private readonly pid: number;
   private readonly host: string;
   private readonly isAlive: (pid: number) => boolean;
@@ -87,15 +107,21 @@ export class PortLockFiles {
   constructor(private readonly options: PortLockOptions) {
     const { os: info } = options;
     const dir = options.dir ?? lockDir(info);
-    this.shareDir = info.platform !== 'win32' && dir === lockDir(info);
-    // A per-user runtime directory excludes nothing between users, but it still
-    // protects two hosts of one user, which is the case this module exists for.
+    // The server passes the resolved default as `dir`, so equality with
+    // `lockDir` is the only way to tell it from a directory the person chose.
+    const chosen = Boolean(info.env.EMBEDDED_MCP_LOCK_DIR) || dir !== lockDir(info);
+    const checked = info.platform !== 'win32';
+    // Only the fallback when the primary is refused: a server started by an MCP
+    // host has no XDG_RUNTIME_DIR, so it cannot be the primary without splitting
+    // the locks between hosts.
     const runtime = info.env.XDG_RUNTIME_DIR;
-    this.dirs = runtime
-      ? [dir, info.path.join(runtime, 'embedded-mcp', 'locks')].filter(
-          (d, i, all) => all.indexOf(d) === i,
-        )
-      : [dir];
+    const fallback = runtime ? info.path.join(runtime, 'embedded-mcp', 'locks') : undefined;
+    this.dirs = [dir, ...(fallback ? [fallback] : [])].filter((d, i, all) => all.indexOf(d) === i);
+    if (checked) {
+      if (!chosen) this.managed.add(dir);
+      if (fallback) this.managed.add(fallback);
+    }
+    this.lstat = options.lstat ?? fs.lstat;
     this.pid = options.pid ?? process.pid;
     this.host = options.host ?? os.hostname();
     this.isAlive = options.isAlive ?? pidIsAlive;
@@ -166,7 +192,7 @@ export class PortLockFiles {
     const path = this.pathFor(await this.canonical(key));
     const raw = await readLockFile(path);
     if (raw === undefined) return undefined;
-    const holder = raw === null ? undefined : parseHolder(raw);
+    const holder = raw === null ? undefined : parseHolder(raw.text);
     // An unreadable or truncated file is a crash artefact, so it is stale by
     // definition: nothing can be learned from it and nobody can be blocked by it.
     if (!holder) {
@@ -175,6 +201,9 @@ export class PortLockFiles {
     // Our own pid in the file means a previous run of this process left it
     // behind; the in-process coordinator already serialises everything here. The
     // host is compared because in a container every server can have the same pid.
+    const owner = this.options.os.platform === 'win32' ? undefined : this.options.os.uid;
+    if (raw !== null && owner !== undefined && raw.uid !== owner)
+      return { holder, path, stale: true };
     const mine = holder.pid === this.pid && (holder.host ?? this.host) === this.host;
     const stale = mine || this.predatesBoot(holder) || !this.isAlive(holder.pid);
     return { holder, path, stale };
@@ -266,15 +295,47 @@ export class PortLockFiles {
   }
 
   private async prepareDir(dir: string): Promise<void> {
-    const created = await fs.mkdir(dir, { recursive: true });
-    if (created === undefined || !this.shareDir) return;
-    // The mode given to mkdir is filtered through the umask, so only chmod can
-    // set this. `created` is the topmost directory made, which under a umask of
-    // 077 would otherwise be untraversable by anyone else. Only its creator may
-    // chmod; a failure here means someone else set it up.
+    if (!this.managed.has(dir)) {
+      await fs.mkdir(dir, { recursive: true });
+      return;
+    }
     const { path } = this.options.os;
-    await fs.chmod(path.dirname(dir), 0o755).catch(() => undefined);
-    await fs.chmod(dir, SHARED_DIR_MODE).catch(() => undefined);
+    const base = path.dirname(dir);
+    // Only these two components are checked. Their parent may legitimately be a
+    // link (`/tmp` is one on macOS) or belong to someone else. mkdir comes before
+    // lstat so that nothing is ever chmod'd: what exists is judged as it stands.
+    await this.makePrivate(base, true);
+    await this.verifyPrivate(base);
+    await this.makePrivate(dir, false);
+    await this.verifyPrivate(dir);
+  }
+
+  private async makePrivate(dir: string, withParents: boolean): Promise<void> {
+    try {
+      await fs.mkdir(dir, { mode: PRIVATE_DIR_MODE });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'EEXIST') return;
+      if (code !== 'ENOENT' || !withParents) throw err;
+      await fs.mkdir(dir, { mode: PRIVATE_DIR_MODE, recursive: true });
+    }
+  }
+
+  private async verifyPrivate(dir: string): Promise<void> {
+    const stat = await this.lstat(dir);
+    const refuse = (why: string): never => {
+      throw new EmbeddedError('PORT_BUSY_EXTERNAL', `Lock directory ${dir} ${why}.`, {
+        hint: 'Another user may have created it first.',
+        remediation: [
+          `Remove ${dir} if it is a leftover, or set EMBEDDED_MCP_LOCK_DIR to a directory you own.`,
+        ],
+        details: { dir },
+      });
+    };
+    if (stat.isSymbolicLink() || !stat.isDirectory()) refuse('is a link or not a directory');
+    const uid = this.options.os.uid;
+    if (uid !== undefined && stat.uid !== uid) refuse('is owned by another user');
+    if ((stat.mode & 0o022) !== 0) refuse('can be written by other users');
   }
 }
 
@@ -301,17 +362,30 @@ async function createExclusive(path: string, holder: LockHolder): Promise<boolea
 }
 
 /**
- * The file's text; `null` when something is there that cannot be read as a lock;
- * `undefined` when nothing is. Anything but a regular file is refused before it
- * is opened: in a shared directory another user could leave a FIFO here, which
- * would hang the read, or a link to `/dev/zero`, which would never end.
+ * The file's text and owner; `null` when something is there that cannot be read as
+ * a lock; `undefined` when nothing is. The open refuses a symlink and never blocks
+ * (O_NOFOLLOW, O_NONBLOCK), so a FIFO or a link to `/dev/zero` planted by another
+ * user cannot hang or exhaust the server; the type is then checked on the handle,
+ * not the path, and at most `MAX_LOCK_BYTES` are read. Both constants are absent
+ * on Windows, which has no such links to plant.
  */
-async function readLockFile(path: string): Promise<string | null | undefined> {
+async function readLockFile(
+  path: string,
+): Promise<{ text: string; uid: number } | null | undefined> {
+  let handle: fs.FileHandle | undefined;
   try {
     if (!(await fs.lstat(path)).isFile()) return null;
-    return await fs.readFile(path, 'utf8');
+    const { O_RDONLY, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = constants;
+    handle = await fs.open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    const stat = await handle.stat();
+    if (!stat.isFile()) return null;
+    const buffer = Buffer.alloc(MAX_LOCK_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, MAX_LOCK_BYTES, 0);
+    return { text: buffer.subarray(0, bytesRead).toString('utf8'), uid: stat.uid };
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null;
+  } finally {
+    await handle?.close().catch(() => undefined);
   }
 }
 
