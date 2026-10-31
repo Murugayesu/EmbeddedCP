@@ -307,7 +307,7 @@ function checkContent(root, report, ci, owner) {
   const history = attempt(() => scanHistory(root, identity)) ?? [];
   reportFindings(history, 'git history: ', report, 'fail');
   // The findings are capped, and this is the list a rewrite has to cover.
-  const commits = [...new Set(history.map((finding) => finding.commit))];
+  const commits = [...new Set(history.map((finding) => finding.fullCommit))];
   if (commits.length > 0) {
     report.fail(
       'leak',

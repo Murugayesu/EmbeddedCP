@@ -24,6 +24,7 @@ interface Finding {
 }
 interface FileFinding {
   commit?: string;
+  fullCommit?: string;
   file: string;
   kind: string;
   detail: string;
@@ -957,6 +958,7 @@ describe('refusing to release', () => {
     write('docs/leak-2.md', 'Gone.');
     commitAll(root, 'Clean the tree');
     const hashes = git(root, 'log', '--format=%h', '--skip=1', '-2').split('\n');
+    const full = git(root, 'log', '--format=%H', '--skip=1', '-2').split('\n');
 
     const result = spawnSync(process.execPath, [script, '--root', root], {
       encoding: 'utf8',
@@ -964,7 +966,7 @@ describe('refusing to release', () => {
     });
     expect(result.stdout).toContain(`docs/leak-1.md (commit ${hashes[1]})`);
     expect(result.stdout).toContain('2 commit(s) to rewrite');
-    expect(result.stdout).toContain(hashes[0]);
+    expect(result.stdout).toContain(`rewrite: ${full.join(' ')}`);
     expect(result.stdout).not.toContain(person);
   });
 

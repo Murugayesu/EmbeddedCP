@@ -415,6 +415,12 @@ export function scanFiles(root, files, identity, read = fs.readFileSync) {
  * commit that introduced it. Only lines a commit added are read: a line it
  * removed was added earlier and is already reported there.
  */
+/** The short hash is for reading, and the full one for a rewrite, which cannot be ambiguous. */
+function readHashes(line) {
+  const [fullCommit, commit] = line.replace(COMMIT_MARK, '').trim().split(' ');
+  return { fullCommit, commit };
+}
+
 export function scanHistory(root, identity, spawn = spawnGit) {
   // By default git prints no diff for a merge commit at all, so a line that only a
   // merge added would be published without ever being read. Against the first parent
@@ -432,36 +438,36 @@ export function scanHistory(root, identity, spawn = spawnGit) {
       '--no-ext-diff',
       '--no-textconv',
       '--unified=0',
-      '--format=%x00%h',
+      '--format=%x00%H %h',
     ],
     root,
     'the git history',
   );
   const results = [];
   let file = '(unknown)';
-  let commit;
+  let hashes = {};
   for (const line of log.split('\n')) {
     if (line.startsWith(COMMIT_MARK)) {
-      commit = line.slice(COMMIT_MARK.length).trim();
+      hashes = readHashes(line);
     } else if (line.startsWith('+++ ')) {
       file = line.slice(4).replace(/^b\//, '').trim();
     } else if (line.startsWith('+')) {
       // A line number would point at nothing: each diff line is scanned alone.
       for (const { kind, detail } of scanText(line.slice(1), identity)) {
-        results.push({ file, commit, kind, detail });
+        results.push({ file, ...hashes, kind, detail });
       }
     }
   }
   const messages = readGit(
     spawn,
-    ['log', '--all', '--format=%x00%h%n%B'],
+    ['log', '--all', '--format=%x00%H %h%n%B'],
     root,
     'the commit messages',
   );
   for (const record of messages.split(COMMIT_MARK).slice(1)) {
-    const [hash, ...body] = record.split('\n');
+    const [line = '', ...body] = record.split('\n');
     for (const { kind, detail } of scanText(body.join('\n'), identity)) {
-      results.push({ file: '(commit message)', commit: hash, kind, detail });
+      results.push({ file: '(commit message)', ...readHashes(line), kind, detail });
     }
   }
   return results;
