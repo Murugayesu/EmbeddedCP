@@ -14,12 +14,12 @@
  *   node scripts/preflight-release.mjs --tag v1.2.3 also require the tag to match
  *   node scripts/preflight-release.mjs --notes-out notes.md
  *
- * --ci keeps leaks, secrets and version drift fatal, and downgrades what only
- * matters at release time to warnings, because a contributor's pull request
- * cannot choose the project's owner or finish its changelog.
+ * --ci keeps leaks, secrets, version drift and any scan that could not run fatal,
+ * and downgrades what only matters at release time to warnings, because a
+ * contributor's pull request cannot choose the project's owner or finish its
+ * changelog.
  */
 
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +27,15 @@ import {
   collectIdentities,
   identityPattern,
   isGitRepo,
+  listDist,
   listFiles,
   personalAuthorEmails,
+  readGit,
   readText,
+  ScanError,
   scanFiles,
   scanHistory,
+  spawnGit,
 } from './lib/scan.mjs';
 
 export const OWNER_PLACEHOLDER = 'OWNER';
@@ -221,6 +225,20 @@ function checkChangelog(root, version, report) {
   return section;
 }
 
+/**
+ * Runs one scan, handing its failure to `refuse`. Only ScanError is caught: any
+ * other exception is a bug, and crashing is the safe way for this gate to show it.
+ */
+function attemptScan(scan, refuse) {
+  try {
+    return scan();
+  } catch (err) {
+    if (!(err instanceof ScanError)) throw err;
+    refuse(err.message);
+    return undefined;
+  }
+}
+
 function checkBin(root, report) {
   const text = readText(path.join(root, BIN));
   if (text === undefined) {
@@ -230,11 +248,14 @@ function checkBin(root, report) {
   if (!text.startsWith(`${SHEBANG}\n`)) {
     report.fail('bin', `${BIN} must start with "${SHEBANG}" and an LF line ending.`);
   }
-  if (!isGitRepo(root)) return;
-  const stage = spawnSync('git', ['ls-files', '--stage', '--', BIN], {
-    cwd: root,
-    encoding: 'utf8',
-  }).stdout;
+  // A release-only check like the mode below. The git failure itself is reported
+  // by checkContent, which keeps it fatal on --ci.
+  const refuse = (reason) => report.release('bin', `cannot check ${BIN} in git: ${reason}`);
+  if (!attemptScan(() => isGitRepo(root), refuse)) return;
+  const stage = attemptScan(
+    () => readGit(spawnGit, ['ls-files', '--stage', '--', BIN], root, `the mode of ${BIN}`),
+    refuse,
+  );
   if (stage && !stage.startsWith('100755')) {
     report.release(
       'bin',
@@ -247,27 +268,41 @@ function reportFindings(findings, where, report, level) {
   const shown = findings.slice(0, 50);
   for (const finding of shown) {
     const at = finding.line ? `${finding.file}:${finding.line}` : finding.file;
-    report[level]('leak', `${where}${at}: ${finding.detail}`);
+    const area = finding.kind === 'unscanned' ? 'scan' : 'leak';
+    report[level](area, `${where}${at}: ${finding.detail}`);
   }
   if (findings.length > shown.length) {
     report[level]('leak', `${where}and ${findings.length - shown.length} more.`);
   }
 }
 
+/**
+ * Each scan is attempted on its own, so one that cannot run does not hide what the
+ * others would find. Every failure is `fail` and never `release`: a scan that did
+ * not happen says nothing about leaks, so it is as fatal on --ci as a leak is.
+ * History is the exception only in that --ci never asks for it.
+ */
 function checkContent(root, report, ci) {
-  const identity = identityPattern(collectIdentities(root));
-  reportFindings(scanFiles(root, listFiles(root), identity), '', report, 'fail');
+  // A broken repository fails several of these steps with the same message.
+  const refused = new Set();
+  const attempt = (scan) =>
+    attemptScan(scan, (message) => {
+      if (!refused.has(message)) report.fail('scan', message);
+      refused.add(message);
+    });
+
+  const identity = identityPattern(attempt(() => collectIdentities(root)) ?? []);
+  const files = attempt(() => listFiles(root)) ?? [];
+  reportFindings(scanFiles(root, files, identity), '', report, 'fail');
 
   // The bundle is not tracked, but it is what npm actually ships.
-  const dist = path.join(root, 'dist');
-  if (fs.existsSync(dist)) {
-    const files = fs.readdirSync(dist).map((file) => `dist/${file}`);
-    reportFindings(scanFiles(root, files, identity), '', report, 'fail');
-  }
+  const bundle = attempt(() => listDist(root)) ?? [];
+  reportFindings(scanFiles(root, bundle, identity), '', report, 'fail');
 
-  if (ci || !isGitRepo(root)) return;
-  reportFindings(scanHistory(root, identity), 'git history: ', report, 'fail');
-  const emails = personalAuthorEmails(root);
+  if (ci || !attempt(() => isGitRepo(root))) return;
+  const history = attempt(() => scanHistory(root, identity)) ?? [];
+  reportFindings(history, 'git history: ', report, 'fail');
+  const emails = attempt(() => personalAuthorEmails(root)) ?? [];
   if (emails.length > 0) {
     report.warn(
       'leak',
