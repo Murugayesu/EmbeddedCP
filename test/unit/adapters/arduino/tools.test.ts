@@ -70,6 +70,7 @@ describe('registration', () => {
       'arduino_lib_search',
       'arduino_lib_list',
       'arduino_lib_install',
+      'arduino_resolve_libraries',
       'arduino_compile',
       'arduino_upload',
       'arduino_chip_info',

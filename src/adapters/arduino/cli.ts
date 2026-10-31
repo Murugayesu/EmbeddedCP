@@ -47,6 +47,7 @@ import type {
   BoardListing,
   DetectedPort,
   InstalledLibrary,
+  LibraryCandidate,
   LibrarySearchHit,
   PlatformSummary,
   RawBoardDetails,
@@ -67,6 +68,7 @@ import {
   toBoardListings,
   toDetectedPorts,
   toInstalledLibraries,
+  toLibraryCandidates,
   toLibrarySearchHits,
   toPlatformSummaries,
   toUploadPort,
@@ -181,6 +183,11 @@ export class ArduinoCli {
 
   async libSearch(query: string, options: CallOptions = {}): Promise<LibrarySearchHit[]> {
     return toLibrarySearchHits(await this.json<RawLibSearch>(libSearchArgv(query), options));
+  }
+
+  /** The same search, keeping what ranking needs: the listing tools leave it out to stay small. */
+  async libCandidates(query: string, options: CallOptions = {}): Promise<LibraryCandidate[]> {
+    return toLibraryCandidates(await this.json<RawLibSearch>(libSearchArgv(query), options));
   }
 
   async libList(

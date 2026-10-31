@@ -25,6 +25,7 @@ import type { ArduinoToolDeps } from './tools/deps.js';
 import { registerArduinoDoctorTool } from './tools/doctor.js';
 import { registerIdeTools } from './tools/ide.js';
 import { registerLibraryTools } from './tools/libraries.js';
+import { registerResolveLibrariesTool } from './tools/resolve-libraries.js';
 import { registerUploadTool } from './tools/upload.js';
 
 export const arduinoAdapter: ToolchainAdapter = {
@@ -55,6 +56,7 @@ export const arduinoAdapter: ToolchainAdapter = {
     registerBoardTools(reg, deps);
     registerCoreTools(reg, deps);
     registerLibraryTools(reg, deps);
+    registerResolveLibrariesTool(reg, deps);
     registerCompileTool(reg, deps);
     registerUploadTool(reg, deps);
     registerChipInfoTool(reg, deps);

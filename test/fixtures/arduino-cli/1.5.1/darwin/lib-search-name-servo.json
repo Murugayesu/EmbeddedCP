@@ -1,0 +1,3137 @@
+{
+  "libraries": [
+    {
+      "name": "107-Arduino-Servo-RP2040",
+      "releases": {},
+      "latest": {
+        "author": "Alexander Entinger",
+        "version": "0.2.0",
+        "maintainer": "Alexander Entinger",
+        "sentence": "Hardware-PWM based servo signal generation for RP2040.",
+        "paragraph": "This Arduino library provides Hardware-PWM based servo signal generation for the RP2040 if more than 8 servo channels are needed.",
+        "website": "https://github.com/107-systems/107-Arduino-Servo-RP2040",
+        "category": "Other",
+        "architectures": [
+          "rp2040"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/107-systems/107_Arduino_Servo_RP2040-0.2.0.zip",
+          "archive_filename": "107_Arduino_Servo_RP2040-0.2.0.zip",
+          "checksum": "SHA-256:febd3f92121519bff3318e0403b08d6344f34011b7a8144100a1974009d69142",
+          "size": 6321,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "107-Arduino-Servo-RP2040.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.2.0"
+      ]
+    },
+    {
+      "name": "Adafruit PWM Servo Driver Library",
+      "releases": {},
+      "latest": {
+        "author": "Adafruit",
+        "version": "3.0.3",
+        "maintainer": "Adafruit",
+        "sentence": "Adafruit PWM Servo Driver Library",
+        "paragraph": "Adafruit PWM Servo Driver Library",
+        "website": "https://github.com/adafruit/Adafruit-PWM-Servo-Driver-Library",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_PWM_Servo_Driver_Library-3.0.3.zip",
+          "archive_filename": "Adafruit_PWM_Servo_Driver_Library-3.0.3.zip",
+          "checksum": "SHA-256:320902ab529a1cfcf4df35212fa0c30293956a6a456b198820df58de3504dbc6",
+          "size": 16044,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit BusIO"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "2.0.0",
+        "2.1.0",
+        "2.2.0",
+        "2.3.0",
+        "2.3.1",
+        "2.4.0",
+        "2.4.1",
+        "3.0.0",
+        "3.0.1",
+        "3.0.2",
+        "3.0.3"
+      ]
+    },
+    {
+      "name": "Adafruit SoftServo",
+      "releases": {},
+      "latest": {
+        "author": "Adafruit",
+        "version": "1.0.4",
+        "maintainer": "Adafruit",
+        "sentence": "A lightweight software servo library, designed for Trinket/Gemma but good for other Arduino-compats",
+        "paragraph": "A lightweight software servo library, designed for Trinket/Gemma but good for other Arduino-compats",
+        "website": "https://github.com/adafruit/Adafruit_SoftServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_SoftServo-1.0.4.zip",
+          "archive_filename": "Adafruit_SoftServo-1.0.4.zip",
+          "checksum": "SHA-256:fc6e806e2385ed03c7a72ba393f9d81910a945a61076054fe77fbe4c14e52bad",
+          "size": 8638,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.4"
+      ]
+    },
+    {
+      "name": "Adafruit TiCoServo",
+      "releases": {},
+      "latest": {
+        "author": "Adafruit",
+        "version": "1.0.6",
+        "maintainer": "Adafruit",
+        "sentence": "Use NeoPixels and servos in the same Arduino sketch (with caveats)",
+        "paragraph": "Use NeoPixels and servos in the same Arduino sketch (with caveats)",
+        "website": "https://github.com/adafruit/Adafruit_TiCoServo",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_TiCoServo-1.0.6.zip",
+          "archive_filename": "Adafruit_TiCoServo-1.0.6.zip",
+          "checksum": "SHA-256:a95451ec9b49e6cbeedbe4eef4f1dd2039f7e1975c9c0e6f141a49baed91eb99",
+          "size": 12121,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit NeoPixel"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "1.0.6"
+      ]
+    },
+    {
+      "name": "Arduino_HardwareServo",
+      "releases": {},
+      "latest": {
+        "author": "Lucio Rossi, Giovanni Bruno, Arduino",
+        "version": "0.0.1",
+        "maintainer": "Arduino",
+        "sentence": "Allows Arduino boards to control a variety of servo motors via hardware pwm.",
+        "paragraph": "This library can control a great number of servos.",
+        "website": "https://github.com/arduino-libraries/Arduino_HardwareServo",
+        "category": "Device Control",
+        "architectures": [
+          "zephyr",
+          "zephyr_main"
+        ],
+        "types": [
+          "Arduino"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_HardwareServo-0.0.1.zip",
+          "archive_filename": "Arduino_HardwareServo-0.0.1.zip",
+          "checksum": "SHA-256:dcfcbb6a4e5563171125cacdd2c0943bd776c3ed4535ee49d0d781ab98a78396",
+          "size": 13257,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.0.1"
+      ]
+    },
+    {
+      "name": "AsyncServoLib",
+      "releases": {},
+      "latest": {
+        "author": "Luis Llamas",
+        "version": "1.0.0",
+        "maintainer": "Luis Llamas",
+        "sentence": "Library for non blocking controlling a servo",
+        "paragraph": "Library for non blocking controlling a servo",
+        "website": "https://github.com/luisllamasbinaburo/Arduino-AsyncServo",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/luisllamasbinaburo/AsyncServoLib-1.0.0.zip",
+          "archive_filename": "AsyncServoLib-1.0.0.zip",
+          "checksum": "SHA-256:de72c17fc679a294fb9715ec95698db507b50c47f24a73425ebeb5c90c8d627c",
+          "size": 11694,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "BlenderServoAnimation",
+      "releases": {},
+      "latest": {
+        "author": "Tim Hendriks",
+        "version": "2.1.0",
+        "maintainer": "Tim Hendriks",
+        "sentence": "Library to control servos based on an exported Blender animation.",
+        "paragraph": "This library helps to control servos based on an exported Blender animation.\u003cbr /\u003eIt is specifically designed to work with the Blender Servo Animation Add-on.",
+        "website": "https://github.com/timhendriks93/blender-servo-animation-arduino",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/timhendriks93/BlenderServoAnimation-2.1.0.zip",
+          "archive_filename": "BlenderServoAnimation-2.1.0.zip",
+          "checksum": "SHA-256:1134250558abd7258bd7030483b8ef8022704593de0091bc0a0bb69caeec05fd",
+          "size": 812689,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "2.0.0",
+        "2.1.0"
+      ]
+    },
+    {
+      "name": "Brushless Servo",
+      "releases": {},
+      "latest": {
+        "author": "Alexandre Iooss",
+        "version": "1.3.0",
+        "maintainer": "Alexandre Iooss",
+        "sentence": "A library to use Brushless Motors with Servo syntax.",
+        "paragraph": "Generate 3 PWM sinus waves to drive directly a brushless motor. Same syntax as the Servo Arduino Library.",
+        "website": "https://github.com/erdnaxe/Arduino_BrushlessServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/erdnaxe/Brushless_Servo-1.3.0.zip",
+          "archive_filename": "Brushless_Servo-1.3.0.zip",
+          "checksum": "SHA-256:2a6582e0ddf91544e6d1d2fb458c76ac77f7b3f5ae0896b7878aa6e5dde54cf8",
+          "size": 6611,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1.0",
+        "1.1.1",
+        "1.1.2",
+        "1.2.0",
+        "1.3.0"
+      ]
+    },
+    {
+      "name": "ControlledServo",
+      "releases": {},
+      "latest": {
+        "author": "Brett Hagman",
+        "version": "1.0.0",
+        "maintainer": "Brett Hagman",
+        "sentence": "A library to have more control over the movement of a servo.\u003cbr /\u003e",
+        "paragraph": "This library provides a way to control a servo movement using different angular rates, as well as setting trim and limits.\u003cbr /\u003e\u003cbr /\u003eIssues or questions: \u003ca href=\"https://github.com/bhagman/ControlledServo/issues\"\u003ehttps://github.com/bhagman/ControlledServo/issues\u003c/a\u003e\u003cbr /\u003e",
+        "website": "https://github.com/bhagman/ControlledServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/bhagman/ControlledServo-1.0.0.zip",
+          "archive_filename": "ControlledServo-1.0.0.zip",
+          "checksum": "SHA-256:a2e7edf803740f29b6158ff97fca2458443e6298d35d0ab08dafe5350aa2d5c6",
+          "size": 7596,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "Cytron Servo Shield",
+      "releases": {},
+      "latest": {
+        "author": "Cytron Technologies Sdn Bhd",
+        "version": "2.0.0",
+        "maintainer": "Cytron Technologies Sdn Bhd \u003cwww.cytron.io\u003e",
+        "sentence": "Library for using Cytron Servo Shield",
+        "paragraph": "This library works with Cytron Servo Shield",
+        "website": "https://www.cytron.com.my/p-shield-servo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/CytronTechnologies/Cytron_Servo_Shield-2.0.0.zip",
+          "archive_filename": "Cytron_Servo_Shield-2.0.0.zip",
+          "checksum": "SHA-256:8f7d2c6133cde5a934fc16e95a791b781f4357fff53c73b13bf08ccc41ffe9eb",
+          "size": 9183,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "2.0.0"
+      ]
+    },
+    {
+      "name": "Deneyap Servo",
+      "releases": {},
+      "latest": {
+        "author": "Turkish Technnology Team Foundation (T3)",
+        "version": "1.1.1",
+        "maintainer": "Turkish Technnology Team Foundation (T3)",
+        "sentence": "Arduino library to drive servo motors",
+        "paragraph": "Includes specific functions to drive servo motors by ESP32, ESP32-S2, ESP32-C3 and ESP32-S3 based development boards.",
+        "website": "https://github.com/deneyapkart/deneyap-servo-arduino-library",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/deneyapkart/Deneyap_Servo-1.1.1.zip",
+          "archive_filename": "Deneyap_Servo-1.1.1.zip",
+          "checksum": "SHA-256:3bc93eb091ddb3d17b8d8a964c3137f765d86ca84e4675e9ee50de62e7fbd86e",
+          "size": 10676,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.5",
+        "1.0.6",
+        "1.1.0",
+        "1.1.1"
+      ]
+    },
+    {
+      "name": "Dynamixel_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Michael Krzyzaniak",
+        "version": "2.1.0",
+        "maintainer": "Michael Krzyzaniak",
+        "sentence": "Dynamixel_Servo is an Arduino compatible library for controlling Dynamixel MX and RX series servos.",
+        "paragraph": "This module presents a high-level interface and a low-level interface for manipulating the servo's registers. The high-level interface looks up the width (one or two bytes) of the specified value and manipulates all relevant registers (low byte and high byte) as a single value. The high-level interface also performs automatic conversions between the raw values defined in the servo's datasheet, and physical values such as radians, radians-per-second, Amperes, Volts, baud, microseconds, degrees-Celcius, percent (of the motor's maximum torque) etc... as appropriate to the value. The down-side is that the high-level interface hogs several kilobytes of code space, as the result of using floating-point math and having some large-ish lookup tables. Therefore a low-level interface is provided that allows more straightforward access to the servo's registers using raw values, which may optionally be converted to and from physical values using the provided functions. Using the low-level interface and raw values may save several kilobytes of code space (The compiler won't compile functions that aren't used). The low-level interface also provides the capability to access several of the servo's values in a single command using the xxx_raw_page functions.",
+        "website": "https://github.com/michaelkrzyzaniak/Dynamixel_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/michaelkrzyzaniak/Dynamixel_Servo-2.1.0.zip",
+          "archive_filename": "Dynamixel_Servo-2.1.0.zip",
+          "checksum": "SHA-256:8de442432c6c11720fd7cd6b627345d33527ffb86680e4fe0d33fd1913cdbbe1",
+          "size": 35381,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "2.1.0"
+      ]
+    },
+    {
+      "name": "ESP32Servo",
+      "releases": {},
+      "latest": {
+        "author": "Kevin Harrington,John K. Bennett",
+        "version": "3.2.1",
+        "maintainer": "Kevin Harrington",
+        "sentence": "Allows ESP32 PWM library with MCPWM support for optimal servo performance.",
+        "paragraph": "This library provides advanced PWM control for ESP32 boards using LEDC hardware, with enhanced MCPWM support on ESP32S3.\u003cbr /\u003eESP32S3: 20 PWM channels (8 LEDC + 12 MCPWM) with intelligent allocation\u003cbr /\u003eAll ESP32 variants: LEDC-based PWM with variable-frequency support\u003cbr /\u003eSupports variable-frequency PWM and fixed-frequency servo control\u003cbr /\u003eAutomatic hardware fallback ensures maximum channel availability\u003cbr /\u003e",
+        "website": "https://madhephaestus.github.io/ESP32Servo/annotated.html",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/madhephaestus/ESP32Servo-3.2.1.zip",
+          "archive_filename": "ESP32Servo-3.2.1.zip",
+          "checksum": "SHA-256:2fdebd81b1fb17cc52737ed1412ef23cd475ddec44e3a298f12d88cc881d9fa6",
+          "size": 57102,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ESP32Servo.h",
+          "analogWrite.h",
+          "tone.h",
+          "ESP32Tone.h",
+          "ESP32PWM.h"
+        ]
+      },
+      "available_versions": [
+        "0.0.3",
+        "0.0.4",
+        "0.0.5",
+        "0.0.6",
+        "0.1.0",
+        "0.1.1",
+        "0.1.2",
+        "0.1.3",
+        "0.1.4",
+        "0.1.5",
+        "0.2.0",
+        "0.2.1",
+        "0.2.2",
+        "0.3.0",
+        "0.3.1",
+        "0.3.2",
+        "0.3.3",
+        "0.3.4",
+        "0.3.5",
+        "0.3.6",
+        "0.3.7",
+        "0.3.8",
+        "0.3.9",
+        "0.3.10",
+        "0.4.0",
+        "0.4.1",
+        "0.4.2",
+        "0.5.0",
+        "0.6.0",
+        "0.6.1",
+        "0.6.2",
+        "0.6.3",
+        "0.7.0",
+        "0.7.1",
+        "0.8.0",
+        "0.9.0",
+        "0.10.0",
+        "0.11.0",
+        "0.12.0",
+        "0.12.1",
+        "0.13.0",
+        "1.0.0",
+        "1.1.0",
+        "1.1.1",
+        "1.1.2",
+        "1.1.3",
+        "1.1.4",
+        "1.2.0",
+        "1.2.1",
+        "3.0.0",
+        "3.0.1",
+        "3.0.2",
+        "3.0.3",
+        "3.0.4",
+        "3.0.5",
+        "3.0.6",
+        "3.0.7",
+        "3.0.8",
+        "3.0.9",
+        "3.1.1",
+        "3.1.2",
+        "3.1.3",
+        "3.2.0",
+        "3.2.1"
+      ]
+    },
+    {
+      "name": "ESP32Servo360",
+      "releases": {},
+      "latest": {
+        "author": "Sébastien Matos",
+        "version": "0.2.2",
+        "maintainer": "Sébastien Matos",
+        "sentence": "Initial development release",
+        "paragraph": "Control Parallax Feedback 360° High Speed Servos with a ESP32 dev-board.",
+        "website": "https://github.com/ecal-mid/ESP32Servo360",
+        "category": "Uncategorized",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/ecal-mid/ESP32Servo360-0.2.2.zip",
+          "archive_filename": "ESP32Servo360-0.2.2.zip",
+          "checksum": "SHA-256:4c4315059796265333d1ff6449f27b74abc8942a42a99f1942761b02f5d5ecaf",
+          "size": 2178826,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.2.0",
+        "0.2.1",
+        "0.2.2"
+      ]
+    },
+    {
+      "name": "ESP32ServoController",
+      "releases": {},
+      "latest": {
+        "author": "MDO",
+        "version": "0.6.0",
+        "maintainer": "MDO",
+        "sentence": "A [PWM and servo] library for ESP32 platform.",
+        "paragraph": "Follows the ledc architecture from Espressif. Auto scales with hardware capabilites.",
+        "website": "https://github.com/mjdonders/ESP32ServoController",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/mjdonders/ESP32ServoController-0.6.0.zip",
+          "archive_filename": "ESP32ServoController-0.6.0.zip",
+          "checksum": "SHA-256:d1a8375262866d56ce87e2850999b438c4b1793b2933cd8b3fb9d388ab4e559d",
+          "size": 721615,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ESP32ServoController.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.2.0",
+        "0.5.0",
+        "0.6.0"
+      ]
+    },
+    {
+      "name": "ESP32_C3_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.2.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on an ESP32_C3 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on an ESP32_C3-based board to control 16 or more servo motors. Tested OK with ESP32 core v2.0.5",
+        "website": "https://github.com/khoih-prog/ESP32_C3_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/ESP32_C3_ISR_Servo-1.2.0.zip",
+          "archive_filename": "ESP32_C3_ISR_Servo-1.2.0.zip",
+          "checksum": "SHA-256:4c1b741a4a7bde022a439a768df5aaee6d83b5d3b8a7d45e456659700d92fac5",
+          "size": 51565,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "ESP32_C3_ISR_Servo.h",
+          "ESP32_C3_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.1.0",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "ESP32_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.5.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on an ESP32 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on an ESP32-based board to control 16 or more servo motors. Now supporting ESP32, ESP32_S2, ESP32_S3, ESP32_C3-based boards. Tested OK with ESP32 core v2.0.5",
+        "website": "https://github.com/khoih-prog/ESP32_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/ESP32_ISR_Servo-1.5.0.zip",
+          "archive_filename": "ESP32_ISR_Servo-1.5.0.zip",
+          "checksum": "SHA-256:79cd862353a2d4abc991cce637a8ed3409224a773f5e9faf61f32d6a3dc1018c",
+          "size": 56777,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "ESP32_ISR_Servo.h",
+          "ESP32_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.1",
+        "1.0.2",
+        "1.1.0",
+        "1.2.0",
+        "1.2.1",
+        "1.3.0",
+        "1.3.1",
+        "1.4.0",
+        "1.5.0"
+      ]
+    },
+    {
+      "name": "ESP32_New_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.4.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on ESP32, ESP32_S2, ESP32_S3, ESP32_C3 boards to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on ESP32, ESP32_S2, ESP32_S3, ESP32_C3-based boards to control 16 or more servo motors. Tested OK with ESP32 core v2.0.5",
+        "website": "https://github.com/khoih-prog/ESP32_New_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/ESP32_New_ISR_Servo-1.4.0.zip",
+          "archive_filename": "ESP32_New_ISR_Servo-1.4.0.zip",
+          "checksum": "SHA-256:b75bb47f69c9634eacbbf982fd11c02e9d28fc62cf6f090e4df2f8830b78c00e",
+          "size": 54631,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "ESP32_New_ISR_Servo.h",
+          "ESP32_New_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "1.2.1",
+        "1.3.0",
+        "1.4.0"
+      ]
+    },
+    {
+      "name": "ESP32_S2_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.2.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on an ESP32_S2 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on an ESP32_S2-based board to control 16 or more servo motors. Tested OK with ESP32 core v2.0.5",
+        "website": "https://github.com/khoih-prog/ESP32_S2_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/ESP32_S2_ISR_Servo-1.2.0.zip",
+          "archive_filename": "ESP32_S2_ISR_Servo-1.2.0.zip",
+          "checksum": "SHA-256:3aa83136122dda5a19b6ce2e6411b781840082fc8e8193efa092426c849f2e84",
+          "size": 54282,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "ESP32_S2_ISR_Servo.h",
+          "ESP32_S2_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.1.0",
+        "1.1.1",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "ESP8266_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.3.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on an ESP8266 to control servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on ESP8266-based board to control up to 16 or more servo motors.",
+        "website": "https://github.com/khoih-prog/ESP8266_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "esp8266"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/ESP8266_ISR_Servo-1.3.0.zip",
+          "archive_filename": "ESP8266_ISR_Servo-1.3.0.zip",
+          "checksum": "SHA-256:d501a70c6cf3512326ccc19d1103665113c3015bf766a241e010dafb8867db0c",
+          "size": 43052,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "ESP8266_ISR_Servo.h",
+          "ESP8266_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.1.0",
+        "1.2.0",
+        "1.3.0"
+      ]
+    },
+    {
+      "name": "Energize Lab Servo",
+      "releases": {},
+      "latest": {
+        "author": "Energize Lab",
+        "version": "1.0.0",
+        "maintainer": "Energize Lab",
+        "sentence": "Library for controlling Energize Lab Servo.",
+        "paragraph": "This library provides multi-platform servo usage examples and motion control demos based on Arduino.",
+        "website": "https://github.com/EnergizeLab/ServoSDK-Arduino.git",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/EnergizeLab/Energize_Lab_Servo-1.0.0.zip",
+          "archive_filename": "Energize_Lab_Servo-1.0.0.zip",
+          "checksum": "SHA-256:8916469bf1aae01aa5db53fca625368f5df126009b30bc71d5d75f60f42d9fae",
+          "size": 27802,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "FTServo",
+      "releases": {},
+      "latest": {
+        "author": "ftservo",
+        "version": "2.0.0",
+        "maintainer": "FEETECH \u003cgithub.com/ftservo\u003e",
+        "sentence": "FEETECH BUS Servo library for Arduino and ESP32",
+        "paragraph": "This library is compatible with all series of FEETECH BUS Servo",
+        "website": "https://github.com/ftservo/FTServo_Arduino",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/ftservo/FTServo-2.0.0.zip",
+          "archive_filename": "FTServo-2.0.0.zip",
+          "checksum": "SHA-256:643977d696e9c65212cd3d99ebf32269a93bc3f5b4440381a5a260edb670ea1b",
+          "size": 44312,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "2.0.0"
+      ]
+    },
+    {
+      "name": "HerkulexServo",
+      "releases": {},
+      "latest": {
+        "author": "Cesar Vandevelde",
+        "version": "0.1.0",
+        "maintainer": "Cesar Vandevelde",
+        "sentence": "A library for communicating with Herkulex smart servos.",
+        "paragraph": "Works reliably with software and hardware serial ports. Supports both DRS-0101 and DRS-0201 models.",
+        "website": "http://www.github.com/cesarvandevelde/HerkulexServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/cesarvandevelde/HerkulexServo-0.1.0.zip",
+          "archive_filename": "HerkulexServo-0.1.0.zip",
+          "checksum": "SHA-256:8728be946ca57f5d1dbdf86e51e4cd04694f395e831c9a814b348ecf112eb08d",
+          "size": 6867247,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "HerkulexServo.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "name": "I0Servo",
+      "releases": {},
+      "latest": {
+        "author": "i0Nemesis",
+        "version": "1.0.8",
+        "maintainer": "Melisa Ramcilovic",
+        "sentence": "Servo control.",
+        "paragraph": "Supports servo control via pwm.",
+        "website": "https://github.com/Meli0609/I0Servo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Meli0609/I0Servo-1.0.8.zip",
+          "archive_filename": "I0Servo-1.0.8.zip",
+          "checksum": "SHA-256:106b7cda56ab27f7b922e527688a75378c82fb6744ac290157ac58e76109d66c",
+          "size": 12898,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "I0ServoArray.h",
+          "I0Servo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "1.0.5",
+        "1.0.6",
+        "1.0.8"
+      ]
+    },
+    {
+      "name": "Ingenia Serial Servo Drive Library",
+      "releases": {},
+      "latest": {
+        "author": "Ingenia Motion Control",
+        "version": "1.1.1",
+        "maintainer": "Ingenia Motion Control",
+        "sentence": "Arduino library for control Ingenia Servo Drives using serial communication.",
+        "paragraph": "Ingenia Serial Servo Drive Library",
+        "website": "https://github.com/IngeniaMC/Ingenia-Serial-Servo-Drive-Library",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/IngeniaMC/Ingenia_Serial_Servo_Drive_Library-1.1.1.zip",
+          "archive_filename": "Ingenia_Serial_Servo_Drive_Library-1.1.1.zip",
+          "checksum": "SHA-256:eba848e8c3f13c6b0cf34c17c4720bda29deeafb57af1af626d3e7014f149f04",
+          "size": 14898,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.1.0",
+        "1.1.1"
+      ]
+    },
+    {
+      "name": "LC_slowServo",
+      "releases": {},
+      "latest": {
+        "author": "jim lee",
+        "version": "1.2.0",
+        "maintainer": "",
+        "sentence": "Control the speed of your RC servos. NON BLOCKING",
+        "paragraph": "This builds on LC_baseTools and the existing Arduino Servo library and gives a servo object that can have its speed and position set on the fly, without blocking. Pretty slick huh?",
+        "website": "https://github.com/leftCoast/LC_slowServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/leftCoast/LC_slowServo-1.2.0.zip",
+          "archive_filename": "LC_slowServo-1.2.0.zip",
+          "checksum": "SHA-256:dfd720d80acca1eb02f73f2c66a1092fc3ffbb8ca77c5b8378245c48cd636c5d",
+          "size": 5234,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "LC_baseTools"
+          },
+          {
+            "name": "Servo"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "Lynxmotion Smart Servo -LSS-",
+      "releases": {},
+      "latest": {
+        "author": "Sebastien Parent-Charette",
+        "version": "1.4.4",
+        "maintainer": "Sebastien Parent-Charette",
+        "sentence": "A library that makes using the LSS simple.",
+        "paragraph": "Offers support for Arduino Uno, Mega and others through the use of the Stream class for serial communication.",
+        "website": "https://www.robotshop.com/info/wiki/lynxmotion/view/lynxmotion-smart-servo/",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Lynxmotion/Lynxmotion_Smart_Servo__LSS_-1.4.4.zip",
+          "archive_filename": "Lynxmotion_Smart_Servo__LSS_-1.4.4.zip",
+          "checksum": "SHA-256:693ca0ce8c41e92ca731a0ab585cc8d453fb8b520b66208edf6bc42e3d26cf16",
+          "size": 24415,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "LSS.h"
+        ]
+      },
+      "available_versions": [
+        "1.1.0",
+        "1.2.0",
+        "1.3.0",
+        "1.3.1",
+        "1.4.0",
+        "1.4.1",
+        "1.4.3",
+        "1.4.4"
+      ]
+    },
+    {
+      "name": "M5Hat-8Servos",
+      "releases": {},
+      "latest": {
+        "author": "M5Stack",
+        "version": "0.0.2",
+        "maintainer": "M5Stack",
+        "sentence": "Library for M5 HAT 8SERVO",
+        "paragraph": "See more on http://M5Stack.com",
+        "website": "https://github.com/m5stack/M5Hat-8Servos",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/m5stack/M5Hat_8Servos-0.0.2.zip",
+          "archive_filename": "M5Hat_8Servos-0.0.2.zip",
+          "checksum": "SHA-256:d2b834df9dbd17c0a7a3da83376831fd40486d1a94157898df2f0f7f9753d702",
+          "size": 81179,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Hat_8Servos.h"
+        ]
+      },
+      "available_versions": [
+        "0.0.1",
+        "0.0.2"
+      ]
+    },
+    {
+      "name": "M5Unit8Servos2",
+      "releases": {},
+      "latest": {
+        "author": "M5Stack",
+        "version": "1.0.1",
+        "maintainer": "M5Stack",
+        "sentence": "Arduino library for the M5Stack Unit 8Servos2 I2C expansion unit.",
+        "paragraph": "Controls eight channels as digital input, digital output, ADC, servo, RGB LED, or PWM outputs.",
+        "website": "https://github.com/m5stack/M5Unit-8Servos2-I2C",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/m5stack/M5Unit8Servos2-1.0.1.zip",
+          "archive_filename": "M5Unit8Servos2-1.0.1.zip",
+          "checksum": "SHA-256:c10b9b807d60dfb1630695fa3c5665f85225d6e01cc25d7bef98689f2cf7c88f",
+          "size": 15716,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "M5Unit8Servos2.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "MKSServoCAN",
+      "releases": {},
+      "latest": {
+        "author": "Will Hickmott",
+        "version": "1.1.0",
+        "maintainer": "",
+        "sentence": "MKS SERVO42D/57D CAN control library",
+        "paragraph": "A simple Arduino-based ESP32 library for MKS SERVO42D/57D over TWAI/CAN.",
+        "website": "https://github.com/TheSpaceEgg/MKSServoCAN",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/TheSpaceEgg/MKSServoCAN-1.1.0.zip",
+          "archive_filename": "MKSServoCAN-1.1.0.zip",
+          "checksum": "SHA-256:d732c7b240e18c955d3f4e3f568c11cfb58c09d47b6225580e95c061b1b72e45",
+          "size": 16325,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "MKS_SERVO42",
+      "releases": {},
+      "latest": {
+        "author": "Alireza Ahmadi",
+        "version": "1.0.0",
+        "maintainer": "Alireza Ahmadi",
+        "sentence": "This library is used to control one or more Nema17 with MKSSERVO42 driver from an Arduino device",
+        "paragraph": "This library is used to control one or more Nema17 with MKSSERVO42 driver from an Arduino device.",
+        "website": "https://github.com/alireza7575/MKS_SERVO42",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/alireza7575/MKS_SERVO42-1.0.0.zip",
+          "archive_filename": "MKS_SERVO42-1.0.0.zip",
+          "checksum": "SHA-256:8735f39c4c27900803ee9794cf30d4613f585cb2adf1559ec53d01c5d87a89f6",
+          "size": 1356352,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "MKS_SERVO42.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "MKS_SERVO57",
+      "releases": {},
+      "latest": {
+        "author": "Alireza Ahmadi",
+        "version": "1.0.0",
+        "maintainer": "Alireza Ahmadi",
+        "sentence": "This library is used to control one or more Nema23 with MKSSERVO57 driver from an Arduino device",
+        "paragraph": "This library is used to control one or more Nema23 with MKSSERVO57 driver from an Arduino device.",
+        "website": "https://github.com/alireza7575/MKS_SERVO57.git",
+        "category": "Device Control",
+        "architectures": [
+          "esp32",
+          "espressif32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/alireza7575/MKS_SERVO57-1.0.0.zip",
+          "archive_filename": "MKS_SERVO57-1.0.0.zip",
+          "checksum": "SHA-256:b9ebc4857e1fa8c8e5b5a50392132760f71142a50874a4b66cf19e428205252b",
+          "size": 5115,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "MKS_SERVO57.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "MLLServoConfigurator",
+      "releases": {},
+      "latest": {
+        "author": "Jueff",
+        "version": "1.2.0",
+        "maintainer": "Jueff",
+        "sentence": "\u003ch3\u003eThe library bundles servo related classes for MobaLedLib\u003c/h3\u003e",
+        "paragraph": "MLLServoConfigurator is an Arduino/Pico library for controlling and configuring up to three servo channels. ServoConfigurator implements a state machine for configuring up to three servo channels. It translates LED PWM signals into control commands, allows setting min/max limits, speed, and positions, and stores them persistently in flash memory. The class uses StatefulServoController instances for individual servo management and expects regular calls to process() for updates.",
+        "website": "https://github.com/Jueff/MLLServoConfigurator",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "rp2040"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Jueff/MLLServoConfigurator-1.2.0.zip",
+          "archive_filename": "MLLServoConfigurator-1.2.0.zip",
+          "checksum": "SHA-256:baccf2cb046c6ff12fa6ad80411caed7f1f8f5070013ad714e83588d35b9db39",
+          "size": 26502,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ServoConfigurator.h",
+          "ServoController.h",
+          "StatefulServoController.h"
+        ],
+        "dependencies": [
+          {
+            "name": "PicoFlashStorage"
+          }
+        ]
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.2.0",
+        "1.0.0",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "Matrix Servo Extension",
+      "releases": {},
+      "latest": {
+        "author": "KKITC",
+        "version": "1.0.2",
+        "maintainer": "Matrix Robotics \u0026 KKITC",
+        "sentence": "A 8 channel RC Servo controller.",
+        "paragraph": "Support 8 channel/360 angle RC Servo control with battery voltage monitor.",
+        "website": "https://github.com/Matrix-Robotics/MatrixServoExtension",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Matrix-Robotics/Matrix_Servo_Extension-1.0.2.zip",
+          "archive_filename": "Matrix_Servo_Extension-1.0.2.zip",
+          "checksum": "SHA-256:dcb9adcddbfc78c6229354f603d5063908f8852ae966aece7a3100962fdd80f2",
+          "size": 12788,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "MultiServo",
+      "releases": {},
+      "latest": {
+        "author": "AlexGyver",
+        "version": "1.0.0",
+        "maintainer": "AlexGyver",
+        "sentence": "Library for controlling multichannel servo drivers like PCA9685",
+        "paragraph": "Library for controlling multichannel servo drivers like PCA9685",
+        "website": "https://github.com/GyverLibs/MultiServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/GyverLibs/MultiServo-1.0.0.zip",
+          "archive_filename": "MultiServo-1.0.0.zip",
+          "checksum": "SHA-256:74d2fd63cc5e4641ee3a63a37569a0de5beafa53051a4a07336338881c2ba07f",
+          "size": 10023,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "NRF52_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.2.1",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware PWM modules on nRF52832/nRF52840 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware PWM module on nRF52832/nRF52840-based board, such as AdaFruit Feather nRF52832, nRF52840 Express, Itsy-Bitsy nRF52840 Express, etc. to control up to 16 or more servo motors.",
+        "website": "https://github.com/khoih-prog/NRF52_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "nordicnrf52",
+          "nrf52"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/NRF52_ISR_Servo-1.2.1.zip",
+          "archive_filename": "NRF52_ISR_Servo-1.2.1.zip",
+          "checksum": "SHA-256:7d2fbd8cc180f43e27811c2d24bd2675c5bcf2f1190c03b4e133842cb664a61c",
+          "size": 336150,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "NRF52_ISR_Servo.h",
+          "NRF52_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "1.2.1"
+      ]
+    },
+    {
+      "name": "NewServo",
+      "releases": {},
+      "latest": {
+        "author": "GhassanYusuf",
+        "version": "0.1.0",
+        "maintainer": "GhassanYusuf",
+        "sentence": "An easy-to-use servo motor library for Arduino.",
+        "paragraph": "The NewServo Library provides a simple and easy-to-use API for controlling servo motors with Arduino boards.",
+        "website": "https://github.com/GhassanYusuf/NewServo",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/GhassanYusuf/NewServo-0.1.0.zip",
+          "archive_filename": "NewServo-0.1.0.zip",
+          "checksum": "SHA-256:67fce40b7cb91696a9f49bb402f1c935b993d641594322ef72d82ebfe2bf2bb4",
+          "size": 18050,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "name": "OCServo",
+      "releases": {},
+      "latest": {
+        "author": "JarikDem-Bot",
+        "version": "1.0.1",
+        "maintainer": "JarikDem-Bot",
+        "sentence": "Allows user to control ROBS series servos (OCServo manufacturer).",
+        "paragraph": "Allows user to control ROBS series servos by OCServo manufacturer.",
+        "website": "https://github.com/JarikDem-Bot/OCServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/JarikDem-Bot/OCServo-1.0.1.zip",
+          "archive_filename": "OCServo-1.0.1.zip",
+          "checksum": "SHA-256:3123806c8e10a50e0b5b29e55d70ce3aba29b44e5a0b664c0383f80ad1b22f27",
+          "size": 11212,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "PRDC_ServoHT",
+      "releases": {},
+      "latest": {
+        "author": "Milos Petrasinovic",
+        "version": "1.0.2",
+        "maintainer": "Milos Petrasinovic",
+        "sentence": "PWM signal for Servo motor control is generated using HardwareTimer library from Arduino_Core_STM32, for every i/o pin, that has PWM capability.",
+        "paragraph": "Timer and channel are configured within the attach() method.",
+        "website": "https://github.com/PR-DC/PRDC_ServoHT",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/PR-DC/PRDC_ServoHT-1.0.2.zip",
+          "archive_filename": "PRDC_ServoHT-1.0.2.zip",
+          "checksum": "SHA-256:dc7689e863c8877f6aff582af093bf7061117f0f0281fc4b57b3ee6b4bf71e1b",
+          "size": 13123,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "PRDC_ServoHT.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "PWMServo",
+      "releases": {},
+      "latest": {
+        "author": "Jim Studt, Mikal Hart, David A. Mellis, Paul Stoffregen",
+        "version": "2.1.0",
+        "maintainer": "Paul Stoffregen",
+        "sentence": "Control RC Servo motors.",
+        "paragraph": "PWMServo uses PWM signals for immunity to interrupts, which can corrupt the signals generated by the standard Servo library.  SoftwareSerial, Adafruit_NeoPixel and DmxSimple are the most common cause of these problems.  PWMServo allows use of servo motors when these or other interrupt blocking libraries are required.",
+        "website": "https://github.com/PaulStoffregen/PWMServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/PaulStoffregen/PWMServo-2.1.0.zip",
+          "archive_filename": "PWMServo-2.1.0.zip",
+          "checksum": "SHA-256:b794ad26f528661e8c691184ea762bb616895d92a397b944c6c0c0060740bd0c",
+          "size": 7166,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "2.1.0"
+      ]
+    },
+    {
+      "name": "Portenta_H7_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.0.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on Portenta_H7 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on an STM32H747XI-based Portenta_H7 board to control 16 or more servo motors.",
+        "website": "https://github.com/khoih-prog/Portenta_H7_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "mbed",
+          "mbed_portenta",
+          "ArduinoCore-mbed"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/Portenta_H7_ISR_Servo-1.0.0.zip",
+          "archive_filename": "Portenta_H7_ISR_Servo-1.0.0.zip",
+          "checksum": "SHA-256:cccc6e57e694964e9eeedf221379ecf01975749e037a281d3827649e1b7a1e7b",
+          "size": 416928,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "Portenta_H7_ISR_Servo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "RBD_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Alex Taujenis",
+        "version": "1.0.2",
+        "maintainer": "Alex Taujenis",
+        "sentence": "Control many servos without delay.",
+        "paragraph": "Control many servos without delay or interrupts while applying rotation adjustments with PWM/PPM. Quickly calibrate each servo and make real-time adjustments to the rotation with moveToDegrees(). Connect as many servos as the number of digital pins available on your Arduino. This library is very fast and has a small, lightweight code footprint.",
+        "website": "https://github.com/alextaujenis/RBD_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/alextaujenis/RBD_Servo-1.0.2.zip",
+          "archive_filename": "RBD_Servo-1.0.2.zip",
+          "checksum": "SHA-256:5dc8d8d603253ad1f83497035431bf4db7c0ad518676d6bfcbce67eade2efb08",
+          "size": 5431,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "RP2040_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.1.2",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on RP2040 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on RP2040-based board, such as Nano_RP2040_Connect, RASPBERRY_PI_PICO, to control up to 16 or more servo motors. Now permitting using servos with different pulse ranges simultaneously.",
+        "website": "https://github.com/khoih-prog/RP2040_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "mbed_rp2040",
+          "mbed_nano",
+          "rp2040"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/RP2040_ISR_Servo-1.1.2.zip",
+          "archive_filename": "RP2040_ISR_Servo-1.1.2.zip",
+          "checksum": "SHA-256:892afe8bffb759f91f6643120ddd50726107b151b411d974e6347932978bc554",
+          "size": 29397,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "RP2040_ISR_Servo.h",
+          "RP2040_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.1.0",
+        "1.1.1",
+        "1.1.2"
+      ]
+    },
+    {
+      "name": "RhinoServo",
+      "releases": {},
+      "latest": {
+        "author": "Shashank Goyal",
+        "version": "1.0.0",
+        "maintainer": "Shashank Goyal",
+        "sentence": "This library is for the Encoder DC Servo Motor: RMCS220x.",
+        "paragraph": "This library provides an API for Arduino to work with the Encoder DC Servo Motor: RMCS220x (https://robokits.co.in/motors/high-torque-encoder-dc-servo-motor-10rpm-with-uart-i2c-ppm-drive?cPath=364_366_376\u0026).",
+        "website": "https://github.com/shashank3199/RhinoServo",
+        "category": "Uncategorized",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/shashank3199/RhinoServo-1.0.0.zip",
+          "archive_filename": "RhinoServo-1.0.0.zip",
+          "checksum": "SHA-256:6e97c2e8ea24a9161501d3c49efd363357e3e57a03a828b4df16e923b657c786",
+          "size": 545766,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "RhinoServo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "RoboServo",
+      "releases": {},
+      "latest": {
+        "author": "dunknowcoding",
+        "version": "1.2.0",
+        "maintainer": "dunknowcoding",
+        "sentence": "A high-performance servo control library for ESP32, ESP8266, nRF52/nRF53, RP2040, STM32, AVR, UNO R4, UNO Q, and Mbed boards.",
+        "paragraph": "RoboServo provides easy-to-use functions for controlling multiple servos on ESP32 variants, ESP8266, ArduinoNRF nRF52/nRF53 boards, Adafruit/Nordic DK cores, RP2040/RP2350, STM32, AVR (UNO/Nano/Mega), Arduino UNO R4, Arduino UNO Q, and Mbed boards such as Nano 33 BLE. Features include support for 180/270/360 degree servos, grouped servo control, configurable rotation ranges and frequencies (40-400Hz), automatic GPIO validation per variant, and optimized PWM generation with intelligent channel management.",
+        "website": "https://github.com/dunknowcoding/RoboServo",
+        "category": "Device Control",
+        "architectures": [
+          "esp32",
+          "esp8266",
+          "nrf52",
+          "rp2040",
+          "stm32",
+          "avr",
+          "renesas_uno",
+          "mbed_nano",
+          "mbed_portenta",
+          "mbed_rp2040",
+          "mbed_giga",
+          "mbed_nicla",
+          "mbed_opta",
+          "mbed_edge",
+          "mbed_stella",
+          "zephyr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dunknowcoding/RoboServo-1.2.0.zip",
+          "archive_filename": "RoboServo-1.2.0.zip",
+          "checksum": "SHA-256:8414b96554097e5023fe9f5f2a25a5f266e3f3c4c9143b625bcddb7635f7215a",
+          "size": 53295,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "RoboServo.h",
+          "RoboMotor.h",
+          "RoboDrivers.h"
+        ]
+      },
+      "available_versions": [
+        "0.2.0",
+        "0.3.0",
+        "0.4.0",
+        "0.5.0",
+        "1.1.0",
+        "1.1.2",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "SAMD_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.1.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on SAMD21/SAMD51 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on SAMD21/SAMD51-based board, such as Nano-33-IoT, Seeeduino XIAO, Adafruit Itsy-Bitsy M4, etc. to control up to 16 or more servo motors.",
+        "website": "https://github.com/khoih-prog/SAMD_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "samd"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/SAMD_ISR_Servo-1.1.0.zip",
+          "archive_filename": "SAMD_ISR_Servo-1.1.0.zip",
+          "checksum": "SHA-256:b50d68e5975d385bbcf8d1ba11d785b81574aae7e9912845450d97fa805ac44f",
+          "size": 319601,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "SAMD_ISR_Servo.h",
+          "SAMD_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "SCServo",
+      "releases": {},
+      "latest": {
+        "author": "FT\u0026WS",
+        "version": "1.0.2",
+        "maintainer": "Kerim Satirli \u003cgithub.com/ksatirli\u003e",
+        "sentence": "SC-series Servo library for Arduino and ESP32",
+        "paragraph": "This library is based on `waveshareteam/ugv_base_general` but may contain changes that aren't backwards compatible.",
+        "website": "https://github.com/workloads/scservo",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/workloads/SCServo-1.0.2.zip",
+          "archive_filename": "SCServo-1.0.2.zip",
+          "checksum": "SHA-256:b51cfbdc396975766e7f6a86c7c1531c61f9882ac7a6588c5320d8383f28bd4e",
+          "size": 42267,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "STM32_ISR_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Khoi Hoang",
+        "version": "1.1.0",
+        "maintainer": "Khoi Hoang",
+        "sentence": "This library enables you to use Interrupt from Hardware Timers on an STM32F/L/H/G/WB/MP1 board to control multiple servo motors.",
+        "paragraph": "This library enables you to use 1 Hardware Timer on an STM32F/L/H/G/WB/MP1-based board to control 16 or more servo motors.",
+        "website": "https://github.com/khoih-prog/STM32_ISR_Servo",
+        "category": "Device Control",
+        "architectures": [
+          "stm32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/khoih-prog/STM32_ISR_Servo-1.1.0.zip",
+          "archive_filename": "STM32_ISR_Servo-1.1.0.zip",
+          "checksum": "SHA-256:f82d286f1287bdd9ad3d6d53f64207fc8efab5c7de5c5cb424dfce4035a52662",
+          "size": 109743,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "STM32_ISR_Servo.h",
+          "STM32_ISR_Servo.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "STS_Servos",
+      "releases": {},
+      "latest": {
+        "author": "Matthieu Vigne",
+        "version": "1.2.1",
+        "maintainer": "Matthieu Vigne",
+        "sentence": "Arduino library for Feetech's STS smart servos",
+        "paragraph": "The STS serie are low-cost smart servomotors, with position (360deg) and velocity mode, and position feedback.",
+        "website": "https://github.com/matthieuvigne/STS_servos",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/matthieuvigne/STS_Servos-1.2.1.zip",
+          "archive_filename": "STS_Servos-1.2.1.zip",
+          "checksum": "SHA-256:dfa551506cf8c5db1f1064b27e7f2bede72652638d9f29ffd722ec6cc0eb3a4b",
+          "size": 112331,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.1.0",
+        "1.2.0",
+        "1.2.1"
+      ]
+    },
+    {
+      "name": "SerialServo",
+      "releases": {},
+      "latest": {
+        "author": "Lilis",
+        "version": "1.0.1",
+        "maintainer": "Rui Lixin",
+        "sentence": "A versatile library for controlling TTL serial servos via hardware serial.",
+        "paragraph": "SerialServo is a lightweight and efficient library designed for controlling TTL serial servos. It supports position control, motor speed control, LED control, and other advanced features. Compatible with Arduino and ESP32 platforms.",
+        "website": "https://github.com/leezisheng/SerialServo",
+        "category": "Uncategorized",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/leezisheng/SerialServo-1.0.1.zip",
+          "archive_filename": "SerialServo-1.0.1.zip",
+          "checksum": "SHA-256:305ef8f9d251adf862efa9632cfbbedb1566de98cb12584f1eed5dfd11a537a8",
+          "size": 3525040,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Arduino.h",
+          "HardwareSerial.h",
+          "assert.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "Servo",
+      "releases": {},
+      "latest": {
+        "author": "Michael Margolis, Arduino",
+        "version": "1.3.0",
+        "maintainer": "Arduino",
+        "sentence": "Allows Arduino boards to control a variety of servo motors.",
+        "paragraph": "This library can control a great number of servos.\u003cbr /\u003eIt makes careful use of timers: the library can control 12 servos using only 1 timer.\u003cbr /\u003eOn the Arduino Due you can control up to 60 servos.",
+        "website": "https://www.arduino.cc/reference/en/libraries/servo/",
+        "category": "Device Control",
+        "architectures": [
+          "avr",
+          "megaavr",
+          "sam",
+          "samd",
+          "nrf52",
+          "stm32f4",
+          "mbed",
+          "mbed_nano",
+          "mbed_portenta",
+          "mbed_rp2040",
+          "renesas",
+          "renesas_portenta",
+          "renesas_uno",
+          "zephyr"
+        ],
+        "types": [
+          "Arduino"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Servo-1.3.0.zip",
+          "archive_filename": "Servo-1.3.0.zip",
+          "checksum": "SHA-256:d25b0d77f10a810d24876c570410f32cc3129f9cc3d0370c861a278b969b4b38",
+          "size": 133580,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.1.0",
+        "1.1.1",
+        "1.1.2",
+        "1.1.3",
+        "1.1.4",
+        "1.1.5",
+        "1.1.6",
+        "1.1.7",
+        "1.1.8",
+        "1.2.0",
+        "1.2.1",
+        "1.2.2",
+        "1.3.0"
+      ]
+    },
+    {
+      "name": "Servo Hardware PWM",
+      "releases": {},
+      "latest": {
+        "author": "Daniel Duller",
+        "version": "1.3.0",
+        "maintainer": "Daniel Duller",
+        "sentence": "Allows Arduino/Genuino Mega boards to control up to 9 servos with the integrated 16-bit hardware PWM timer/counter.",
+        "paragraph": "\u003cbr /\u003eThis library uses the 16-bit hardware timer/counter (timer3, timer4 and timer5) to control the servos.\u003cbr /\u003ePossible output pins are pin 2, 3, 5, 6, 7, 8, 44, 45 and 46.\u003cbr /\u003eUnlike the original Servo.h library, this library does not use Timer1.\u003cbr /\u003eThe advantage here is that when using the Wire.h library no fluctuations in the pulse width occur.\u003cbr /\u003eIn addition, I / O registers are addressed directly and not via the digitalWrite()-function (as in Servo.h).\u003cbr /\u003e",
+        "website": "https://github.com/dadul96/Arduino-Servo-Hardware-PWM-Library",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dadul96/Servo_Hardware_PWM-1.3.0.zip",
+          "archive_filename": "Servo_Hardware_PWM-1.3.0.zip",
+          "checksum": "SHA-256:191beac0f548b8b6611d74e84565253709a5b49264f271bd68bc1da01a9aa888",
+          "size": 161795,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.2.0",
+        "1.2.1",
+        "1.3.0"
+      ]
+    },
+    {
+      "name": "Servo328",
+      "releases": {},
+      "latest": {
+        "author": "yashi",
+        "version": "1.0.0",
+        "maintainer": "Yasushi SHOJI",
+        "sentence": "A servo motor driver for Arduino Uno with ATmega328P PWM",
+        "paragraph": "This library can control servo motors with ATmega328P PWM.",
+        "website": "https://github.com/yashi/servo328",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/yashi/Servo328-1.0.0.zip",
+          "archive_filename": "Servo328-1.0.0.zip",
+          "checksum": "SHA-256:cdf2e569085dd2eba4f601a7d1032a72d99b515d5e990824e299b380f1cda0f6",
+          "size": 10614,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "ServoCtrl",
+      "releases": {},
+      "latest": {
+        "author": "elecrazy",
+        "version": "1.3.3",
+        "maintainer": "elecrazy",
+        "sentence": "An Arduino-based servo control library.",
+        "paragraph": "Support fast read and write, synchronous write servo and other operations.",
+        "website": "https://github.com/elecrazy/servoctr.git",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/elecrazy/ServoCtrl-1.3.3.zip",
+          "archive_filename": "ServoCtrl-1.3.3.zip",
+          "checksum": "SHA-256:c69b0e2d4b8164419c8e5076db77928cb090fd5eafe8180ef4f9e827254c3bcf",
+          "size": 59239,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.3.1",
+        "1.3.3"
+      ]
+    },
+    {
+      "name": "ServoDAC",
+      "releases": {},
+      "latest": {
+        "author": "Geoffrey Trueman Falk",
+        "version": "2.4.4",
+        "maintainer": "Geoffrey T. Falk",
+        "sentence": "Closed-loop RC DAC with analog feedback.",
+        "paragraph": "ServoDAC implements a closed-loop RC DAC driven by timed GPIO charge and discharge pulses, using analog feedback to stabilize the output voltage. It is designed for Arduino-class microcontrollers and is suitable for experimental DACs, control loops, and instrumentation.",
+        "website": "https://github.com/topquark22/ServoDAC",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/topquark22/ServoDAC-2.4.4.zip",
+          "archive_filename": "ServoDAC-2.4.4.zip",
+          "checksum": "SHA-256:2a67781a99cd294f9a9e9efa3137e63ef50ffce088a103e05735a770e2070840",
+          "size": 1054453,
+          "cache_path": "libraries"
+        },
+        "license": "MIT"
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "2.0.0",
+        "2.1.0",
+        "2.1.1",
+        "2.1.5",
+        "2.1.6",
+        "2.1.7",
+        "2.1.9",
+        "2.1.10",
+        "2.1.11",
+        "2.1.12",
+        "2.2.1",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.4.1",
+        "2.4.2",
+        "2.4.3",
+        "2.4.4"
+      ]
+    },
+    {
+      "name": "ServoESP32",
+      "releases": {},
+      "latest": {
+        "author": "Jaroslav Paral",
+        "version": "1.1.1",
+        "maintainer": "Jaroslav Paral",
+        "sentence": "Generate RC servo signal on a selected pins with ESP32 device and Arduino framework.",
+        "website": "https://github.com/RoboticsBrno/ServoESP32/",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RoboticsBrno/ServoESP32-1.1.1.zip",
+          "archive_filename": "ServoESP32-1.1.1.zip",
+          "checksum": "SHA-256:4edbac55a9a7f157bbbac24600a587717d67544792fd48a614addb9a0bd9a8ad",
+          "size": 12188,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.2",
+        "1.0.3",
+        "1.1.0",
+        "1.1.1"
+      ]
+    },
+    {
+      "name": "ServoESP32Fix",
+      "releases": {},
+      "latest": {
+        "author": "Alunite",
+        "version": "1.1.3",
+        "maintainer": "alunit3",
+        "sentence": "Generate RC servo signal on a selected pins with ESP32 device and Arduino framework, fixed support for latest ESP32 core",
+        "website": "https://github.com/alunit3/ServoESP32/",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/alunit3/ServoESP32Fix-1.1.3.zip",
+          "archive_filename": "ServoESP32Fix-1.1.3.zip",
+          "checksum": "SHA-256:5a23d1642f5cdd17c98f355eb3e21cdbb8a22867a03cefe46d3a6229c9c4234c",
+          "size": 12274,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.1.2",
+        "1.1.3"
+      ]
+    },
+    {
+      "name": "ServoEasing",
+      "releases": {},
+      "latest": {
+        "author": "Armin Joachimsmeyer",
+        "version": "3.6.0",
+        "maintainer": "Armin Joachimsmeyer",
+        "sentence": "Enables smooth servo movement. Linear as well as other (Cubic, Circular, Bounce, Sine, Back, Precision, etc.) ease movements for servos are provided. The Arduino Servo library or PCA9685 servo expanders are supported.",
+        "paragraph": "Just use myServo.easeTo() instead of myServo.write() and you have smooth servo movement. All servos can move synchronized.",
+        "website": "https://github.com/ArminJo/ServoEasing",
+        "category": "Device Control",
+        "architectures": [
+          "avr",
+          "megaavr",
+          "sam",
+          "samd",
+          "esp8266",
+          "esp32",
+          "stm32",
+          "STM32F1",
+          "apollo3",
+          "mbed",
+          "mbed_nano",
+          "rp2040"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/ArminJo/ServoEasing-3.6.0.zip",
+          "archive_filename": "ServoEasing-3.6.0.zip",
+          "checksum": "SHA-256:2a3a6c0196ed7da5db3dce62356294571f0dd4bd38c91e85a73c62a853f1eb47",
+          "size": 9824709,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ServoEasing.hpp"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.2.0",
+        "1.3.0",
+        "1.3.1",
+        "1.4.0",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.5.0",
+        "1.5.1",
+        "1.5.2",
+        "1.6.0",
+        "1.6.1",
+        "2.0.0",
+        "2.1.0",
+        "2.1.1",
+        "2.2.0",
+        "2.3.0",
+        "2.3.1",
+        "2.3.2",
+        "2.3.3",
+        "2.3.4",
+        "2.4.0",
+        "2.4.1",
+        "3.0.0",
+        "3.1.0",
+        "3.2.0",
+        "3.2.1",
+        "3.3.0",
+        "3.4.0",
+        "3.5.0",
+        "3.6.0"
+      ]
+    },
+    {
+      "name": "ServoHack",
+      "releases": {},
+      "latest": {
+        "author": "TheKvc",
+        "version": "1.0.2",
+        "maintainer": "TheKvc",
+        "sentence": "Servo library with advanced features for hacked/modified servo motors with potentiometer feedback.",
+        "paragraph": "ServoHack provides precise servo control with potentiometer feedback, fail-safe operation, and EEPROM-based calibration.\u003cbr /\u003eIt supports speed-controlled movements, position verification, and mechanical obstruction detection.\u003cbr /\u003eIdeal for robotics, automation, and testing rigs where reliable servo positioning is critical.",
+        "website": "https://github.com/TheKvc/ServoHack",
+        "category": "Uncategorized",
+        "architectures": [
+          "avr",
+          "megaavr",
+          "sam",
+          "samd",
+          "nrf52",
+          "stm32f4",
+          "mbed",
+          "mbed_nano",
+          "mbed_portenta",
+          "mbed_rp2040",
+          "renesas",
+          "renesas_portenta",
+          "renesas_uno"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/TheKvc/ServoHack-1.0.2.zip",
+          "archive_filename": "ServoHack-1.0.2.zip",
+          "checksum": "SHA-256:302e7d98dc4dcc8d0c5715bc2d59ecbd88b3ba576b289572f29bbf2a4e4a5c9e",
+          "size": 16204,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Servo"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "ServoInput",
+      "releases": {},
+      "latest": {
+        "author": "David Madison",
+        "version": "2.1.0",
+        "maintainer": "David Madison",
+        "sentence": "Read positional data from servo motors and drivers.",
+        "paragraph": "This library processes the PWM driving signal from servo motors and can be used to read data from RC receivers and robotics.",
+        "website": "https://github.com/dmadison/ServoInput",
+        "category": "Signal Input/Output",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dmadison/ServoInput-2.1.0.zip",
+          "archive_filename": "ServoInput-2.1.0.zip",
+          "checksum": "SHA-256:3d8abd93efc5654939b9eea56530c121c26833fd31a3a853703ff42774d89413",
+          "size": 26854,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ServoInput.h"
+        ],
+        "dependencies": [
+          {
+            "name": "PinChangeInterrupt"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "2.0.0",
+        "2.1.0"
+      ]
+    },
+    {
+      "name": "ServoM",
+      "releases": {},
+      "latest": {
+        "author": "KITTEN2008",
+        "version": "1.0.0",
+        "maintainer": "KITTEN2008",
+        "sentence": "Advanced Servo Motor Control Library with Smooth Movements",
+        "paragraph": "Provides enhanced servo control features including smooth movements, angle limits, pulse width control, and non-blocking operations. Perfect for robotics and animatronics projects.",
+        "website": "https://github.com/KITTEN2008/ServoM",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/KITTEN2008/ServoM-1.0.0.zip",
+          "archive_filename": "ServoM-1.0.0.zip",
+          "checksum": "SHA-256:b46417522227f4c4de8a14b831ad1e8a03821f4564693f1ecc0718432da0768e",
+          "size": 10064,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ServoM.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "ServoMotor",
+      "releases": {},
+      "latest": {
+        "author": "RCmags",
+        "version": "1.1.0",
+        "maintainer": "RCmags",
+        "sentence": "Library to make a custom/DIY servo motor.",
+        "paragraph": "Create a servo controlled via a PID loop with an analog sensor, a bidirectional DC motor, and an H-bridge.",
+        "website": "https://github.com/RCmags/ServoMotor.git",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RCmags/ServoMotor-1.1.0.zip",
+          "archive_filename": "ServoMotor-1.1.0.zip",
+          "checksum": "SHA-256:70509364d3bb6b18bdf3b912d818beb0e5a096fcf17354106c3967453cbca03d",
+          "size": 74114,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "ServoOsc",
+      "releases": {},
+      "latest": {
+        "author": "Tom Coetser (Fitzterra)",
+        "version": "1.2.0",
+        "maintainer": "Fitzterra",
+        "sentence": "Library to configure a servo to oscillate around a center point.",
+        "paragraph": "The basis of the library is from Juan Gonzalez-Gomez's Ardusnake project where servos were used to simulate the gate for snake movement. It has been used also simulate the gate of other robots and bipeds.",
+        "website": "https://github.com/fitzterra/ServoOsc",
+        "category": "Device Control",
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/fitzterra/ServoOsc-1.2.0.zip",
+          "archive_filename": "ServoOsc-1.2.0.zip",
+          "checksum": "SHA-256:64bc31cbbc8d61e598462f9f988e36e348da5333db0edf586e9e2d379366e8f6",
+          "size": 700392,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "ServoSmooth",
+      "releases": {},
+      "latest": {
+        "author": "AlexGyver",
+        "version": "3.9.0",
+        "maintainer": "AlexGyver",
+        "sentence": "Library for smooth control of servo motor",
+        "paragraph": "Library for smooth control of servo motor",
+        "website": "https://github.com/GyverLibs/ServoSmooth",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/GyverLibs/ServoSmooth-3.9.0.zip",
+          "archive_filename": "ServoSmooth-3.9.0.zip",
+          "checksum": "SHA-256:76ac4e2dcd920f3adbe3a276a9e46552e6b787710ebb477c95c37afe1cb042bc",
+          "size": 29232,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "3.8.0",
+        "3.9.0"
+      ]
+    },
+    {
+      "name": "ServoTimer2Plus",
+      "releases": {},
+      "latest": {
+        "author": "Michael Margolis, Nick Bontrager,Victor Lelikov",
+        "version": "1.0.0",
+        "maintainer": "Victor Lelikov",
+        "sentence": "Timer2-based servo library for AVR Arduino boards.",
+        "paragraph": "ServoTimer2Plus is a maintained update of the original ServoTimer2 library. It drives standard hobby servos using Timer2 instead of Timer1, leaving Timer1 available for other libraries or application code.",
+        "website": "https://github.com/DrHahnchenflugel/ServoTimer2Plus",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/DrHahnchenflugel/ServoTimer2Plus-1.0.0.zip",
+          "archive_filename": "ServoTimer2Plus-1.0.0.zip",
+          "checksum": "SHA-256:4facbe670db72d3082d0de1c7d617b173e7deb75f563cd587c244c00d3135ffe",
+          "size": 19844,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "ServoTimer2Plus.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "Servo_Motor_Module",
+      "releases": {},
+      "latest": {
+        "author": "Adrian",
+        "version": "0.5.4",
+        "maintainer": "Adrian",
+        "sentence": "This library uses the Servo Library to control Servo Motors",
+        "paragraph": "Servo Motor Module is easy to use and simple",
+        "website": "https://github.com/arduino279/Servo-Motor-Module/",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/arduino279/Servo_Motor_Module-0.5.4.zip",
+          "archive_filename": "Servo_Motor_Module-0.5.4.zip",
+          "checksum": "SHA-256:5298504e2723eab834a07945f62d92de41288522cf9ff55c4c25f63f1ae062f1",
+          "size": 12288,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.4.3",
+        "0.4.4",
+        "0.4.6",
+        "0.4.9",
+        "0.5.1",
+        "0.5.2",
+        "0.5.4"
+      ]
+    },
+    {
+      "name": "Servo_TCA",
+      "releases": {},
+      "latest": {
+        "author": "Aiko Pras",
+        "version": "1.0.0",
+        "maintainer": "Aiko Pras",
+        "sentence": "Servo library using TCA",
+        "paragraph": "High Quality (jitter free) servo library, using hardware PWM generation. Upwards compatible with the standard servo library. For DxCore and MegaTinyCore.",
+        "website": "https://github.com/aikopras/Servo_TCA",
+        "category": "Device Control",
+        "architectures": [
+          "megaavr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/aikopras/Servo_TCA-1.0.0.zip",
+          "archive_filename": "Servo_TCA-1.0.0.zip",
+          "checksum": "SHA-256:639bd0a74b1c6e75f8122aaf5f96dc527e728f27f0a1e171162297820e18adae",
+          "size": 3238095,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "servo_TCA0.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "Servomotor",
+      "releases": {},
+      "latest": {
+        "author": "Gearotons",
+        "version": "0.10.1",
+        "maintainer": "Tom Rodinger",
+        "sentence": "Library for controlling Gearotons servo motors with advanced features like motion control, torque setting, and homing.",
+        "paragraph": "Provides an easy-to-use API for controlling one or more servo motors over RS485. Features include unit conversions (position, velocity, acceleration, time), trapezoid moves, velocity and acceleration control, multi-move sequences, and comprehensive error handling.",
+        "website": "https://github.com/tomrodinger/Servomotor_Arduino_Library",
+        "category": "Communication",
+        "architectures": [
+          "esp32",
+          "sam",
+          "samd",
+          "megaavr",
+          "rp2040",
+          "stm32",
+          "renesas"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/tomrodinger/Servomotor-0.10.1.zip",
+          "archive_filename": "Servomotor-0.10.1.zip",
+          "checksum": "SHA-256:33369b24d9c083729fca0b94b5377427ebc8961cb25e7831436b81f8c233595c",
+          "size": 76581,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Servomotor.h"
+        ]
+      },
+      "available_versions": [
+        "0.9.0",
+        "0.9.2",
+        "0.10.0",
+        "0.10.1"
+      ]
+    },
+    {
+      "name": "SimpleServoESP32",
+      "releases": {},
+      "latest": {
+        "author": "noeFly, Alunite, Jaroslav Paral",
+        "version": "1.0.1",
+        "maintainer": "noeFly",
+        "sentence": "Library for controlling servo with ESP32.",
+        "paragraph": "This is a lightweight library for controlling servos with ESP32. Forked from @alunit3/ServoESP32 and @RoboticsBrno/ServoESP32, updated to be compatible with 3.x ESP32 Arduino API.",
+        "website": "https://gitlab.com/noeFly/simpleservoesp32",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/gitlab.com/noeFly/SimpleServoESP32-1.0.1.zip",
+          "archive_filename": "SimpleServoESP32-1.0.1.zip",
+          "checksum": "SHA-256:bb92fa89cfb5fc8d3ef2bf8c2b0fe27d4c4ad5a935b16deea7e587d4bf976758",
+          "size": 9720,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "SlowMotionServo",
+      "releases": {},
+      "latest": {
+        "author": "Jean-Luc - Locoduino",
+        "version": "1.2.0",
+        "maintainer": "Jean-Luc - Locoduino",
+        "sentence": "This library allows to move multiple servos slowly.",
+        "paragraph": "SlowMotionServo provides a way to drive one or many servos slowly. Instead of setting the position, each servo has 2 trajectories, ie 2 functions angle(t) where t is the time. The first function is used to compute the angle of the servo when travelling from minimum to maximum angle and the second one is used when travelling from the maximum to the minimum angle.",
+        "website": "https://github.com/Locoduino/SlowMotionServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Locoduino/SlowMotionServo-1.2.0.zip",
+          "archive_filename": "SlowMotionServo-1.2.0.zip",
+          "checksum": "SHA-256:09f018b13501d24ee4a3ee670bd865381bbca4b8397f13908be1c2653b8f980b",
+          "size": 182501,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Servo.h",
+          "SlowMotionServo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "1.0.5",
+        "1.0.6",
+        "1.1.0",
+        "1.1.1",
+        "1.1.2",
+        "1.2.0"
+      ]
+    },
+    {
+      "name": "SoftServo",
+      "releases": {},
+      "latest": {
+        "author": "AlexGyver",
+        "version": "2.0.5",
+        "maintainer": "AlexGyver",
+        "sentence": "Library for software servo motor control",
+        "paragraph": "Library for software servo motor control",
+        "website": "https://github.com/GyverLibs/SoftServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/GyverLibs/SoftServo-2.0.5.zip",
+          "archive_filename": "SoftServo-2.0.5.zip",
+          "checksum": "SHA-256:d7a7dab1e5e37bcc425269d8d530a14e117e63ee8c9068bf797fe6050f61df7a",
+          "size": 10553,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.1.1",
+        "1.2.0",
+        "2.0.0",
+        "2.0.2",
+        "2.0.3",
+        "2.0.5"
+      ]
+    },
+    {
+      "name": "Soldered PCA9685 PWM Servo Driver",
+      "releases": {},
+      "latest": {
+        "author": "Soldered",
+        "version": "1.0.0",
+        "maintainer": "Soldered",
+        "sentence": "Library for the Soldered PCA9685 16-channel 12-bit PWM/Servo driver breakout board.",
+        "paragraph": "Set raw PWM values or drive hobby servos by angle on all 16 channels over I2C.",
+        "website": "https://www.soldered.com/",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/SolderedElectronics/Soldered_PCA9685_PWM_Servo_Driver-1.0.0.zip",
+          "archive_filename": "Soldered_PCA9685_PWM_Servo_Driver-1.0.0.zip",
+          "checksum": "SHA-256:65a8d40fc04f066a056bcf07b2007f1b3b1d55f098144e43fc96745cf6fea56d",
+          "size": 22455,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "PCA9685-SOLDERED.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "TEXHOUM_SERVO",
+      "releases": {},
+      "latest": {
+        "author": "TEXHOUM",
+        "version": "1.0.5",
+        "maintainer": "TEXHOUM",
+        "sentence": "Библиотека для управления сервомоторами в составе ПАК.",
+        "paragraph": "Для управления одним сервомотором используется 1 цифровой пин.",
+        "website": "https://github.com/TEXHOUM/TEXHOUM_SERVO",
+        "category": "Device Control",
+        "architectures": [
+          "avr",
+          "esp8266",
+          "esp32",
+          "mbed_rp2040",
+          "renesas_uno"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/TEXHOUM/TEXHOUM_SERVO-1.0.5.zip",
+          "archive_filename": "TEXHOUM_SERVO-1.0.5.zip",
+          "checksum": "SHA-256:fdd37feab343235d71919a620c3f497d8f24d4702ae77635d6e88d8736c6d412",
+          "size": 643618,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "TEXHOUM_SERVO.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "1.0.5"
+      ]
+    },
+    {
+      "name": "TomServo",
+      "releases": {},
+      "latest": {
+        "author": "Trent M. Wyatt",
+        "version": "1.1.0",
+        "maintainer": "Trent M. Wyatt",
+        "sentence": "Servo control library with automatic detachment for drastic power savings.",
+        "paragraph": "TomServo provides smooth timed servo movement with intelligent automatic detach behavior to reduce current draw in battery-powered multi-servo systems. Includes optional PCA9685 support (via Adafruit PWM Servo Driver) using per-channel signal suppression to emulate detach.",
+        "website": "https://github.com/ripred/TomServo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/ripred/TomServo-1.1.0.zip",
+          "archive_filename": "TomServo-1.1.0.zip",
+          "checksum": "SHA-256:ba8f1c379cb8eb1c20e9ee6b02fca382d0a1613b97c94349c7b088cd465a9bc0",
+          "size": 18536,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "TomServo.h",
+          "TomServoPCA9685.h"
+        ],
+        "dependencies": [
+          {
+            "name": "Adafruit PWM Servo Driver Library"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.3",
+        "1.0.4",
+        "1.0.5",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "V7RCServoDriver",
+      "releases": {},
+      "latest": {
+        "author": "V7RC / V7 Idea Technology Ltd.",
+        "version": "0.0.16",
+        "maintainer": "Louis Chuang",
+        "sentence": "BLE-based V7RC receiver/driver for servos and DC motors (diff drive / mecanum) on ESP32, especially for V7RCDOM 2.0.",
+        "paragraph": "Implements a low-latency BLE (NimBLE) receiver compatible with V7RC protocols (HEX/DEG/SRV/SRT/SS8) and maps channels to servos, DC motors, and drive kinematics including mecanum.",
+        "website": "https://github.com/v7rc/V7RCServoDriver",
+        "category": "Communication",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/v7rc/V7RCServoDriver-0.0.16.zip",
+          "archive_filename": "V7RCServoDriver-0.0.16.zip",
+          "checksum": "SHA-256:01442638401156afac9b2efff5c581ee142eaab3070eb9db497236b92bc8cead",
+          "size": 26812,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "ESP32Servo"
+          },
+          {
+            "name": "NimBLE-Arduino"
+          },
+          {
+            "name": "Adafruit NeoPixel"
+          }
+        ]
+      },
+      "available_versions": [
+        "0.0.5",
+        "0.0.6",
+        "0.0.7",
+        "0.0.13",
+        "0.0.14",
+        "0.0.15",
+        "0.0.16"
+      ]
+    },
+    {
+      "name": "XLR8Servo",
+      "releases": {},
+      "latest": {
+        "author": "Alorium Technology",
+        "version": "2.2.0",
+        "maintainer": "Alorium Technology",
+        "sentence": "Allows Arduino boards to control a variety of servo motors. For Alorium Technology's XLR8 board.",
+        "paragraph": "It uses a set of dedicated custom hardware timers instead of the microcontroller's timer. The library can control up to 20 servos accurately without relying on microcontroller interrupt handling.\u003cbr /\u003e",
+        "website": "https://github.com/AloriumTechnology/XLR8Servo",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/AloriumTechnology/XLR8Servo-2.2.0.zip",
+          "archive_filename": "XLR8Servo-2.2.0.zip",
+          "checksum": "SHA-256:a6148c8934bf2dcc0c76446615a52d1f871eecc53fce2c300102d66e82c978c5",
+          "size": 53697,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "2.0.0",
+        "2.1.0",
+        "2.2.0"
+      ]
+    },
+    {
+      "name": "XMC_Servo",
+      "releases": {},
+      "latest": {
+        "author": "Paul Carpenter",
+        "version": "1.0.1",
+        "maintainer": "Paul Carpenter",
+        "sentence": "Allows Infineon XMC arm boards using Hardware PWM to control a variety of servo motors and controls.",
+        "paragraph": "This library can control a number of servos.\u003cbr /\u003eUses on-board Hardware PWM timers: the library can control as many servos as the board supports (currently 4 to 23 dependent on board).\u003cbr /\u003eOn the Infineon XMC4700 Relax you can control up to 23 servos.",
+        "website": "https://github.com/techpaul/XMC_Servo.git",
+        "category": "Device Control",
+        "architectures": [
+          "xmc",
+          "arm"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/techpaul/XMC_Servo-1.0.1.zip",
+          "archive_filename": "XMC_Servo-1.0.1.zip",
+          "checksum": "SHA-256:9e9d9d9349cef854d47344f0eb5eac3506d28926e6c74805b880fd67bbade868",
+          "size": 247465,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Servo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "XYZrobotServo",
+      "releases": {},
+      "latest": {
+        "author": "Pololu",
+        "version": "1.1.0",
+        "maintainer": "Pololu",
+        "sentence": "Pololu's Arduino library for the XYZrobot Smart Servo A1-16",
+        "paragraph": "This library helps interface with the A1-16 smart servo from XYZrobot over serial.",
+        "website": "https://github.com/pololu/xyzrobot-servo-arduino",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/pololu/XYZrobotServo-1.1.0.zip",
+          "archive_filename": "XYZrobotServo-1.1.0.zip",
+          "checksum": "SHA-256:7cb826e1a15dd8dbcb1d772468a5dda041705b9d643b872143dc388a69135cf0",
+          "size": 28972,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "XYZrobotServo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "d9servo",
+      "releases": {},
+      "latest": {
+        "author": "d9ll",
+        "version": "1.0.0",
+        "maintainer": "d9ll",
+        "sentence": "A simple and lightweight library for controlling 180 and 360 degree servos.",
+        "paragraph": "d9servo provides an easy-to-use interface for Arduino hobbyists. It simplifies the process of controlling standard servos with angle methods and continuous rotation servos with speed methods, removing the need for manual mapping.",
+        "website": "https://github.com/d9ll/d9servo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/d9ll/d9servo-1.0.0.zip",
+          "archive_filename": "d9servo-1.0.0.zip",
+          "checksum": "SHA-256:ce3dd685483c5998876d6a2edc5df16aad7927cd7ba81c4d0fbe69222bc02665",
+          "size": 7682,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Servo"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "evo_servo",
+      "releases": {},
+      "latest": {
+        "author": "Alorium Technology",
+        "version": "1.0.0",
+        "maintainer": "Alorium Technology",
+        "sentence": "Evo Servo",
+        "paragraph": "Evo compatible wrapper around the xlr8_servo module",
+        "website": "https://github.com/AloriumTechnology/evo_servo",
+        "category": "Uncategorized",
+        "architectures": [
+          "samd"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/AloriumTechnology/evo_servo-1.0.0.zip",
+          "archive_filename": "evo_servo-1.0.0.zip",
+          "checksum": "SHA-256:8ae066a5639781d12af3f6260989286e943a8684342169627f873f67dc01fe1b",
+          "size": 24927,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "lx16a-servo",
+      "releases": {},
+      "latest": {
+        "author": "Kevin Harrington,Thorsten von Eicken",
+        "version": "0.9.3",
+        "maintainer": "Kevin Harrington",
+        "sentence": "Simple Arduino library to operate ALX-16A, LX-224, HTS-35H and LX-15D serial servos.",
+        "paragraph": "This library sends simple commands to LewanSoul LX-16A, LX-224, HTS-35H and LX-15D serial bus servos. It is designed for the ESP32 Arduino framework and uses a single pin to interface to the servos as opposed to the more common 3-pin configuration (TX, RX, direction).",
+        "website": "https://github.com/madhephaestus/lx16a-servo",
+        "category": "Device Control",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/madhephaestus/lx16a_servo-0.9.3.zip",
+          "archive_filename": "lx16a_servo-0.9.3.zip",
+          "checksum": "SHA-256:0d770b80f28eaa085650f255ec147b913b46b045bed1f70e2bcc7f99bee990bb",
+          "size": 149930,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "lx16a-servo.h"
+        ]
+      },
+      "available_versions": [
+        "0.0.1",
+        "0.0.2",
+        "0.0.3",
+        "0.0.4",
+        "0.0.5",
+        "0.0.6",
+        "0.0.7",
+        "0.0.8",
+        "0.0.9",
+        "0.1.0",
+        "0.2.0",
+        "0.2.1",
+        "0.3.0",
+        "0.4.0",
+        "0.4.1",
+        "0.4.2",
+        "0.4.3",
+        "0.4.4",
+        "0.5.0",
+        "0.5.1",
+        "0.5.2",
+        "0.5.3",
+        "0.6.0",
+        "0.6.1",
+        "0.7.0",
+        "0.8.0",
+        "0.8.1",
+        "0.8.2",
+        "0.8.3",
+        "0.9.0",
+        "0.9.1",
+        "0.9.2",
+        "0.9.3"
+      ]
+    },
+    {
+      "name": "mrm-servo",
+      "releases": {},
+      "latest": {
+        "author": "Zoran Pribičević",
+        "version": "0.0.13",
+        "maintainer": "Zoran Pribičević",
+        "sentence": "Library for MRMS mrm-servo",
+        "paragraph": "Library for servo motor control for servos attached to mrm-esp32, ESP32 MCU board.",
+        "website": "https://github.com/PribaNosati/mrm-servo",
+        "category": "Device Control",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/PribaNosati/mrm_servo-0.0.13.zip",
+          "archive_filename": "mrm_servo-0.0.13.zip",
+          "checksum": "SHA-256:277d72a846fb8f474aaecf9a9d247b16bc77ec3b9f0102428971bf3792c7fd37",
+          "size": 5777,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.0.0",
+        "0.0.1",
+        "0.0.2",
+        "0.0.4",
+        "0.0.5",
+        "0.0.6",
+        "0.0.7",
+        "0.0.8",
+        "0.0.9",
+        "0.0.10",
+        "0.0.11",
+        "0.0.12",
+        "0.0.13"
+      ]
+    },
+    {
+      "name": "servodht11",
+      "releases": {},
+      "latest": {
+        "author": "Arduinoboy16",
+        "version": "1.0.10",
+        "maintainer": "Arduinoboy16",
+        "sentence": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/Adish0016/servodht11",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Adish0016/servodht11-1.0.10.zip",
+          "archive_filename": "servodht11-1.0.10.zip",
+          "checksum": "SHA-256:74d9077d74ce26b4b0b8de69d89c91c3da11d740508037bf661cc2b8a707ce60",
+          "size": 18647,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.10"
+      ]
+    },
+    {
+      "name": "tinyServo84",
+      "releases": {},
+      "latest": {
+        "author": "David Dubins",
+        "version": "1.0.6",
+        "maintainer": "",
+        "sentence": "A small library to control servos on ATtiny84 (Timer1 interrupt, CTC mode)",
+        "paragraph": "This library controls up to 11 servos on the ATtiny84, supporting both PA and PB pins.",
+        "website": "https://github.com/dndubins/tinyServo84",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dndubins/tinyServo84-1.0.6.zip",
+          "archive_filename": "tinyServo84-1.0.6.zip",
+          "checksum": "SHA-256:ca98f20a2bd1fb30f87f9ed925bfcfb657ff85939cdad9f1b63b67a6c736a1d3",
+          "size": 38081,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "1.0.5",
+        "1.0.6"
+      ]
+    },
+    {
+      "name": "tinyServo85",
+      "releases": {},
+      "latest": {
+        "author": "David Dubins",
+        "version": "1.0.2",
+        "maintainer": "",
+        "sentence": "A small library to control servos on ATtiny85 (Timer1 interrupt, CTC mode)",
+        "paragraph": "This library controls up to 5 servos on the ATtiny85.",
+        "website": "https://github.com/dndubins/tinyServo85",
+        "category": "Device Control",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dndubins/tinyServo85-1.0.2.zip",
+          "archive_filename": "tinyServo85-1.0.2.zip",
+          "checksum": "SHA-256:2042047424961c587196d9b29fa4540371ee43cbd70bf4f095f65f0bcfdc4101",
+          "size": 33156,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "vovagorodok_Servo",
+      "releases": {},
+      "latest": {
+        "author": "vovagorodok",
+        "version": "1.0.1",
+        "maintainer": "vovagorodok",
+        "sentence": "Simple servo library",
+        "paragraph": "Simple servo library",
+        "website": "https://github.com/vovagorodok/Servo",
+        "category": "Uncategorized",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/vovagorodok/vovagorodok_Servo-1.0.1.zip",
+          "archive_filename": "vovagorodok_Servo-1.0.1.zip",
+          "checksum": "SHA-256:6dde09359cb5a396d21a505f1d17eb7369cd783364dda3c209d3d9bbf619a492",
+          "size": 4876,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Servo.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    }
+  ],
+  "status": "success"
+}

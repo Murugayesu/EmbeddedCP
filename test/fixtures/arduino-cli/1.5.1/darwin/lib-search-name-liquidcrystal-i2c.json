@@ -1,0 +1,364 @@
+{
+  "libraries": [
+    {
+      "name": "BitBang_LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "kokodev",
+        "version": "1.1.0",
+        "maintainer": "kokodev",
+        "sentence": "Bit-bang I2C LCD library drop-in compatible with LiquidCrystal_I2C",
+        "paragraph": "Pure software I2C on selectable pins for HD44780 LCDs with PCF8574 backpacks.",
+        "website": "https://github.com/kokofixcomputers/BitBang_LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/kokofixcomputers/BitBang_LiquidCrystal_I2C-1.1.0.zip",
+          "archive_filename": "BitBang_LiquidCrystal_I2C-1.1.0.zip",
+          "checksum": "SHA-256:53581859aaf4b68dda01c86d595a6c9ef050718ce159c08f618620fa6afb5bb2",
+          "size": 7845,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "BitBang_LiquidCrystal_I2C.h"
+        ]
+      },
+      "available_versions": [
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "I2C_LiquidCrystal_RUS",
+      "releases": {},
+      "latest": {
+        "author": "Aiten Bexultan",
+        "version": "1.0.9",
+        "maintainer": "Alash Electronics",
+        "sentence": "Arduino library for LCD 1602 Rus chars (you need LiquidCrystal_I2C library installed)",
+        "paragraph": "Adds Cyrillic and Kazakh-specific character rendering (Ә, І, Ң, Ғ, Ү, Ұ) to standard HD44780-based LCDs via on-the-fly CGRAM glyph loading.",
+        "website": "https://github.com/Alash-electronics/I2C_LiquidCrystal_RUS",
+        "category": "Display",
+        "architectures": [
+          "avr",
+          "esp32",
+          "esp8266"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Alash-electronics/I2C_LiquidCrystal_RUS-1.0.9.zip",
+          "archive_filename": "I2C_LiquidCrystal_RUS-1.0.9.zip",
+          "checksum": "SHA-256:3ed1e1315d1967e1c98f9b16770acecc66a532b6895feafc423f51327e578a44",
+          "size": 21871,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.9"
+      ]
+    },
+    {
+      "name": "IskakINO_LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "Iskak Fatoni",
+        "version": "1.1.0",
+        "maintainer": "Iskak Fatoni",
+        "sentence": "LiquidCrystal I2C library for HD44780 LCD with automatic I2C address detection.",
+        "paragraph": "Lightweight and backward-compatible LiquidCrystal_I2C library for HD44780 LCD using PCF8574 I2C expander. Supports Arduino and ESP32, custom characters, non-blocking typewriter/scroll effects, progress bar, backlight timeout, and printf-style formatted print.",
+        "website": "https://github.com/iskakfatoni/IskakINO_LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/iskakfatoni/IskakINO_LiquidCrystal_I2C-1.1.0.zip",
+          "archive_filename": "IskakINO_LiquidCrystal_I2C-1.1.0.zip",
+          "checksum": "SHA-256:04c9cdbe59dc640bbd6bd97fc2285e19bc43a1eef789746cf1a93f96261caf42",
+          "size": 36591,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "IskakINO_LiquidCrystal_I2C.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.3",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "LiquidCrystal I2C",
+      "releases": {},
+      "latest": {
+        "author": "Frank de Brabander",
+        "version": "1.1.2",
+        "maintainer": "Marco Schwartz",
+        "sentence": "A library for I2C LCD displays.",
+        "paragraph": "The library allows to control I2C displays with functions extremely similar to LiquidCrystal library. THIS LIBRARY MIGHT NOT BE COMPATIBLE WITH EXISTING SKETCHES.",
+        "website": "https://github.com/marcoschwartz/LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/johnrickman/LiquidCrystal_I2C-1.1.2.zip",
+          "archive_filename": "LiquidCrystal_I2C-1.1.2.zip",
+          "checksum": "SHA-256:7f288f4aa7ad33a25122727b057e49c48ef5f0d3a4943b7aca33ed2b78982adb",
+          "size": 20811,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.1.1",
+        "1.1.2"
+      ]
+    },
+    {
+      "name": "LiquidCrystal I2C Multilingual",
+      "releases": {},
+      "latest": {
+        "author": "Loc P. Le",
+        "version": "2.0.2",
+        "maintainer": "Loc P. Le",
+        "sentence": "For printing multilingual UTF8 strings (French, Russian, Vietnamese, Katakana, etc.) to LCD1602, LCD2004, etc. via I2C.",
+        "paragraph": "Automatically move down and pause when printing long text. This is subclass of LiquidCrystal_I2C.",
+        "website": "https://github.com/locple/LCDI2C_Multilingual",
+        "category": "Display",
+        "architectures": [
+          "avr",
+          "esp8266",
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/locple/LiquidCrystal_I2C_Multilingual-2.0.2.zip",
+          "archive_filename": "LiquidCrystal_I2C_Multilingual-2.0.2.zip",
+          "checksum": "SHA-256:3c3de758e639756a1906db5fd45d5546ca438d1e05fe8afb19eeaf8e63a48ac7",
+          "size": 62071,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "2.0.1",
+        "2.0.2"
+      ]
+    },
+    {
+      "name": "LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "Martin Kubovčík, Frank de Brabander",
+        "version": "2.0.0",
+        "maintainer": "Martin Kubovčík",
+        "sentence": "A library for I2C LCD displays.",
+        "paragraph": "The library allows to control I2C displays with functions similar to LiquidCrystal library.",
+        "website": "https://github.com/markub3327/LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "all"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/markub3327/LiquidCrystal_I2C-2.0.0.zip",
+          "archive_filename": "LiquidCrystal_I2C-2.0.0.zip",
+          "checksum": "SHA-256:a7032f38443b3d9415a4ac25ad0b2fd750eb04954422bdf7f24a8686232e7b56",
+          "size": 10543,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "2.0.0"
+      ]
+    },
+    {
+      "name": "LiquidCrystal_I2C_Hangul",
+      "releases": {},
+      "latest": {
+        "author": "Junwha Hong, Dohun Kim, HyungHo Kim",
+        "version": "2.0.0",
+        "maintainer": "Junwha Hong",
+        "sentence": "A library for printing Hangul on I2C LCD displays.",
+        "paragraph": "The library allows to control I2C displays with functions extremely similar to LiquidCrystal library. This Library allows to print hangul on LCDs.",
+        "website": "https://github.com/junwha0511/LiquidCrystal_I2C_Hangul",
+        "category": "Display",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/junwha0511/LiquidCrystal_I2C_Hangul-2.0.0.zip",
+          "archive_filename": "LiquidCrystal_I2C_Hangul-2.0.0.zip",
+          "checksum": "SHA-256:7cf02f138cf676865b9299716c8c62c8b65c52ae3852396200512eab9ca2976c",
+          "size": 11216,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "2.0.0"
+      ]
+    },
+    {
+      "name": "LiquidCrystal_I2C_STEM",
+      "releases": {},
+      "latest": {
+        "author": "Iuri Jikidze",
+        "version": "0.0.1",
+        "maintainer": "Iuri Jikidze",
+        "sentence": "A library for I2C LCD displays.",
+        "paragraph": "The library allows to control I2C displays with functions extremely similar to LiquidCrystal library.",
+        "website": "https://github.com/ijiki16/LiquidCrystal_I2C_STEM",
+        "category": "Display",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/ijiki16/LiquidCrystal_I2C_STEM-0.0.1.zip",
+          "archive_filename": "LiquidCrystal_I2C_STEM-0.0.1.zip",
+          "checksum": "SHA-256:65d6060c4374df4f5fd9d92bfc357de6a12256f35d7e10c16a9a664d7fd9fcac",
+          "size": 9750,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.0.1"
+      ]
+    },
+    {
+      "name": "LiquidCrystal_I2C_UTF8",
+      "releases": {},
+      "latest": {
+        "author": "Loc P. Le",
+        "version": "1.2.2",
+        "maintainer": "Loc P. Le",
+        "sentence": "For printing Russian, Viet UTF-8 to LCD I2C. Replaced by LCDI2C_Multilingual.",
+        "paragraph": "This was discontinued, no longer updated.",
+        "website": "https://github.com/locple/LiquidCrystal_I2C_UTF8",
+        "category": "Display",
+        "architectures": [
+          "avr",
+          "esp8266",
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/locple/LiquidCrystal_I2C_UTF8-1.2.2.zip",
+          "archive_filename": "LiquidCrystal_I2C_UTF8-1.2.2.zip",
+          "checksum": "SHA-256:29879ac4249b2d65a4bd02688b7a79e021483b316453937e2fe56a260dfdf87f",
+          "size": 31378,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "LiquidCrystal I2C"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.2",
+        "1.0.3",
+        "1.2.1",
+        "1.2.2"
+      ]
+    },
+    {
+      "name": "TinyLiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "Frank de Brabander",
+        "version": "1.1.4",
+        "maintainer": "Lucas Inácio Viegas",
+        "sentence": "LiquidCrystal Arduino library for ATtiny microcontrollers (PCF8574 I2C based displays).",
+        "paragraph": "The library allows to control I2C displays with functions extremely similar to LiquidCrystal library. THIS LIBRARY MIGHT NOT BE COMPATIBLE WITH EXISTING SKETCHES.",
+        "website": "https://github.com/lucas-inacio/TinyLiquidCrystal_I2C.git",
+        "category": "Display",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/lucas-inacio/TinyLiquidCrystal_I2C-1.1.4.zip",
+          "archive_filename": "TinyLiquidCrystal_I2C-1.1.4.zip",
+          "checksum": "SHA-256:9be88407821d86012e5853425a116f3422bd615610e18d2fe79458206704624f",
+          "size": 8891,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "TinyWireM"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.1.4"
+      ]
+    },
+    {
+      "name": "jm_LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "Jean-Marc Paratte",
+        "version": "1.0.2",
+        "maintainer": "Jean-Marc Paratte",
+        "sentence": "My enhanced fm_LiquidCrystal_I2C Arduino Library.",
+        "paragraph": "Driven with jm_Scheduler and jm_Wire. Display numbers with convenient formats.",
+        "website": "https://github.com/jmparatte/jm_LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/jmparatte/jm_LiquidCrystal_I2C-1.0.2.zip",
+          "archive_filename": "jm_LiquidCrystal_I2C-1.0.2.zip",
+          "checksum": "SHA-256:1c3d64d9721a6d997126243eaf8f03cfd56d1f1289fa26a808e524053670418d",
+          "size": 26278,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "jm_LiquidCrystal_I2C.h",
+          "jm_Scheduler.h",
+          "jm_Wire.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    }
+  ],
+  "status": "success"
+}

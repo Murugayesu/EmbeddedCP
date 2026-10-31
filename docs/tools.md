@@ -1,6 +1,6 @@
 # Tools
 
-The server has 58 tools. Thirteen are always on. The rest belong to an adapter, and
+The server has 59 tools. Thirteen are always on. The rest belong to an adapter, and
 `EMBEDDED_MCP_ADAPTERS` chooses which adapters load. Every adapter's tools are registered
 whether or not its toolchain is installed: a tool with a missing toolchain returns install
 steps rather than disappearing.
@@ -153,6 +153,7 @@ Adapter id `arduino`. Needs arduino-cli.
 | `arduino_lib_search` | `none` | Searches the library index. |
 | `arduino_lib_list` | `none` | Lists installed libraries. |
 | `arduino_lib_install` | `local` | Installs a library. |
+| `arduino_resolve_libraries` | `none` | Compiles a sketch and works out which library provides each missing header, with candidates and why. `install: true` also needs `confirm: true`: it installs from the library index only, for headers with one clear answer, with the dependencies the plan lists, and compiles again. Anything less clear comes back as a question. Writes a build folder. |
 | `arduino_compile` | `none` | Builds a sketch and returns diagnostics, section sizes and binary paths. Writes a build folder. |
 | `arduino_upload` | `normal` | Compiles the current sources and uploads that build. Needs `port`, or `noPort: true` for a board that has none. If an esp32 upload to a native-USB port (vendor `303a`) fails because esptool's stub got no serial data, the error says so and points at `esp_flash` with `noStub: true`, since arduino-cli cannot be given `--no-stub`. A named port that `board list` identifies as another platform than the FQBN (`esp32:esp32` against `arduino:avr`) is refused with `BOARD_MISMATCH`, in a dry run too, unless `confirm: true`. A port with no identified board is allowed and the result says it was unchecked. |
 | `arduino_chip_info` | `none` | **Resets.** Reads the signature an AVR bootloader reports and, by default, the whole flash, and compares the bootloader with the stock one. This does not identify the physical chip. Writes nothing. Needs `port`. Has its own `dryRun`, which can suggest one. |

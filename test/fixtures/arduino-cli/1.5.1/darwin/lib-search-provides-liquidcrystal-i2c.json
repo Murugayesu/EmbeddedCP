@@ -1,0 +1,109 @@
+{
+  "libraries": [
+    {
+      "name": "BitBang_LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "kokodev",
+        "version": "1.1.0",
+        "maintainer": "kokodev",
+        "sentence": "Bit-bang I2C LCD library drop-in compatible with LiquidCrystal_I2C",
+        "paragraph": "Pure software I2C on selectable pins for HD44780 LCDs with PCF8574 backpacks.",
+        "website": "https://github.com/kokofixcomputers/BitBang_LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/kokofixcomputers/BitBang_LiquidCrystal_I2C-1.1.0.zip",
+          "archive_filename": "BitBang_LiquidCrystal_I2C-1.1.0.zip",
+          "checksum": "SHA-256:53581859aaf4b68dda01c86d595a6c9ef050718ce159c08f618620fa6afb5bb2",
+          "size": 7845,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "BitBang_LiquidCrystal_I2C.h"
+        ]
+      },
+      "available_versions": [
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "IskakINO_LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "Iskak Fatoni",
+        "version": "1.1.0",
+        "maintainer": "Iskak Fatoni",
+        "sentence": "LiquidCrystal I2C library for HD44780 LCD with automatic I2C address detection.",
+        "paragraph": "Lightweight and backward-compatible LiquidCrystal_I2C library for HD44780 LCD using PCF8574 I2C expander. Supports Arduino and ESP32, custom characters, non-blocking typewriter/scroll effects, progress bar, backlight timeout, and printf-style formatted print.",
+        "website": "https://github.com/iskakfatoni/IskakINO_LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/iskakfatoni/IskakINO_LiquidCrystal_I2C-1.1.0.zip",
+          "archive_filename": "IskakINO_LiquidCrystal_I2C-1.1.0.zip",
+          "checksum": "SHA-256:04c9cdbe59dc640bbd6bd97fc2285e19bc43a1eef789746cf1a93f96261caf42",
+          "size": 36591,
+          "cache_path": "libraries"
+        },
+        "license": "MIT",
+        "provides_includes": [
+          "IskakINO_LiquidCrystal_I2C.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.3",
+        "1.1.0"
+      ]
+    },
+    {
+      "name": "jm_LiquidCrystal_I2C",
+      "releases": {},
+      "latest": {
+        "author": "Jean-Marc Paratte",
+        "version": "1.0.2",
+        "maintainer": "Jean-Marc Paratte",
+        "sentence": "My enhanced fm_LiquidCrystal_I2C Arduino Library.",
+        "paragraph": "Driven with jm_Scheduler and jm_Wire. Display numbers with convenient formats.",
+        "website": "https://github.com/jmparatte/jm_LiquidCrystal_I2C",
+        "category": "Display",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/jmparatte/jm_LiquidCrystal_I2C-1.0.2.zip",
+          "archive_filename": "jm_LiquidCrystal_I2C-1.0.2.zip",
+          "checksum": "SHA-256:1c3d64d9721a6d997126243eaf8f03cfd56d1f1289fa26a808e524053670418d",
+          "size": 26278,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "jm_LiquidCrystal_I2C.h",
+          "jm_Scheduler.h",
+          "jm_Wire.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    }
+  ],
+  "status": "success"
+}

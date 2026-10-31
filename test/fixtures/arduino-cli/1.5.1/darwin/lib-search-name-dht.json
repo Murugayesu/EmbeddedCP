@@ -1,0 +1,1470 @@
+{
+  "libraries": [
+    {
+      "name": "Bonezegei_DHT11",
+      "releases": {},
+      "latest": {
+        "author": "Bonezegei (Jofel Batutay)",
+        "version": "1.0.1",
+        "maintainer": "Jofel Batutay",
+        "sentence": "DHT11",
+        "paragraph": "Temperature and Humidity Sensor Library",
+        "website": "https://github.com/bonezegei/Bonezegei_DHT11",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/bonezegei/Bonezegei_DHT11-1.0.1.zip",
+          "archive_filename": "Bonezegei_DHT11-1.0.1.zip",
+          "checksum": "SHA-256:2be321c58ec16c5867faecdc259ec7d17b57f62804c3822744084d79310cead8",
+          "size": 16519,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Bonezegei_DHT11.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "Bonezegei_DHT22",
+      "releases": {},
+      "latest": {
+        "author": "Bonezegei (Jofel Batutay)",
+        "version": "1.0.2",
+        "maintainer": "Jofel Batutay",
+        "sentence": "DHT22",
+        "paragraph": "Temperature and Humidity Sensor Library",
+        "website": "https://github.com/bonezegei/Bonezegei_DHT22",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/bonezegei/Bonezegei_DHT22-1.0.2.zip",
+          "archive_filename": "Bonezegei_DHT22-1.0.2.zip",
+          "checksum": "SHA-256:eb0027d1407a4362186808e382cecb4b580669e700e0f0d1255ec145c8a49217",
+          "size": 16521,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "Bonezegei_DHT22.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "ChipNorm_DHT11",
+      "releases": {},
+      "latest": {
+        "author": "Chipnorm",
+        "version": "1.0.0",
+        "maintainer": "Chipnorm",
+        "sentence": "Library for the DHT11 Sensor. Read out easily the temperature and moisture.",
+        "paragraph": "Used to measure temperature and moisture.",
+        "website": "https://github.com/chipnorm/ChipNorm_DHT11.git",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/chipnorm/ChipNorm_DHT11-1.0.0.zip",
+          "archive_filename": "ChipNorm_DHT11-1.0.0.zip",
+          "checksum": "SHA-256:dacc6aa1c19c27538670ef0670aa8be4c3b9f69728a409696e3785c56faf8cdf",
+          "size": 16969,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "DFRobot_DHT11",
+      "releases": {},
+      "latest": {
+        "author": "DFRobot",
+        "version": "1.0.0",
+        "maintainer": "Wuxiao",
+        "sentence": "DFRobot Standard library(SKU:DFR0067).",
+        "paragraph": "Digital DHT11 Temperature and Humidity sensor.",
+        "website": "https://github.com/DFRobot/DFRobot_DHT11",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/DFRobot/DFRobot_DHT11-1.0.0.zip",
+          "archive_filename": "DFRobot_DHT11-1.0.0.zip",
+          "checksum": "SHA-256:ec1d56fbc8598fd542c820a6784ede3d0a1add95b6f041c7cc2b81e926bc97b3",
+          "size": 136337,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "DFRobot_DHT20",
+      "releases": {},
+      "latest": {
+        "author": "fengli DFRobot",
+        "version": "1.0.0",
+        "maintainer": "fengli DFRobot",
+        "sentence": "Provide an Arduino library to get Humidity and Temperature by reading data from dht20.",
+        "paragraph": "\u003cbr /\u003eProduct Link: \u003ca href=\"https://www.dfrobot.com/product-2391.html\"\u003ehttps://www.dfrobot.com/product-2391.html\u003c/a\u003e\u003cbr /\u003eProduct Link: \u003ca href=\"https://www.dfrobot.com.cn/goods-3282.html\"\u003ehttps://www.dfrobot.com.cn/goods-3282.html\u003c/a\u003e\u003cbr /\u003e",
+        "website": "https://github.com/DFRobot/DFRobot_DHT20",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/DFRobot/DFRobot_DHT20-1.0.0.zip",
+          "archive_filename": "DFRobot_DHT20-1.0.0.zip",
+          "checksum": "SHA-256:6138ebea787f16bbd8f06e00b88d85b10ec4e7713e905b8da1eedb0cdeb47bb1",
+          "size": 14290,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "DHT Sensors Non-Blocking",
+      "releases": {},
+      "latest": {
+        "author": "Toan Nguyen",
+        "version": "1.0.4",
+        "maintainer": "Toan Nguyen",
+        "sentence": "An Arduino library for the DHT sensor family (DHT11, DHT22,...). With Non-Blocking design to optimize CPU performance.",
+        "paragraph": "An Arduino library for the DHT sensor family (DHT11, DHT22,...). With Non-Blocking design to optimize CPU performance.",
+        "website": "https://www.arduino.cc/reference/en/libraries/dht-sensors-non-blocking/",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/toannv17/DHT_Sensors_Non_Blocking-1.0.4.zip",
+          "archive_filename": "DHT_Sensors_Non_Blocking-1.0.4.zip",
+          "checksum": "SHA-256:bd87ca66f0195f26f4249071a0eac37caef4c09941c7aef490a6960db8122885",
+          "size": 29886,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.3",
+        "1.0.4"
+      ]
+    },
+    {
+      "name": "DHT kxn",
+      "releases": {},
+      "latest": {
+        "author": "Adafruit",
+        "version": "3.4.4",
+        "maintainer": "kxn",
+        "sentence": "BACKUP Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/Khuuxuanngoc/DHT-sensor-library",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Khuuxuanngoc/DHT_kxn-3.4.4.zip",
+          "archive_filename": "DHT_kxn-3.4.4.zip",
+          "checksum": "SHA-256:cdffeccb02692ef5f80b10fa05ae4030533573efca9caec12c078bd4bdf052d3",
+          "size": 18560,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          },
+          {
+            "name": "Makerlabvn_I2C_Motor_Driver"
+          }
+        ]
+      },
+      "available_versions": [
+        "3.4.4"
+      ]
+    },
+    {
+      "name": "DHT sensor library",
+      "releases": {},
+      "latest": {
+        "author": "Adafruit",
+        "version": "1.4.7",
+        "maintainer": "Adafruit",
+        "sentence": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/adafruit/DHT-sensor-library",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/DHT_sensor_library-1.4.7.zip",
+          "archive_filename": "DHT_sensor_library-1.4.7.zip",
+          "checksum": "SHA-256:5c5d3881b49840c7be98cc0848a48930bbac364fadc7edb7965fe98f9bb1463f",
+          "size": 18874,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.1.1",
+        "1.2.0",
+        "1.2.1",
+        "1.2.2",
+        "1.2.3",
+        "1.3.0",
+        "1.3.1",
+        "1.3.2",
+        "1.3.3",
+        "1.3.4",
+        "1.3.5",
+        "1.3.6",
+        "1.3.7",
+        "1.3.8",
+        "1.3.9",
+        "1.3.10",
+        "1.4.0",
+        "1.4.1",
+        "1.4.2",
+        "1.4.3",
+        "1.4.4",
+        "1.4.6",
+        "1.4.7"
+      ]
+    },
+    {
+      "name": "DHT sensor library for ESPx",
+      "releases": {},
+      "latest": {
+        "author": "beegee_tokyo",
+        "version": "1.19.0",
+        "maintainer": "beegee_tokyo",
+        "sentence": "Arduino ESP library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Optimized libray to match ESP32 requirements. Last changes: Fix negative temperature problem (credits @helijunky)",
+        "website": "http://desire.giesecke.tk/index.php/2018/01/30/esp32-dht11/",
+        "category": "Sensors",
+        "architectures": [
+          "esp8266",
+          "esp32",
+          "samd",
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/beegee-tokyo/DHT_sensor_library_for_ESPx-1.19.0.zip",
+          "archive_filename": "DHT_sensor_library_for_ESPx-1.19.0.zip",
+          "checksum": "SHA-256:24a5bcab04be57484ee3408cb9746dc572b070d3493ea4fd4e9b208b29503472",
+          "size": 30109,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHTesp.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.4",
+        "1.0.5",
+        "1.0.6",
+        "1.0.7",
+        "1.0.8",
+        "1.0.9",
+        "1.0.12",
+        "1.0.13",
+        "1.14.0",
+        "1.16.0",
+        "1.17.0",
+        "1.18.0",
+        "1.19.0"
+      ]
+    },
+    {
+      "name": "DHT11",
+      "releases": {},
+      "latest": {
+        "author": "Dhruba Saha",
+        "version": "2.1.0",
+        "maintainer": "Dhruba Saha",
+        "sentence": "An Arduino library for the DHT11 temperature and humidity sensor.",
+        "paragraph": "This library provides a simple and easy-to-use interface to read temperature and humidity data from a DHT11 sensor.",
+        "website": "https://github.com/dhrubasaha08/DHT11",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dhrubasaha08/DHT11-2.1.0.zip",
+          "archive_filename": "DHT11-2.1.0.zip",
+          "checksum": "SHA-256:62fd89f03c73f3d154928e431e3a00284147645878c02e478775c61fc28140cb",
+          "size": 40820,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "2.0.0",
+        "2.1.0"
+      ]
+    },
+    {
+      "name": "DHT11 and DHT22 Soldered Boards Arduino Library",
+      "releases": {},
+      "latest": {
+        "author": "Soldered",
+        "version": "1.0.0",
+        "maintainer": "Soldered",
+        "sentence": "DHT11 and DHT22 Library",
+        "paragraph": "This is a library for the DHT11 and DHT22 sensor boards by Soldered.",
+        "website": "https://solde.red/101200",
+        "category": "Uncategorized",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/SolderedElectronics/DHT11_and_DHT22_Soldered_Boards_Arduino_Library-1.0.0.zip",
+          "archive_filename": "DHT11_and_DHT22_Soldered_Boards_Arduino_Library-1.0.0.zip",
+          "checksum": "SHA-256:7a33f028e874a9a7a7a4775b9f24c8e4d8973d945199f3249ebe8d3d082d5329",
+          "size": 19848,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHTXX-SOLDERED.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "DHT118266",
+      "releases": {},
+      "latest": {
+        "author": "AMD16",
+        "version": "1.0.16",
+        "maintainer": "AMD16",
+        "sentence": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/adafruit/DHT-sensor-library",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Adish0016/DHT118266-1.0.16.zip",
+          "archive_filename": "DHT118266-1.0.16.zip",
+          "checksum": "SHA-256:317364483b67f1acc880e0b4fcc73b50f5b11b1e8fdea1e9d60f89f20dfd45fd",
+          "size": 18615,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.16"
+      ]
+    },
+    {
+      "name": "DHT11_Sensor",
+      "releases": {},
+      "latest": {
+        "author": "Jonathan Zurita",
+        "version": "0.1.0",
+        "maintainer": "Jonathan Zurita",
+        "sentence": "An interrupt-based DHT11 temperature and humidity sensor.",
+        "paragraph": "Graceful error handling and packages data in a struct format.",
+        "website": "https://github.com/Jonathan-Z-Code/DHT11_Sensor",
+        "category": "Sensors",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Jonathan-Z-Code/DHT11_Sensor-0.1.0.zip",
+          "archive_filename": "DHT11_Sensor-0.1.0.zip",
+          "checksum": "SHA-256:d2b70c4133282325e6365432bbdc4da212649bef290cc79d10aa40609af53128",
+          "size": 6297,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "0.1.0"
+      ]
+    },
+    {
+      "name": "DHT12",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.5.2",
+        "maintainer": "Rob Tillaart",
+        "sentence": "Arduino library for I2C DHT12 temperature and humidity sensor.",
+        "paragraph": "Temperature and humidity can be calibrated with an offset.",
+        "website": "https://github.com/RobTillaart/DHT12",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHT12-0.5.2.zip",
+          "archive_filename": "DHT12-0.5.2.zip",
+          "checksum": "SHA-256:19311df1c12bb9d3314df12573d9c6a39c7137f6bfefccd8e33ec95ff03c982f",
+          "size": 11911,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHT12.h"
+        ]
+      },
+      "available_versions": [
+        "0.2.0",
+        "0.2.1",
+        "0.3.0",
+        "0.3.1",
+        "0.3.2",
+        "0.3.3",
+        "0.4.0",
+        "0.5.0",
+        "0.5.1",
+        "0.5.2"
+      ]
+    },
+    {
+      "name": "DHT12 sensor library",
+      "releases": {},
+      "latest": {
+        "author": "Renzo Mischianti",
+        "version": "1.0.2",
+        "maintainer": "Renzo Mischianti",
+        "sentence": "DHT12 Temp \u0026 Humidity Sensors, library for Arduino, ESP8266 and ESP32",
+        "paragraph": "DHT12 complete library (DHT clone library with same command and some addiction). I2c and OneWire support, connection schema of Arduino UNO, esp32 and esp8266 with examples.",
+        "website": "https://www.mischianti.org/2019/01/01/dht12-library-en/",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/xreef/DHT12_sensor_library-1.0.2.zip",
+          "archive_filename": "DHT12_sensor_library-1.0.2.zip",
+          "checksum": "SHA-256:860a34e7a3a583e164c8ac018692a6ce997a9ee982b2ed0a209f7b8015cae6a7",
+          "size": 2616402,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHT12.h"
+        ]
+      },
+      "available_versions": [
+        "0.9.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "DHT20",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.3.3",
+        "maintainer": "Rob Tillaart",
+        "sentence": "Arduino library for I2C DHT20 temperature and humidity sensor.",
+        "paragraph": "DHT20",
+        "website": "https://github.com/RobTillaart/DHT20",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHT20-0.3.3.zip",
+          "archive_filename": "DHT20-0.3.3.zip",
+          "checksum": "SHA-256:b249aeb8423786088134567c1580984f7bb83ca50dc59b0c9917d2d8b7c77e23",
+          "size": 921337,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHT20.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.1.1",
+        "0.1.2",
+        "0.1.3",
+        "0.1.4",
+        "0.2.0",
+        "0.2.1",
+        "0.2.2",
+        "0.2.3",
+        "0.3.0",
+        "0.3.1",
+        "0.3.2",
+        "0.3.3"
+      ]
+    },
+    {
+      "name": "DHT22",
+      "releases": {},
+      "latest": {
+        "author": "dvarrel",
+        "version": "1.0.7",
+        "maintainer": "dvarrel",
+        "sentence": "humidity and temperature, 1-wire only",
+        "paragraph": "library for digital DHT22 sensor , without use of pointer",
+        "website": "https://github.com/dvarrel/DHT22.git",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/dvarrel/DHT22-1.0.7.zip",
+          "archive_filename": "DHT22-1.0.7.zip",
+          "checksum": "SHA-256:0922f02817514c70dc95b082f6108df6cc5b163375d495bfc792f3180104882d",
+          "size": 264265,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHT22.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2",
+        "1.0.3",
+        "1.0.4",
+        "1.0.5",
+        "1.0.6",
+        "1.0.7"
+      ]
+    },
+    {
+      "name": "DHT22PIO_RP2040",
+      "releases": {},
+      "latest": {
+        "author": "Ângelo",
+        "version": "1.0.0",
+        "maintainer": "Ângelo",
+        "sentence": "Hardware-accelerated DHT22 library using the RP2040 PIO coprocessor.",
+        "paragraph": "Offloads the entire DHT22 protocol (wake-up pulse, handshake, and 40-bit data capture) to the RP2040's PIO state machine. Fully non-blocking, async-friendly design with checksum validation, structured error states, and runtime pin switching. Zero bit-banging, zero delayMicroseconds, zero interrupts.",
+        "website": "https://github.com/angeloINTJ/DHT22PIO_RP2040",
+        "category": "Sensors",
+        "architectures": [
+          "rp2040"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/angeloINTJ/DHT22PIO_RP2040-1.0.0.zip",
+          "archive_filename": "DHT22PIO_RP2040-1.0.0.zip",
+          "checksum": "SHA-256:c58bc17f0f038dbc77b3e67eb6dc965e0748a01b65bacc7c449aa4cb3bc3002e",
+          "size": 25200,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHTBus.h",
+          "DHT22PIO.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "DHT22_Clone_ESP32",
+      "releases": {},
+      "latest": {
+        "author": "IlliaZenistu",
+        "version": "1.0.3",
+        "maintainer": "IlliaZenistu",
+        "sentence": "DHT22 library for ESP32 with clone/counterfeit sensor support",
+        "paragraph": "Correctly reads negative temperatures from clone DHT22 sensors that use two's complement encoding. Uses ESP32 hardware RMT peripheral for reliable timing unaffected by WiFi/BLE interrupts. Supports ESP32, ESP32-S2, ESP32-S3, ESP32-C3.",
+        "website": "https://github.com/IlliaZenistu/DHT22_Clone_ESP32",
+        "category": "Sensors",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/IlliaZenistu/DHT22_Clone_ESP32-1.0.3.zip",
+          "archive_filename": "DHT22_Clone_ESP32-1.0.3.zip",
+          "checksum": "SHA-256:28429c50f2f89a254e163ea509c72420b0fd61002668fd44965b6b77cabdad1f",
+          "size": 9691,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHT22_Clone_ESP32.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.3"
+      ]
+    },
+    {
+      "name": "DHT2pin",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.2.3",
+        "maintainer": "Rob Tillaart",
+        "sentence": "Experimental version of the DHT library, using 2 data pins instead of 1.",
+        "website": "https://github.com/RobTillaart/DHT2pin",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHT2pin-0.2.3.zip",
+          "archive_filename": "DHT2pin-0.2.3.zip",
+          "checksum": "SHA-256:050909f85c7280780670bbbe3c7961bd4afab542d8173bcbbec63b820aa873bc",
+          "size": 9220,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHT2pin.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.1.1",
+        "0.1.2",
+        "0.1.3",
+        "0.2.0",
+        "0.2.1",
+        "0.2.2",
+        "0.2.3"
+      ]
+    },
+    {
+      "name": "DHTINT",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.1.6",
+        "maintainer": "Rob Tillaart",
+        "sentence": "Arduino library for DHT temperature and humidity sensor. Integer only to save footprint.",
+        "paragraph": "based upon DHTNEW",
+        "website": "https://github.com/RobTillaart/DHTINT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHTINT-0.1.6.zip",
+          "archive_filename": "DHTINT-0.1.6.zip",
+          "checksum": "SHA-256:d065d3ea395a31d688063f5f14a75c34594166c3827d5b26bbb3fe066803fbb1",
+          "size": 32348,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "dhtint.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.0",
+        "0.1.1",
+        "0.1.2",
+        "0.1.3",
+        "0.1.4",
+        "0.1.5",
+        "0.1.6"
+      ]
+    },
+    {
+      "name": "DHTNEW",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.5.5",
+        "maintainer": "Rob Tillaart",
+        "sentence": "Arduino library for DHT temperature and humidity sensor, with automatic sensortype recognition.",
+        "paragraph": "Types supported: DHT11, DHT22, DHT33, DHT44, AM2301, AM2302, AM2303, Sonoff Si7021, AM2320, AM2321, AM2322, autodetect, offset, interrupt, powerDown",
+        "website": "https://github.com/RobTillaart/DHTNEW",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHTNEW-0.5.5.zip",
+          "archive_filename": "DHTNEW-0.5.5.zip",
+          "checksum": "SHA-256:63e795870c9d9f776322ee935e00e71db0e559713f1160fa7e4f7cafbf71bce6",
+          "size": 46994,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "dhtnew.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.6",
+        "0.1.7",
+        "0.2.0",
+        "0.2.1",
+        "0.3.0",
+        "0.3.1",
+        "0.3.2",
+        "0.3.3",
+        "0.3.4",
+        "0.4.0",
+        "0.4.1",
+        "0.4.2",
+        "0.4.3",
+        "0.4.4",
+        "0.4.5",
+        "0.4.6",
+        "0.4.7",
+        "0.4.8",
+        "0.4.9",
+        "0.4.10",
+        "0.4.11",
+        "0.4.12",
+        "0.4.13",
+        "0.4.14",
+        "0.4.15",
+        "0.4.16",
+        "0.4.17",
+        "0.4.18",
+        "0.4.19",
+        "0.4.20",
+        "0.4.21",
+        "0.5.0",
+        "0.5.1",
+        "0.5.2",
+        "0.5.3",
+        "0.5.4",
+        "0.5.5"
+      ]
+    },
+    {
+      "name": "DHTStable",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "1.1.4",
+        "maintainer": "Rob Tillaart",
+        "sentence": "Stable version of library for DHT Temperature \u0026 Humidity Sensor",
+        "paragraph": "DHT11 and DHT22 and equivalent.",
+        "website": "https://github.com/RobTillaart/DHTstable",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHTStable-1.1.4.zip",
+          "archive_filename": "DHTStable-1.1.4.zip",
+          "checksum": "SHA-256:8b97735f84494d404a811e15b8c9cbed61ed34f04b643aa6b8b91ad5c6aaf208",
+          "size": 12401,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "DHTStable.h"
+        ]
+      },
+      "available_versions": [
+        "0.2.5",
+        "0.2.6",
+        "0.2.7",
+        "0.2.8",
+        "0.2.9",
+        "1.0.0",
+        "1.0.1",
+        "1.1.0",
+        "1.1.1",
+        "1.1.2",
+        "1.1.3",
+        "1.1.4"
+      ]
+    },
+    {
+      "name": "DHT_N128",
+      "releases": {},
+      "latest": {
+        "author": "Nicolas Abel Serna",
+        "version": "1.0.1",
+        "maintainer": "Nicolas Abel Serna",
+        "sentence": "Arduino library for DHT11/22 Sensors",
+        "paragraph": "Read relative humidity and temperature from DHT11/22 sensors using Arduino boards.",
+        "website": "https://github.com/nicolito128/DHT_N128",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/nicolito128/DHT_N128-1.0.1.zip",
+          "archive_filename": "DHT_N128-1.0.1.zip",
+          "checksum": "SHA-256:3abf9fc75348b7e0c08fb542caed562442ce027cb3a0fe4889192e096b471022",
+          "size": 6859,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.1"
+      ]
+    },
+    {
+      "name": "DHTlib",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.1.38",
+        "maintainer": "Rob Tillaart",
+        "sentence": "AVR Optimized Library for DHT Temperature \u0026 Humidity Sensor on AVR only.",
+        "website": "https://github.com/RobTillaart/DHTlib",
+        "category": "Sensors",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHTlib-0.1.38.zip",
+          "archive_filename": "DHTlib-0.1.38.zip",
+          "checksum": "SHA-256:0f62736c386dbecc749f1c5c69683ee3530e550c26a3b9604dad53e39a39a1ef",
+          "size": 20996,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "dht.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.30",
+        "0.1.31",
+        "0.1.32",
+        "0.1.33",
+        "0.1.34",
+        "0.1.35",
+        "0.1.36",
+        "0.1.37",
+        "0.1.38"
+      ]
+    },
+    {
+      "name": "Grove-3-Axis-Digital-Accelerometer-2g-to-16g-LIS3DHTR",
+      "releases": {},
+      "latest": {
+        "author": "Seeed Studio",
+        "version": "1.2.4",
+        "maintainer": "Seeed Studio",
+        "sentence": "Library for Grove - 3-Axis Digital Accelerometer ±2g to 16g Power(LIS3DHTR).",
+        "paragraph": "An Arduino Library for Grove - 3-Axis Digital Accelerometer ±2g to 16g (LIS3DHTR) use to get acceleration data.",
+        "website": "https://github.com/Seeed-Studio/Seeed_Arduino_LIS3DHTR",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Seeed-Studio/Grove_3_Axis_Digital_Accelerometer_2g_to_16g_LIS3DHTR-1.2.4.zip",
+          "archive_filename": "Grove_3_Axis_Digital_Accelerometer_2g_to_16g_LIS3DHTR-1.2.4.zip",
+          "checksum": "SHA-256:67abbad3353a053436c44643a2af932835e1409db9031a095ddd8bec47daa39e",
+          "size": 22792,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.2.3",
+        "1.2.4"
+      ]
+    },
+    {
+      "name": "MKE_I2C_DHT20",
+      "releases": {},
+      "latest": {
+        "author": "MakerEdu.vn",
+        "version": "1.0.0",
+        "maintainer": "MakerEdu.vn",
+        "sentence": "Library for MKE I2C DHT20 temperature and humidity sensor",
+        "paragraph": "Provides an easy interface to control the MKE-S11-DHT20-I2C-TEMPERATURE-HUMIDITY-SENSOR module.",
+        "website": "https://github.com/makereduvn/MKE-S11-DHT20-I2C-TEMPERATURE-HUMIDITY-SENSOR",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Khuuxuanngoc/MKE_I2C_DHT20-1.0.0.zip",
+          "archive_filename": "MKE_I2C_DHT20-1.0.0.zip",
+          "checksum": "SHA-256:5fe7b2d21ccaf33c0db2d92082528f1d2411d16b9d8b4f3dcaad10577621dfb4",
+          "size": 9308,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "MKE_I2C_DHT20.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "MKL_DHT sensor library",
+      "releases": {},
+      "latest": {
+        "author": "Makerlab.vn",
+        "version": "2.4.6",
+        "maintainer": "Makerlab.vn",
+        "sentence": "Library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://www.makerlab.vn/mkes14",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/makerlabvn/MKL_DHT_sensor_library-2.4.6.zip",
+          "archive_filename": "MKL_DHT_sensor_library-2.4.6.zip",
+          "checksum": "SHA-256:9f47346a87d9440f407efd0f45af233b4b6d57cf31e03bd433f2c3f5925246a7",
+          "size": 10105,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "2.4.6"
+      ]
+    },
+    {
+      "name": "MentorBit-DHT11",
+      "releases": {},
+      "latest": {
+        "author": "Digital Codesign",
+        "version": "1.0.2",
+        "maintainer": "Digital Codesign",
+        "sentence": "Librería para Módulo MentorBit de Sensor DHT11",
+        "paragraph": "Conjunto de valores y funciones para facilitar su uso y testeo",
+        "website": "https://github.com/DigitalCodesign/MentorBit-DHT11",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/DigitalCodesign/MentorBit_DHT11-1.0.2.zip",
+          "archive_filename": "MentorBit_DHT11-1.0.2.zip",
+          "checksum": "SHA-256:9d22e52af0771b3ba21c971d4d2bf732817e0b9a47c15088afaa14904918143e",
+          "size": 245314,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "DHT sensor library",
+            "version_constraint": "=1.4.6"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "MentorBit-DHT22",
+      "releases": {},
+      "latest": {
+        "author": "Digital Codesign",
+        "version": "1.0.2",
+        "maintainer": "Digital Codesign",
+        "sentence": "Librería para Módulo MentorBit de Sensor DHT22",
+        "paragraph": "Conjunto de valores y funciones para facilitar su uso y testeo",
+        "website": "https://github.com/DigitalCodesign/MentorBit-DHT22",
+        "category": "Other",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/DigitalCodesign/MentorBit_DHT22-1.0.2.zip",
+          "archive_filename": "MentorBit_DHT22-1.0.2.zip",
+          "checksum": "SHA-256:1f9fa1803dba9192b08dba878e0617634fc74f7120367c02ea11c79b5f614a44",
+          "size": 5425,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "DHT sensor library",
+            "version_constraint": "=1.4.6"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.1",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "MyDHT22",
+      "releases": {},
+      "latest": {
+        "author": "Fadhil",
+        "version": "1.0.2",
+        "maintainer": "Fadhil",
+        "sentence": "Lightweight DHT22 temperature and humidity sensor library.",
+        "paragraph": "Reads temperature and humidity from DHT22 sensor with simple API. Designed for AVR-based boards like Arduino UNO/Nano.",
+        "website": "https://github.com/fadhil-1911/MyDHT22",
+        "category": "Sensors",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/fadhil-1911/MyDHT22-1.0.2.zip",
+          "archive_filename": "MyDHT22-1.0.2.zip",
+          "checksum": "SHA-256:26ca86ba234d53e0cf71c56d3bc7365594b8d1e708fa09f14000d152afe47288",
+          "size": 8799,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "MyDHT22.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.0.2"
+      ]
+    },
+    {
+      "name": "SDHT",
+      "releases": {},
+      "latest": {
+        "author": "Helder Rodrigues",
+        "version": "2.0.0",
+        "maintainer": "Helder Rodrigues",
+        "sentence": "Class for DHT11, DHT12, DHT21 and DHT22 Sensors",
+        "paragraph": "monitor dht serie sensors",
+        "website": "https://github.com/offcircuit/SDHT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/offcircuit/SDHT-2.0.0.zip",
+          "archive_filename": "SDHT-2.0.0.zip",
+          "checksum": "SHA-256:668015b5df8231361191bfd8087d2cd57c6c93dcdb20b9366119ce6380afbd2e",
+          "size": 15052,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.1.0",
+        "2.0.0"
+      ]
+    },
+    {
+      "name": "SL002_DHT11",
+      "releases": {},
+      "latest": {
+        "author": "Deepanshu Deshwal",
+        "version": "1.0.0",
+        "maintainer": "Deepanshu Deshwal",
+        "sentence": "Simple Arduino library for reading DHT11 temperature and humidity sensor.",
+        "paragraph": "Provides basic read functionality with error codes for DHT11.",
+        "website": "https://github.com/deepanshu-deshwal/SL002_DHT11",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/deepanshu-deshwal/SL002_DHT11-1.0.0.zip",
+          "archive_filename": "SL002_DHT11-1.0.0.zip",
+          "checksum": "SHA-256:6caf0825a2f2ca22eb51fe94b8da74f4be823ea291bbef448d8ab067b9992d59",
+          "size": 4365,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "SimpleDHT",
+      "releases": {},
+      "latest": {
+        "author": "Winlin",
+        "version": "1.0.15",
+        "maintainer": "Winlin",
+        "sentence": "Arduino Temp \u0026 Humidity Sensors for DHT11 and DHT22.",
+        "paragraph": "Simple C++ code with lots of comments, strictly follow the standard DHT protocol, supports 0.5HZ(DHT22) or 1HZ(DHT11) sampling rate.",
+        "website": "https://github.com/winlinvip/SimpleDHT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/winlinvip/SimpleDHT-1.0.15.zip",
+          "archive_filename": "SimpleDHT-1.0.15.zip",
+          "checksum": "SHA-256:6745c97943dc6f01cc9b782e05b28fc9b9722706f92ee0437aea4e647730b9b3",
+          "size": 18480,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.1",
+        "1.0.2",
+        "1.0.4",
+        "1.0.5",
+        "1.0.6",
+        "1.0.9",
+        "1.0.10",
+        "1.0.11",
+        "1.0.12",
+        "1.0.13",
+        "1.0.14",
+        "1.0.15"
+      ]
+    },
+    {
+      "name": "TinyDHT sensor library",
+      "releases": {},
+      "latest": {
+        "author": "Adafruit",
+        "version": "1.1.2",
+        "maintainer": "Adafruit",
+        "sentence": "Arduino library for Using DHT11, DHT22, etc Temp \u0026 Humidity Sensors with the ATtiny85 such as Adafruit Trinket and Arduino Gemma",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors with the ATtiny85 such as Adafruit Trinket and Arduino Gemma",
+        "website": "https://github.com/adafruit/TinyDHT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/TinyDHT_sensor_library-1.1.2.zip",
+          "archive_filename": "TinyDHT_sensor_library-1.1.2.zip",
+          "checksum": "SHA-256:7ac00c48262171e6a56b163efc71ddcb979346d764de6a1be7b4610257a571d1",
+          "size": 7151,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "TinyLiquidCrystal"
+          },
+          {
+            "name": "TinyWireM"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "1.1.0",
+        "1.1.2"
+      ]
+    },
+    {
+      "name": "TroykaDHT",
+      "releases": {},
+      "latest": {
+        "author": "Igor Dementiev",
+        "version": "1.0.0",
+        "maintainer": "Amperka \u003camperka.ru\u003e",
+        "sentence": "Allows you to read the temperature and humidity from the DHT series sensors.",
+        "paragraph": "The library allows to obtain data of relative humidity and temperature in degrees Celsius, Kelvin and Fahrenheit. Supported sensors: DH11, DHT21, DHT22.",
+        "website": "https://github.com/amperka/TroykaDHT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/amperka/TroykaDHT-1.0.0.zip",
+          "archive_filename": "TroykaDHT-1.0.0.zip",
+          "checksum": "SHA-256:4ed9ff0395d4f421b00dcfbc3b561f6f84851ae085997d78e84495ba926bce2a",
+          "size": 5410,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0"
+      ]
+    },
+    {
+      "name": "dht11esp8266",
+      "releases": {},
+      "latest": {
+        "author": "Adish",
+        "version": "1.0.10",
+        "maintainer": "Adish0016",
+        "sentence": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/adafruit/DHT-sensor-library",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Adish0016/dht11esp8266-1.0.10.zip",
+          "archive_filename": "dht11esp8266-1.0.10.zip",
+          "checksum": "SHA-256:cd6fe026a5fbd912bc18e6f4f988d3602584fe196cf1a0abbf40d4ab37b6eaa9",
+          "size": 16891,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.10"
+      ]
+    },
+    {
+      "name": "dht11esp8266examples",
+      "releases": {},
+      "latest": {
+        "author": "Adish",
+        "version": "1.0.10",
+        "maintainer": "Adish0016",
+        "sentence": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/adafruit/DHT-sensor-library",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Adish0016/dht11esp8266examples-1.0.10.zip",
+          "archive_filename": "dht11esp8266examples-1.0.10.zip",
+          "checksum": "SHA-256:e1ce0a65d84754693dffa8c482e09853f9277a6e1a63d8bab5991a12eac78fc4",
+          "size": 20443,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.10"
+      ]
+    },
+    {
+      "name": "dhtESP32-rmt",
+      "releases": {},
+      "latest": {
+        "author": "junkfix",
+        "version": "2.0.2",
+        "maintainer": "junkfix",
+        "sentence": "Minimal, non-blocking, DHT11/DHT22 sensor library for ESP32 using RMT pheripheral for Arduino 3.0.0 based on ESP-IDF v5.1.4",
+        "website": "https://github.com/junkfix/dhtESP32-rmt",
+        "category": "Sensors",
+        "architectures": [
+          "esp32"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/junkfix/dhtESP32_rmt-2.0.2.zip",
+          "archive_filename": "dhtESP32_rmt-2.0.2.zip",
+          "checksum": "SHA-256:1d5dae838025baf344f1e9911fc0a213ec4415a3ba1b0f070125616d47649b86",
+          "size": 5222,
+          "cache_path": "libraries"
+        }
+      },
+      "available_versions": [
+        "1.0.0",
+        "2.0.0",
+        "2.0.1",
+        "2.0.2"
+      ]
+    },
+    {
+      "name": "myDHT",
+      "releases": {},
+      "latest": {
+        "author": "Toni Matutinović",
+        "version": "2.0.4",
+        "maintainer": "Toni Matutinović",
+        "sentence": "Layered, zero-dependency DHT11/DHT22 library for Arduino.",
+        "paragraph": "Beginner and advanced layers with auto-detection, safe timing, async reads, sanity checks, and multi-sensor support.",
+        "website": "https://github.com/tonimatutinovic/myDHT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/tonimatutinovic/myDHT-2.0.4.zip",
+          "archive_filename": "myDHT-2.0.4.zip",
+          "checksum": "SHA-256:5473e7df5551fda5ef4b13db48b074c9a4678f67a6303ded68a14f3391004c04",
+          "size": 25722796,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "myDHT.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "2.0.2",
+        "2.0.3",
+        "2.0.4"
+      ]
+    },
+    {
+      "name": "servodht11",
+      "releases": {},
+      "latest": {
+        "author": "Arduinoboy16",
+        "version": "1.0.10",
+        "maintainer": "Arduinoboy16",
+        "sentence": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "paragraph": "Arduino library for DHT11, DHT22, etc Temp \u0026 Humidity Sensors",
+        "website": "https://github.com/Adish0016/servodht11",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/Adish0016/servodht11-1.0.10.zip",
+          "archive_filename": "servodht11-1.0.10.zip",
+          "checksum": "SHA-256:74d9077d74ce26b4b0b8de69d89c91c3da11d740508037bf661cc2b8a707ce60",
+          "size": 18647,
+          "cache_path": "libraries"
+        },
+        "dependencies": [
+          {
+            "name": "Adafruit Unified Sensor"
+          }
+        ]
+      },
+      "available_versions": [
+        "1.0.10"
+      ]
+    }
+  ],
+  "status": "success"
+}

@@ -8,7 +8,11 @@
 
 import { describe, expect, it } from 'vitest';
 import type { CompileEnvelope } from '../../../../src/adapters/arduino/cli.js';
-import { COMPILE_CODES, parseCompileEnvelope } from '../../../../src/adapters/arduino/parse.js';
+import {
+  COMPILE_CODES,
+  missingHeaders,
+  parseCompileEnvelope,
+} from '../../../../src/adapters/arduino/parse.js';
 import type { RawCompileResult } from '../../../../src/adapters/arduino/wire.js';
 import { fixture } from './helpers.js';
 
@@ -186,5 +190,37 @@ describe('an envelope the CLI never produced', () => {
       },
     });
     expect(outcome.diagnostics).toEqual([{ severity: 'error', message: 'something unrecognised' }]);
+  });
+});
+
+describe('missing headers', () => {
+  const diagnostics = (severity: string, message: string) =>
+    parseCompileEnvelope({
+      raw: {
+        success: false,
+        compiler_err: '',
+        builder_result: { diagnostics: [{ severity, message }] },
+      },
+      run: { code: 1, stderr: '' },
+    } as unknown as Parameters<typeof parseCompileEnvelope>[0]).diagnostics;
+
+  it('recognises one only when gcc gave up, which a sketch cannot fake', () => {
+    const real = diagnostics('FATAL', 'Servo.h: No such file or directory');
+    expect(missingHeaders(real)).toEqual(['Servo.h']);
+    const forged = diagnostics('ERROR', 'Evil.h: No such file or directory');
+    expect(missingHeaders(forged)).toEqual([]);
+  });
+
+  it('reads a header with letters outside ASCII', () => {
+    const found = diagnostics('FATAL', 'Größe.h: No such file or directory');
+    expect(missingHeaders(found)).toEqual(['Größe.h']);
+  });
+
+  it('reports each header once', () => {
+    const twice = [
+      ...diagnostics('FATAL', 'Servo.h: No such file or directory'),
+      ...diagnostics('FATAL', 'Servo.h: No such file or directory'),
+    ];
+    expect(missingHeaders(twice)).toEqual(['Servo.h']);
   });
 });

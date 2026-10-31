@@ -36,6 +36,13 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `telemetry_stop` frees the buffer with `release: true`. Records are held in typed columns, so a
   full buffer of three channels keeps the process under 200 MB.
 
+- `arduino_resolve_libraries` gets a sketch from a missing header to a build without an IDE. It
+  maps each header to a library and returns a plan, and with `install: true` and `confirm: true`
+  it installs from the library index and compiles again. A library named after the header comes
+  first, because `provides_includes` is optional and often misleading. Ambiguous headers come back
+  as a question and are never installed. Tested against real index searches and a scripted
+  arduino-cli, never installing on a real machine. 59 tools.
+
 ### Changed
 
 - The allowed-root check moved from the Arduino adapter to `src/core/paths.ts`.

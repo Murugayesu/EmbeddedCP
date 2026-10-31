@@ -71,6 +71,20 @@ export interface LibrarySearchHit {
   website?: string;
 }
 
+/** A search hit with what deciding between libraries needs. */
+export interface LibraryCandidate {
+  name: string;
+  version?: string;
+  author?: string;
+  /** `Arduino` marks a library Arduino itself publishes; most are `Contributed`. */
+  types: string[];
+  architectures: string[];
+  /** Headers the library declares. Optional for authors, so often absent. */
+  providesIncludes: string[];
+  /** Libraries `lib install` brings in with this one. */
+  dependencies: string[];
+}
+
 export interface InstalledLibrary {
   name?: string;
   version?: string;
@@ -304,6 +318,9 @@ export interface RawLibSearch {
       sentence?: string;
       website?: string;
       architectures?: string[];
+      types?: string[];
+      provides_includes?: string[];
+      dependencies?: Array<{ name?: string }>;
     };
   }>;
 }
@@ -320,6 +337,26 @@ export function toLibrarySearchHits(raw: RawLibSearch): LibrarySearchHit[] {
             sentence: lib.latest?.sentence,
             architectures: lib.latest?.architectures ?? [],
             website: lib.latest?.website,
+          },
+        ]
+      : [],
+  );
+}
+
+export function toLibraryCandidates(raw: RawLibSearch): LibraryCandidate[] {
+  return (raw.libraries ?? []).flatMap((lib) =>
+    lib.name
+      ? [
+          {
+            name: lib.name,
+            version: lib.latest?.version,
+            author: lib.latest?.author,
+            types: lib.latest?.types ?? [],
+            architectures: lib.latest?.architectures ?? [],
+            providesIncludes: lib.latest?.provides_includes ?? [],
+            dependencies: (lib.latest?.dependencies ?? []).flatMap((dep) =>
+              dep.name ? [dep.name] : [],
+            ),
           },
         ]
       : [],

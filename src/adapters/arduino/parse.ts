@@ -142,7 +142,7 @@ function toDiagnostic(raw: RawDiagnostic): Diagnostic {
   if (raw.column !== undefined) diagnostic.column = raw.column;
   if (context.length > 0) diagnostic.context = context;
 
-  const code = recogniseCode(message);
+  const code = recogniseCode(message, (raw.severity ?? '').toUpperCase() === 'FATAL');
   if (code) diagnostic.code = code;
   return diagnostic;
 }
@@ -160,7 +160,8 @@ function normalizeSeverity(severity: string | undefined): Diagnostic['severity']
   }
 }
 
-const MISSING_HEADER = /^(?:fatal error:\s*)?([\w./+-]+\.h(?:pp)?):\s*No such file or directory/i;
+const MISSING_HEADER =
+  /^(?:fatal error:\s*)?([\p{L}\p{N}_./+-]+\.h(?:pp)?):\s*No such file or directory/iu;
 const UNDEFINED_REFERENCE = /undefined reference to/i;
 /** The generic ESP32 Dev Module variant defines no LED_BUILTIN; seen compiling Blink for it. */
 const NO_LED_BUILTIN = /'LED_BUILTIN' was not declared/;
@@ -177,8 +178,13 @@ const TOOLCHAIN_PATH_TOO_LONG = /device-specs\/specs-[\w-]+: No such file or dir
  */
 const BUILD_PATH_TOO_LONG = /opening dependency file .*: No such file or directory/;
 
-function recogniseCode(message: string): string | undefined {
-  if (MISSING_HEADER.test(message)) return COMPILE_CODES.missingLibrary;
+/**
+ * `fatal` is whether gcc gave up here. A missing include always is, and that cannot
+ * be forged: `#pragma GCC error "Evil.h: No such file or directory"` prints the same
+ * words as an ordinary error, and a sketch could otherwise name a library to install.
+ */
+function recogniseCode(message: string, fatal: boolean): string | undefined {
+  if (fatal && MISSING_HEADER.test(message)) return COMPILE_CODES.missingLibrary;
   if (UNDEFINED_REFERENCE.test(message)) return COMPILE_CODES.linkFailed;
   if (NO_LED_BUILTIN.test(message)) return COMPILE_CODES.noLedBuiltin;
   if (TOOLCHAIN_PATH_TOO_LONG.test(message)) return COMPILE_CODES.toolchainPathTooLong;
@@ -197,7 +203,7 @@ const GCC_LINE =
   /^(?<file>(?:[A-Za-z]:)?[^:\n]+):(?<line>\d+)(?::(?<column>\d+))?:\s*(?:(?<severity>fatal error|error|warning|note):\s*)?(?<message>\S.*)$/;
 
 /** `collect2: error: ld returned 1 exit status` and friends: a failure with no file. */
-const TOOL_LINE = /^(?<tool><built-in>|[\w.+-]+):\s*(?:fatal\s+)?error:\s*(?<message>\S.*)$/;
+const TOOL_LINE = /^(?<tool><built-in>|[\w.+-]+):\s*(?<fatal>fatal\s+)?error:\s*(?<message>\S.*)$/;
 
 /**
  * The linker prints its own full path, which on Windows starts with a drive
@@ -282,7 +288,7 @@ function scrapeCompilerErr(text: string): Diagnostic[] {
         line: Number(lineNo),
       };
       if (column !== undefined) diagnostic.column = Number(column);
-      const code = recogniseCode(message);
+      const code = recogniseCode(message, severity === 'fatal error');
       if (code) diagnostic.code = code;
       found.push(diagnostic);
       continue;
@@ -309,7 +315,7 @@ function scrapeCompilerErr(text: string): Diagnostic[] {
       };
       // ld reports the unresolved symbol on its own line; this one only says the
       // link step failed, so it carries the code that names the phase.
-      const code = recogniseCode(tool.groups.message);
+      const code = recogniseCode(tool.groups.message, tool.groups.fatal !== undefined);
       if (code) diagnostic.code = code;
       else if (name === 'collect2' || name === 'ld') diagnostic.code = COMPILE_CODES.linkFailed;
       found.push(diagnostic);
@@ -429,6 +435,21 @@ function missingPlatformFrom(error: string): Diagnostic | undefined {
     message: `The platform '${match[1]}' is not installed, so this FQBN cannot be built.`,
     code: COMPILE_CODES.missingPlatform,
   };
+}
+
+/**
+ * The headers a failed build could not find, each once.
+ *
+ * Only ever a first look: gcc stops at the first missing header in a file, so a
+ * sketch missing three libraries reports one per compile.
+ */
+export function missingHeaders(diagnostics: readonly Diagnostic[]): string[] {
+  const headers = diagnostics.flatMap((diagnostic) => {
+    if (diagnostic.code !== COMPILE_CODES.missingLibrary) return [];
+    const header = MISSING_HEADER.exec(diagnostic.message)?.[1];
+    return header ? [header] : [];
+  });
+  return [...new Set(headers)];
 }
 
 /** Reclassifies a "missing" header that is really a header Windows could not open. */

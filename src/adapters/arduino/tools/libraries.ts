@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
-import type { ToolRegistrar } from '../../../mcp/registrar.js';
+import type { ToolContext, ToolRegistrar } from '../../../mcp/registrar.js';
 import type { InstalledLibrary, LibrarySearchHit } from '../wire.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { callOptions, truncationNote } from './deps.js';
@@ -18,6 +18,8 @@ const SEARCH_TIMEOUT_MS = 60_000;
 const LIST_TIMEOUT_MS = 30_000;
 const INSTALL_TIMEOUT_MS = 300_000;
 const DEFAULT_LIMIT = 20;
+/** How long one index search may take. */
+export const LIBRARY_SEARCH_TIMEOUT_MS = SEARCH_TIMEOUT_MS;
 
 /** A library name may contain spaces and dots; a version may be pinned with @. */
 const LIBRARY_SPEC = /^[^\p{Cc}@]{1,180}(?:@[A-Za-z0-9_.+-]{1,40})?$/u;
@@ -34,7 +36,7 @@ interface LibListData {
   sketchbook?: string;
 }
 
-interface LibInstallData {
+export interface LibInstallData {
   library: string;
   installed: boolean;
   output: string;
@@ -123,20 +125,29 @@ export function registerLibraryTools(reg: ToolRegistrar, deps: ArduinoToolDeps):
       data.installed
         ? `Installed ${data.library} into the sketchbook.`
         : `Installing ${data.library} did not complete.`,
-    handler: async (args, tool): Promise<LibInstallData> => {
-      assertLibrarySpec(args.library);
-      const { cli } = await deps.runtime.require();
-      const result = await cli.libInstall(args.library, {
-        ...callOptions(tool, INSTALL_TIMEOUT_MS),
-        ...(args.noDeps ? { noDeps: true } : {}),
-      });
-      return {
-        library: args.library,
-        installed: true,
-        output: `${result.stdout}\n${result.stderr}`.trim().slice(0, 2000),
-      };
-    },
+    handler: async (args, tool): Promise<LibInstallData> =>
+      installLibrary(deps, args.library, tool, args.noDeps === true),
   });
+}
+
+/** The one path to `lib install`: it takes an index name, so never a URL or a git repository. */
+export async function installLibrary(
+  deps: ArduinoToolDeps,
+  library: string,
+  tool: ToolContext,
+  noDeps = false,
+): Promise<LibInstallData> {
+  assertLibrarySpec(library);
+  const { cli } = await deps.runtime.require();
+  const result = await cli.libInstall(library, {
+    ...callOptions(tool, INSTALL_TIMEOUT_MS),
+    ...(noDeps ? { noDeps: true } : {}),
+  });
+  return {
+    library,
+    installed: true,
+    output: `${result.stdout}\n${result.stderr}`.trim().slice(0, 2000),
+  };
 }
 
 /** Exact name first, then a prefix match, then everything else. */

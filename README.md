@@ -54,7 +54,7 @@ level reached so far. [docs/boards.md](docs/boards.md) has the full matrix and i
 A board missing from the catalog is not necessarily unsupported. `arduino_search_boards`
 and `pio_boards` read the live lists, which are much longer.
 
-The server has 58 tools. [docs/tools.md](docs/tools.md) lists each one.
+The server has 59 tools. [docs/tools.md](docs/tools.md) lists each one.
 
 To chart, record or save what a board prints, start with the
 [telemetry guide](docs/telemetry.md).
@@ -128,15 +128,15 @@ macOS and Linux notes. None of those blocks is recorded as tested on that client
 ChatGPT on the web cannot use this server, because its connectors need a remote HTTPS
 endpoint. The ChatGPT desktop app can.
 
-**Too many tools.** 58 tools is more than the roughly 40 that some clients allow across
+**Too many tools.** 59 tools is more than the roughly 40 that some clients allow across
 all servers, and the extra tools are dropped without warning. Enable only what you use
 with `EMBEDDED_MCP_ADAPTERS`:
 
 | Value | Tools |
 | --- | --- |
-| `arduino` | 26 |
-| `arduino,espidf` | 33 |
-| `arduino,platformio` | 30 |
+| `arduino` | 27 |
+| `arduino,espidf` | 34 |
+| `arduino,platformio` | 31 |
 | `espidf` | 19 |
 | `stm32,probe` | 22 |
 | `pico,micropython` | 20 |

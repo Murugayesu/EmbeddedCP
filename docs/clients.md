@@ -145,9 +145,9 @@ itself. Set `EMBEDDED_MCP_ADAPTERS` to the toolchains you use:
 
 | `EMBEDDED_MCP_ADAPTERS` | Tools |
 | --- | --- |
-| `arduino` | 26 |
-| `arduino,espidf` | 33 |
-| `arduino,platformio` | 30 |
+| `arduino` | 27 |
+| `arduino,espidf` | 34 |
+| `arduino,platformio` | 31 |
 | `espidf` | 19 |
 | `stm32,probe` | 22 |
 | `pico,micropython` | 20 |
@@ -240,7 +240,7 @@ same file through "View raw config".
 }
 ```
 
-Windsurf allows a hundred tools in total across all servers. This server's 58 count
+Windsurf allows a hundred tools in total across all servers. This server's 59 count
 toward that.
 
 ## Zed

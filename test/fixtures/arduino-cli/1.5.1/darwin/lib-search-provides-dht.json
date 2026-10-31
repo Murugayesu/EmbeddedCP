@@ -1,0 +1,79 @@
+{
+  "libraries": [
+    {
+      "name": "DHTlib",
+      "releases": {},
+      "latest": {
+        "author": "Rob Tillaart",
+        "version": "0.1.38",
+        "maintainer": "Rob Tillaart",
+        "sentence": "AVR Optimized Library for DHT Temperature \u0026 Humidity Sensor on AVR only.",
+        "website": "https://github.com/RobTillaart/DHTlib",
+        "category": "Sensors",
+        "architectures": [
+          "avr"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/DHTlib-0.1.38.zip",
+          "archive_filename": "DHTlib-0.1.38.zip",
+          "checksum": "SHA-256:0f62736c386dbecc749f1c5c69683ee3530e550c26a3b9604dad53e39a39a1ef",
+          "size": 20996,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "dht.h"
+        ]
+      },
+      "available_versions": [
+        "0.1.30",
+        "0.1.31",
+        "0.1.32",
+        "0.1.33",
+        "0.1.34",
+        "0.1.35",
+        "0.1.36",
+        "0.1.37",
+        "0.1.38"
+      ]
+    },
+    {
+      "name": "myDHT",
+      "releases": {},
+      "latest": {
+        "author": "Toni Matutinović",
+        "version": "2.0.4",
+        "maintainer": "Toni Matutinović",
+        "sentence": "Layered, zero-dependency DHT11/DHT22 library for Arduino.",
+        "paragraph": "Beginner and advanced layers with auto-detection, safe timing, async reads, sanity checks, and multi-sensor support.",
+        "website": "https://github.com/tonimatutinovic/myDHT",
+        "category": "Sensors",
+        "architectures": [
+          "*"
+        ],
+        "types": [
+          "Contributed"
+        ],
+        "resources": {
+          "url": "https://downloads.arduino.cc/libraries/github.com/tonimatutinovic/myDHT-2.0.4.zip",
+          "archive_filename": "myDHT-2.0.4.zip",
+          "checksum": "SHA-256:5473e7df5551fda5ef4b13db48b074c9a4678f67a6303ded68a14f3391004c04",
+          "size": 25722796,
+          "cache_path": "libraries"
+        },
+        "provides_includes": [
+          "myDHT.h"
+        ]
+      },
+      "available_versions": [
+        "1.0.0",
+        "2.0.2",
+        "2.0.3",
+        "2.0.4"
+      ]
+    }
+  ],
+  "status": "success"
+}
