@@ -73,6 +73,13 @@ describe('plist parsing', () => {
     expect(value).toEqual({ 'a & b': 'x < y', empty: '' });
   });
 
+  it('keeps an entity past the end of Unicode as text, rather than losing the scan', () => {
+    const value = parsePlist(
+      '<plist version="1.0"><dict><key>a</key><string>&#x110000; &#1114112; ok &#x41;</string></dict></plist>',
+    );
+    expect(value).toEqual({ a: '&#x110000; &#1114112; ok A' });
+  });
+
   it('returns nothing rather than throwing on output that is not a plist', () => {
     expect(parsePlist('')).toBeUndefined();
     expect(parsePlist('ioreg: error: no such class')).toBeUndefined();
@@ -245,6 +252,23 @@ describe('matching devices to their serial nodes', () => {
     });
     // The Bluetooth and console nodes match no USB device and stay anonymous.
     expect(ports.filter((p) => p.vendorId === undefined)).toHaveLength(4);
+  });
+
+  it.each([
+    ['inside a usbmodem name', '123', 'usbmodem11231'],
+    ['of seven characters in the middle', '1234567', 'usbmodem12345671'],
+    ['of one character, even at the end', '1', 'usbmodem101'],
+  ])('does not let a short serial claim a node: %s', (_name, serial, node) => {
+    const device = { name: 'a', serialNumber: serial };
+    expect(nodeBelongsTo({ calloutDevice: `/dev/cu.${node}` }, device)).toBe(false);
+  });
+
+  it.each([
+    ['a bridge whose serial ends the name', '0001', 'usbserial-0001'],
+    ['a long serial with an interface number after it', 'ABCD1234', 'usbmodemABCD12341'],
+  ])('still pairs %s', (_name, serial, node) => {
+    const device = { name: 'a', serialNumber: serial };
+    expect(nodeBelongsTo({ calloutDevice: `/dev/cu.${node}` }, device)).toBe(true);
   });
 
   it("does not let a short location tag claim another location's node", () => {
