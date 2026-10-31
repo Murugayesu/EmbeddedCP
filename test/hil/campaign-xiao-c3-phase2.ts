@@ -4,6 +4,10 @@
  * over the chip's own USB-JTAG, a full erase, MicroPython through esp_flash and
  * mpremote, then back to the Arduino telemetry sketch through esp_flash.
  *
+ * Exploratory, not run by CI. The maintained version is
+ * `xiao-c3-adapters.hil.ts`; this stays for free-form runs that want a step log
+ * rather than a pass or fail.
+ *
  * Not a test file. Run with:
  *
  *   npx tsx test/hil/campaign-xiao-c3-phase2.ts /dev/cu.usbmodem101 <log.json> <mpy-firmware.bin> <arduino-images-dir>

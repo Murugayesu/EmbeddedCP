@@ -5,9 +5,10 @@
  * show up as a flashed or erased board. These run everywhere, with no hardware.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HilEnv } from '../hil/support.js';
 import {
@@ -26,6 +27,8 @@ import {
   XIAO_BOARD,
   XIAO_FQBN,
 } from '../hil/support.js';
+
+const hilDir = fileURLToPath(new URL('../hil/', import.meta.url));
 
 function env(overrides: Partial<HilEnv> = {}): HilEnv {
   return { ...readHilEnv({}), ...overrides };
@@ -163,5 +166,26 @@ describe('findBootApp0', () => {
 
   it('finds nothing where no core is installed', () => {
     expect(findBootApp0(env(), ['/no/such/root'])).toBeUndefined();
+  });
+});
+
+describe('the suites themselves', () => {
+  const suites = readdirSync(hilDir).filter(
+    (name) => name.endsWith('.hil.ts') && name !== 'arduino-serial-echo.hil.ts',
+  );
+
+  it('finds the three campaign suites', () => {
+    expect(suites.sort()).toEqual(['uno-r3.hil.ts', 'xiao-c3-adapters.hil.ts', 'xiao-c3.hil.ts']);
+  });
+
+  it.each(suites)('%s checks the board before anything can write to it', (name) => {
+    const source = readFileSync(path.join(hilDir, name), 'utf8');
+    // Top-level hooks run even when a describe is skipped, so the bench must only
+    // start inside the gated describe, and the identity check must precede steps.
+    expect(source).toMatch(/describe\.skipIf\(gate\)/);
+    expect(source).toMatch(/boardGate\(/);
+    expect(source).toMatch(/requireBoard\(/);
+    expect(source).not.toMatch(/^beforeAll\(/m);
+    expect(source).not.toMatch(/^afterAll\(/m);
   });
 });
