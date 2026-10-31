@@ -22,7 +22,7 @@ import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
 import { NativeSerialBackend } from './core/serial/backends/native.js';
 import { SerialPortEnumerator } from './core/serial/enumerator.js';
 import { SerialSessionManager } from './core/serial/manager.js';
-import { TelemetryHub } from './core/telemetry/index.js';
+import { TelemetryHub, TelemetryRecorders } from './core/telemetry/index.js';
 import { ARDUINO_CLI } from './core/toolchain/candidates.js';
 import { ToolchainLocator } from './core/toolchain/locator.js';
 import { createRegistrar } from './mcp/registrar.js';
@@ -54,6 +54,8 @@ export interface ServerContext {
   sessions: SerialSessionManager;
   /** One hub for the process: it taps sessions, so it must share their lifetime. */
   telemetry: TelemetryHub;
+  /** Owns every recording, so shutdown can finish them. */
+  recorders: TelemetryRecorders;
   ports: PortCoordinator;
   nativeSerial: NativeSerialBackend;
   dashboard: DashboardServer;
@@ -91,6 +93,12 @@ export function createContext(deps: ServerDeps): ServerContext {
     autoSweep: true,
   });
   const telemetry = new TelemetryHub({ sessions, logger: deps.logger });
+  const recorders = new TelemetryRecorders({
+    telemetry,
+    sessions,
+    roots: deps.config.projectRoots,
+    logger: deps.logger,
+  });
 
   const locks = new PortLockFiles({ os: deps.os, logger: deps.logger, dir: deps.config.lockDir });
   const ports = new PortCoordinator({
@@ -125,6 +133,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     enumerator,
     sessions,
     telemetry,
+    recorders,
     ports,
     nativeSerial,
     dashboard,
@@ -141,6 +150,8 @@ export function createContext(deps: ServerDeps): ServerContext {
         await adapter.shutdown?.().catch(() => undefined);
       }
       await sessions.closeAll().catch(() => undefined);
+      // After the sessions close, so each recording has seen its end; before the ports go.
+      await recorders.finishAll().catch(() => undefined);
       await ports.releaseAll().catch(() => undefined);
     },
   };
@@ -192,9 +203,15 @@ export function createServer(ctx: ServerContext): McpServer {
     sessions: ctx.sessions,
     config: ctx.config,
     telemetry: ctx.telemetry,
+    recorders: ctx.recorders,
     enumerator: ctx.enumerator,
   });
-  registerTelemetryTools(reg, { telemetry: ctx.telemetry, config: ctx.config });
+  registerTelemetryTools(reg, {
+    telemetry: ctx.telemetry,
+    config: ctx.config,
+    sessions: ctx.sessions,
+    recorders: ctx.recorders,
+  });
   registerDashboardTools(reg, {
     dashboard: ctx.dashboard,
     os: ctx.os,

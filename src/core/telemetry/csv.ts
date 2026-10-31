@@ -15,10 +15,21 @@ const RATE_WINDOW = 100;
 const RATE_SCAN_RECORDS = 1000;
 const FORMULA_LEADERS = new Set(['=', '+', '-', '@', '\t', '\r']);
 
-function headerCell(text: string): string {
+/**
+ * Defuses and quotes one text cell. Also used for the text column of a recording,
+ * because a board controls that text as completely as it controls a channel name.
+ */
+export function headerCell(text: string): string {
   const first = text.charAt(0);
   const safe = FORMULA_LEADERS.has(first) ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+/** A channel's header text with its unit. The guard runs later, on the final text. */
+export function channelLabel(channel: string, units?: Record<string, string>): string {
+  return units && Object.hasOwn(units, channel) && units[channel]
+    ? `${channel} (${units[channel]})`
+    : channel;
 }
 
 export function samplesToCsv(
@@ -26,12 +37,7 @@ export function samplesToCsv(
   channels: readonly string[],
   units?: Record<string, string>,
 ): string {
-  // The guard runs on the final text, so a unit cannot smuggle in a leading formula character.
-  const labelled = channels.map((channel) =>
-    units && Object.hasOwn(units, channel) && units[channel]
-      ? `${channel} (${units[channel]})`
-      : channel,
-  );
+  const labelled = channels.map((channel) => channelLabel(channel, units));
   const rows = [['t_ms', ...labelled].map(headerCell).join(',')];
   for (const sample of samples) {
     const cells = channels.map((channel) => {
