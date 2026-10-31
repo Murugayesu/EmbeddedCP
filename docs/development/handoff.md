@@ -196,7 +196,11 @@ findings are listed here with what was done about them.
    (erase under ROM loader, `probe_reset`), and Pumbaa's chart export with `recordTo`; each
    after a review.
 4. Run the new `*.hil.ts` suites on both boards and record the results in `docs/boards.md`.
-5. When the GitHub owner is known: fill `package.json`, `server.json`,
+5. On a Windows machine, work through [windows-verification.md](windows-verification.md):
+   16 checks of the telemetry, recording and dashboard `[R]` items with exact calls and what
+   a pass looks like (item 16, Safari, needs a Mac). Then the hardware suites there, per
+   `windows-hardware-rerun.md` once Timon's round 10 lands.
+6. When the GitHub owner is known: fill `package.json`, `server.json`,
    `packaging/mcpb/manifest.json`; fast-forward `main`; push to a private repository; let CI
    run on Ubuntu, Windows and macOS for the first time; fix what breaks; then make it public
    and follow `.github/RELEASING.md`.
