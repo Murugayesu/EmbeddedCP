@@ -38,6 +38,7 @@ export const OWNER_PLACEHOLDER = 'OWNER';
 const CHANGELOG_TODO = 'TODO(integrator)';
 const SHEBANG = '#!/usr/bin/env node';
 const BIN = 'bin/embedded-mcp.js';
+const MANIFEST = 'packaging/mcpb/manifest.json';
 const REGISTRY_NAME = /^io\.github\.([A-Za-z0-9-]+)\/[a-zA-Z0-9._-]+$/;
 const MAX_REGISTRY_DESCRIPTION = 100;
 
@@ -106,11 +107,53 @@ function checkRegistryName(pkg, server, report) {
   }
 }
 
+/**
+ * Every manifest field that can name the owner, taken from the MCPB schema that
+ * `mcpb validate` enforces. An explicit list rather than a walk of the whole file,
+ * because the file also holds prose and environment variable names, where the
+ * same capitals could be legitimate and a refusal would be a false alarm.
+ */
+function manifestOwnerFields(manifest) {
+  return [
+    ['repository', repositoryUrl(manifest)],
+    ['homepage', manifest.homepage],
+    ['documentation', manifest.documentation],
+    ['support', manifest.support],
+    ['author.name', manifest.author?.name],
+    ['author.email', manifest.author?.email],
+    ['author.url', manifest.author?.url],
+    ...(manifest.privacy_policies ?? []).map((url, index) => [`privacy_policies[${index}]`, url]),
+  ];
+}
+
+function checkManifest(manifest, report) {
+  if (!manifest) return;
+  for (const [field, value] of manifestOwnerFields(manifest)) {
+    if (typeof value === 'string' && value.includes(OWNER_PLACEHOLDER)) {
+      report.release(
+        'repository',
+        `${MANIFEST} "${field}" still has the ${OWNER_PLACEHOLDER} placeholder. It must name ` +
+          'the real GitHub owner.',
+      );
+    }
+  }
+  const url = repositoryUrl(manifest);
+  if (!url) {
+    report.release(
+      'repository',
+      `${MANIFEST} has no "repository", so the bundle would ship with no link to its source. ` +
+        'Add it, with "support", once the GitHub owner is decided.',
+    );
+  } else if (!githubOwner(url)) {
+    report.release('repository', `${MANIFEST} "repository" is not a real GitHub URL: ${url}`);
+  }
+}
+
 function checkVersions(pkg, server, manifest, report, tag) {
   const claimed = [
     ['package.json', pkg.version],
     ['server.json', server?.version],
-    ['packaging/mcpb/manifest.json', manifest?.version],
+    [MANIFEST, manifest?.version],
     ...(server?.packages ?? []).map((entry) => [
       `server.json packages[${entry.identifier}]`,
       entry.version,
@@ -239,10 +282,11 @@ export function preflight(options) {
   const pkg = readJson(root, 'package.json', report);
   if (!pkg) return { ...lines, notes: undefined };
   const server = readJson(root, 'server.json', report);
-  const manifest = readJson(root, 'packaging/mcpb/manifest.json', report);
+  const manifest = readJson(root, MANIFEST, report);
 
   checkRepository(pkg, report);
   checkRegistryName(pkg, server, report);
+  checkManifest(manifest, report);
   checkVersions(pkg, server, manifest, report, tag);
   const notes = checkChangelog(root, pkg.version, report);
   checkBin(root, report);
