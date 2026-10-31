@@ -37,8 +37,10 @@
  * **This is not complete, and says so wherever it reports.** A library fetched by
  * the build does not exist yet when this runs, and `postinstall` runs as it
  * arrives. An ESP-IDF or Zephyr project's CMake files run too, and flagging those
- * would ask about every such project. So `lib_deps` is not a finding, and a clean
- * result means only that the project itself names nothing here.
+ * would ask about every such project. A `lib_deps` entry that names a git URL, a
+ * download or a local folder is a finding, since fetching it runs its scripts on this
+ * computer; a registry name is not, and a clean result means only that the project
+ * itself names nothing here.
  */
 
 import fs from 'node:fs/promises';
@@ -103,6 +105,14 @@ const PYTHON_VALUE = /\$\{[^}]*\(/;
 const REGISTRY_PACKAGE = /^(?:platformio\/)?[A-Za-z][\w.-]*(?:\s*@\s*[\w.*^~<>=!+, -]+)?$/;
 
 /**
+ * A library spec the registry resolves: `name`, `owner/name`, numeric id, with an
+ * optional `@version`. Wider than {@link REGISTRY_PACKAGE} because almost every
+ * library is `owner/name`; what stays out is anything with a scheme, a path or `=`.
+ */
+const REGISTRY_LIBRARY =
+  /^(?:[A-Za-z0-9][\w.-]*\/)?[A-Za-z0-9][\w.-]*(?:\s*@\s*[\w.*^~<>=!+, -]+)?$/;
+
+/**
  * `sysenvvar` for each. A value from the user's own environment is not the
  * project's, and this repository's own Windows long-path advice sets that variable.
  */
@@ -165,6 +175,12 @@ async function classifyValue(
   const packageKind = PACKAGE_KINDS.get(option);
   if (packageKind && (!REGISTRY_PACKAGE.test(value) || (await isLocalPath(os, project, value)))) {
     return packageKind;
+  }
+  if (
+    option === 'lib_deps' &&
+    (!REGISTRY_LIBRARY.test(value) || (await isLocalPath(os, project, value)))
+  ) {
+    return 'custom-package';
   }
   if (SHELL_VALUE.test(value)) return 'shell-value';
   if (PYTHON_VALUE.test(value)) return 'python-expression';

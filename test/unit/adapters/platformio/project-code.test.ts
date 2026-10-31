@@ -110,6 +110,34 @@ describe('classifying a project', () => {
     ]);
   });
 
+  it.each([
+    'https://github.com/someone/lib.git',
+    'git+https://github.com/someone/lib.git#v1',
+    'Lib=https://example.com/lib.zip',
+    'Lib@https://example.com/lib.zip',
+    'file://./lib',
+    'symlink://../lib',
+    './lib',
+    '../lib',
+    '/opt/lib',
+    'C:\\lib',
+  ])('reports the lib_deps spec %s, whose fetch runs host Python', async (spec) => {
+    const found = await scan(uno({ lib_deps: ['bblanchon/ArduinoJson@^7', spec] }));
+    expect(pairs(found)).toEqual([['lib_deps', spec]]);
+    expect(found[0]?.kind).toBe('custom-package');
+  });
+
+  it.each([
+    'ArduinoJson',
+    'bblanchon/ArduinoJson@^7',
+    'Adafruit GFX Library',
+    'x/y@>=1.0,<2',
+    '64',
+  ])('leaves the registry library %s alone', async (spec) => {
+    const lib = spec === 'Adafruit GFX Library' ? 'Adafruit-GFX' : spec;
+    expect(await scan(uno({ lib_deps: [lib] }))).toEqual([]);
+  });
+
   it('treats a registry-looking name as local when that folder exists', async () => {
     const dir = path.join(root, 'shadow');
     await fs.mkdir(path.join(dir, 'platformio', 'atmelavr'), { recursive: true });

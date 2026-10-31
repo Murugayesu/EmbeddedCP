@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- PlatformIO: `pio_build` and `pio_upload` ran a project's `lib_deps` git URL, download or local
+  folder with no confirmation, although fetching one runs host Python. Such entries are now
+  findings like `platform_packages`, and need `confirm: true`. Registry names, including
+  `owner/name`, stay unconfirmed.
 - Raspberry Pi: `rpi_deploy` could plant executables on the login PATH by deploying to `~/bin`
   or a folder named `bin` to `~`. `bin`, `sbin` and `.local` directly under `~` or
   `/home/<user>` are now refused. `/opt` and `/var/www` remain allowed and are documented as
