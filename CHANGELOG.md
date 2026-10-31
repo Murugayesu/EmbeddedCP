@@ -27,6 +27,22 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The allowed-root check moved from the Arduino adapter to `src/core/paths.ts`.
+- CircuitPython: numbered drives are found, such as `CIRCUITPY 1` on macOS and `CIRCUITPY1` on
+  Linux. Tools still refuse to choose between drives. They now say which board is on each path,
+  and which drive `mpy_ls` used when none was named. The numbered names have not been seen on
+  real boards.
+- CI tests Node 26 in every test job alongside 22 and 24, and runs Arduino integration on
+  Intel macOS. Every action in `ci.yml` is pinned to a commit. No workflow has run.
+- Releases: a new `check-tag` job refuses a tag whose commit is not on `main`, before anything
+  holds a publish permission. It catches mistakes, because a tag can carry an edited workflow,
+  so `RELEASING.md` also asks for a tag ruleset limiting who can create `v*` tags.
+- Releases: prerelease versions no longer go to the MCP Registry, which has no equivalent of
+  npm's `next` and could show one as latest. npm, GitHub and the registry now read one answer
+  to whether a tag is a prerelease.
+- `smoke-tarball --tarball` now runs the forbidden and required file checks on that tarball,
+  and refuses a missing value or several matches rather than guessing.
+- Preflight now checks `packaging/mcpb/manifest.json` for the `OWNER` placeholder and a missing
+  repository.
 
 ### Security
 
@@ -38,6 +54,16 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- ESP: `esp_erase_flash` on a native-USB chip whose stub gets no data no longer retries on the
+  ROM loader, which cannot erase ("ROM does not support function erase_flash"). It fails fast
+  and says what works instead (`esp_flash` with images and `noStub`, or download mode by hand);
+  `noStub: true` on the erase is refused with the same explanation. `esp_flash` says when the
+  ROM loader was used. Seen on an ESP32-C3 with esptool 4.6.
+- Probe: `probe_reset` with `method: core` failed on probe-rs 0.32, whose `reset` has no
+  `--method`. It now retries without the flag (0.32 resets through the core anyway) and says
+  so; `method: pin` reports the refused flag. Any other probe-rs failure now carries the exit
+  code and the last lines of its output in the message, and says when it printed nothing.
+  The `--method` finding is read from the v0.32.0 source, not run.
 - `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
   ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
   port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.
@@ -64,6 +90,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Linux, from reading the code and not yet run there: brltty is detected for USB ids with
   a leading zero such as FTDI's, snap advice names the snap and not its command, and
   plugdev advice covers Arch and Fedora, which have no such group.
+- macOS: MicroPython discovery no longer runs `/usr/bin/python3` unless the Command Line Tools
+  are installed, because without them that path opens an install dialog rather than failing.
+  Homebrew and python.org interpreters are now tried first.
+- Linux, from reading the code and not yet run there: snaps under `/var/lib/snapd/snap` are
+  detected, as on Fedora, and the Raspberry Pi UART advice names both `/boot/firmware/config.txt`
+  and `/boot/config.txt`.
 
 ## [0.1.0] - 2026-10-31
 

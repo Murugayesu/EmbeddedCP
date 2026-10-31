@@ -15,10 +15,11 @@ import { z } from 'zod';
 import { toCliPath } from '../../../core/os/ports.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
-import { eraseFlashArgv, romLoaderConnection } from '../argv.js';
+import { eraseFlashArgv } from '../argv.js';
 import { assertResetModes } from '../chips.js';
 import type { SuspendedSession } from '../device.js';
-import { describePortMove, describeRomLoader, describeSessions, runOnDevice } from '../device.js';
+import { describePortMove, describeSessions, runOnDevice } from '../device.js';
+import { romCannotErase } from '../parse-esptool.js';
 import type { PortSource } from '../ports.js';
 import { assertPortChosen, resolveEspPort } from '../ports.js';
 import type { EspToolDeps } from './deps.js';
@@ -37,7 +38,6 @@ interface EraseData {
   /** The port a native-USB board came back on, when that is not `port`. */
   portAfter?: string;
   suspendedSessions?: SuspendedSession[];
-  romLoaderRetry?: { reason: string };
   outputTail?: string;
 }
 
@@ -59,9 +59,8 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         .boolean()
         .optional()
         .describe(
-          'Skip the flasher stub and talk to the ROM loader (esptool --no-stub). Slower, but the ' +
-            'fix when a native-USB chip (ESP32-C3/S3 USB-Serial-JTAG) fails with "No serial data ' +
-            'received". Retried automatically once on such ports.',
+          'Accepted for symmetry with esp_flash, but refused: the ROM loader cannot erase. ' +
+            'Use esp_flash with images and noStub instead.',
         ),
     }),
     summarize: (data: EraseData) => summarizeErase(data),
@@ -71,16 +70,16 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         after: args.after ?? 'hard-reset',
       } as const;
       assertResetModes(args.chip, reset);
+      // Refused in a dry run too: a plan that can never run is not a plan to confirm.
+      if (args.noStub) throw romCannotErase('the chosen port', 'asked');
       const esptool = await deps.runtime.esptool();
       const resolved = await resolveEspPort(deps.ctx, args.port);
       const connection = {
         port: toCliPath(resolved.port),
         ...reset,
         ...(args.chip ? { chip: args.chip } : {}),
-        ...(args.noStub ? { noStub: true } : {}),
       };
       const argv = eraseFlashArgv(esptool.dialect, connection);
-      const fallback = romLoaderConnection(connection);
       const plan: EraseData = {
         executed: false,
         port: resolved.port,
@@ -100,13 +99,9 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         argv,
         timeoutMs: ERASE_TIMEOUT_MS,
         operation: 'erase',
-        ...(fallback ? { romLoaderArgv: eraseFlashArgv(esptool.dialect, fallback) } : {}),
       });
       const data: EraseData = {
         ...plan,
-        ...(run.romLoaderRetry
-          ? { args: run.argv, command: run.result.display, romLoaderRetry: run.romLoaderRetry }
-          : {}),
         executed: true,
         durationMs: Date.now() - started,
         outputTail: run.output.trim().split(/\r?\n/).slice(-4).join('\n'),
@@ -130,7 +125,6 @@ function summarizeErase(data: EraseData): string {
   }
   return [
     `Erased the flash of the chip on ${data.port} in ${Math.round((data.durationMs ?? 0) / 1000)}s. It will not boot until flashed again (esp_flash).`,
-    ...describeRomLoader(data),
     ...describePortMove(data.port, data.portAfter),
     ...describeSessions(data.port, data.suspendedSessions ?? [], data.portAfter),
   ].join('\n');

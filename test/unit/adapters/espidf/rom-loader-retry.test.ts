@@ -54,17 +54,17 @@ const runs = (h: ReturnType<typeof setup>) =>
   h.runner.calls.filter((c) => c.command === esptool && c.args.includes('--port'));
 
 describe('noStub input', () => {
-  it.each([
-    ['esp_chip_info', {}, 'flash_id'],
-    ['esp_erase_flash', { confirm: true }, 'erase_flash'],
-  ])('%s puts --no-stub ahead of the subcommand when asked', async (name, extra, subcommand) => {
-    const h = setup(BRIDGE, { code: 0, stdout: OK });
-    await call(h, name, { port: 'COM7', noStub: true, ...extra });
-    const argv = runs(h)[0]?.args ?? [];
-    expect(argv.at(-1)).toBe(subcommand);
-    expect(argv.indexOf('--no-stub')).toBeGreaterThan(-1);
-    expect(argv.indexOf('--no-stub')).toBeLessThan(argv.length - 1);
-  });
+  it.each([['esp_chip_info', {}, 'flash_id']])(
+    '%s puts --no-stub ahead of the subcommand when asked',
+    async (name, extra, subcommand) => {
+      const h = setup(BRIDGE, { code: 0, stdout: OK });
+      await call(h, name, { port: 'COM7', noStub: true, ...extra });
+      const argv = runs(h)[0]?.args ?? [];
+      expect(argv.at(-1)).toBe(subcommand);
+      expect(argv.indexOf('--no-stub')).toBeGreaterThan(-1);
+      expect(argv.indexOf('--no-stub')).toBeLessThan(argv.length - 1);
+    },
+  );
 
   it('esp_flash passes --no-stub for raw images', async () => {
     const h = setup(BRIDGE);
@@ -101,17 +101,52 @@ describe('the automatic ROM-loader retry', () => {
     expect(envelope.data?.command).toContain('--no-stub');
   });
 
-  it('esp_erase_flash retries under one lease and reports the argv that ran', async () => {
+  it('esp_erase_flash never retries on the ROM loader, which cannot erase, and says what works', async () => {
     const h = setup(C3);
     const { envelope, summary } = await call(h, 'esp_erase_flash', {
       port: 'COM9',
       confirm: true,
     });
-    expect(envelope.ok).toBe(true);
-    expect(runs(h)).toHaveLength(2);
-    expect(h.ports.leases).toHaveLength(1);
-    expect(envelope.data?.args).toContain('--no-stub');
-    expect(summary).toContain('ROM loader');
+    expect(envelope.error?.code).toBe('TOOL_FAILED');
+    expect(envelope.error?.message).toContain('ROM loader has no erase command');
+    expect(runs(h)).toHaveLength(1);
+    expect(runs(h)[0]?.args).not.toContain('--no-stub');
+    const steps = envelope.error?.remediation?.join('\n') ?? '';
+    expect(steps).toContain('esp_flash with images');
+    expect(steps).toContain('hold BOOT');
+    expect(summary).toContain('Nothing was erased');
+  });
+
+  it('esp_erase_flash refuses noStub: true up front, even as a dry run, without a subprocess', async () => {
+    const h = setup(C3);
+    for (const extra of [{ confirm: true }, { dryRun: true }]) {
+      const { envelope } = await call(h, 'esp_erase_flash', {
+        port: 'COM9',
+        noStub: true,
+        ...extra,
+      });
+      expect(envelope.error?.code).toBe('TOOL_FAILED');
+      expect(envelope.error?.message).toContain('noStub was set');
+    }
+    expect(runs(h)).toHaveLength(0);
+  });
+
+  it("recognises esptool's own 'ROM does not support function erase_flash'", async () => {
+    const out = readFileSync(
+      new URL(
+        '../../../fixtures/esptool/4.6.0/darwin/erase-flash-rom-unsupported.stdout.txt',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const error = classifyEsptoolFailure(out, {
+      port: 'COM7',
+      operation: 'erase',
+      exitCode: 2,
+      display: 'esptool',
+    });
+    expect(error.message).toContain('Cannot erase the flash on COM7');
+    expect(error.details).toMatchObject({ reason: 'esptool' });
   });
 
   it('esp_flash retries a raw-image write and keeps baud and images', async () => {
@@ -126,6 +161,18 @@ describe('the automatic ROM-loader retry', () => {
     expect(second).toEqual(expect.arrayContaining(['--no-stub', 'usb_reset', '--baud', '460800']));
     expect(second.slice(-2)).toEqual(['0x10000', image]);
     expect(summary).toContain('ROM loader');
+    expect(envelope.data?.noStub).toBe(true);
+  });
+
+  it('esp_flash says the ROM loader was used when noStub was asked for', async () => {
+    const h = setup(BRIDGE, { code: 0, stdout: OK });
+    const { summary } = await call(h, 'esp_flash', {
+      images: [{ offset: '0x10000', path: image }],
+      port: 'COM7',
+      noStub: true,
+      confirm: true,
+    });
+    expect(summary).toContain('ROM loader was used (--no-stub)');
   });
 
   it('does not retry on a USB bridge, where the stub is not the problem', async () => {

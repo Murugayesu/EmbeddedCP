@@ -37,8 +37,9 @@ git update-index --chmod=+x bin/embedded-mcp.js
 in all of these. `server.json` already holds that placeholder, and the rest are left
 out rather than guessed, because a wrong URL would ship in the package and fail
 provenance. Paste them spelled exactly `OWNER`, in capitals: that is the word
-preflight refuses in `server.json` and in the `package.json` repository URL, so a
-leftover is caught.
+preflight refuses in `server.json`, in the `package.json` repository URL and in
+`packaging/mcpb/manifest.json`, so a leftover is caught. It also refuses a manifest
+with no `repository`.
 
 `package.json`:
 
@@ -70,6 +71,12 @@ These are done once, by hand, on each website.
    `SECURITY.md` sends people there, and the link fails until this is on.
 3. Create an environment named `release` under Settings, Environments, and add
    yourself as a required reviewer. Every npm publish then waits for your approval.
+4. Add a tag ruleset under Settings, Rules, Rulesets, targeting `v*`, with
+   `Restrict creations`, `Restrict updates` and `Restrict deletions` on, and only
+   yourself on the bypass list. GitHub has no rule that ties a tag to a branch, so
+   this limits who can make a release tag. The `check-tag` job is what refuses a tag
+   that is not on `main`, and a workflow file on a side branch can be edited to skip
+   it, so the ruleset is what stops that.
 
 **npm** `[R]`: a brand-new package cannot use trusted publishing, because the
 settings page that configures it belongs to a package that already exists. So:

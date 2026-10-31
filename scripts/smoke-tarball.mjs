@@ -17,30 +17,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { npm } from './lib/npm.mjs';
+import { checkListing, findTarball, parsePackOutput } from './lib/tarball.mjs';
 import { mcpHandshake, runDoctor, runVersion, verifySerialBinding } from './lib/verify-install.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-
-// Nothing here belongs on a user's machine. Source maps are excluded because
-// they embed the whole source tree and double the download.
-const FORBIDDEN = [
-  /^src\//,
-  /^test\//,
-  /^scripts\//,
-  /^\.claude\//,
-  /^\.github\//,
-  /\.map$/,
-  /\.env/,
-];
-const REQUIRED = [
-  'bin/embedded-mcp.js',
-  'dist/index.js',
-  'dist/THIRD-PARTY-NOTICES.md',
-  'package.json',
-  'README.md',
-  'LICENSE',
-];
 
 const log = (text) => process.stdout.write(`${text}\n`);
 
@@ -49,40 +30,17 @@ function fail(message) {
 }
 
 function checkFiles(out) {
-  // The build's own output comes first, and its colour codes contain brackets.
-  const [info] = JSON.parse(out.slice(out.search(/^\[$/m)));
-  const names = info.files.map((file) => file.path);
-  const forbidden = names.filter((name) => FORBIDDEN.some((rule) => rule.test(name)));
-  if (forbidden.length > 0) fail(`The tarball ships ${forbidden.join(', ')}`);
-  const missing = REQUIRED.filter((name) => !names.includes(name));
-  if (missing.length > 0) fail(`The tarball is missing ${missing.join(', ')}`);
-  log(`tarball holds ${names.length} files, ${info.size} bytes, ${info.unpackedSize} unpacked`);
+  const info = checkListing(parsePackOutput(out));
+  log(
+    `tarball holds ${info.files.length} files, ${info.size} bytes, ` +
+      `${info.unpackedSize} unpacked`,
+  );
   return info;
 }
 
 function pack(destination) {
   const out = npm(['pack', '--json', '--pack-destination', destination], { cwd: root });
   return path.join(destination, checkFiles(out).filename);
-}
-
-/**
- * bash expands `embedded-mcp-*.tgz` and Windows shells do not, so the pattern can
- * arrive as it was written or as several names. Taking the first of several would
- * quietly test a leftover from an earlier run instead of the release.
- */
-function findTarball(args) {
-  const found = args.flatMap((arg) => {
-    if (!arg.includes('*')) return fs.existsSync(arg) ? [path.resolve(arg)] : [];
-    const folder = path.resolve(path.dirname(arg));
-    const parts = path.basename(arg).split('*');
-    const pattern = parts.map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
-    const matches = fs.readdirSync(folder).filter((name) => new RegExp(`^${pattern}$`).test(name));
-    return matches.map((name) => path.join(folder, name));
-  });
-  if (found.length !== 1) {
-    fail(`--tarball needs exactly one file, but [${args.join(', ')}] gave ${found.length}.`);
-  }
-  return found[0];
 }
 
 /**

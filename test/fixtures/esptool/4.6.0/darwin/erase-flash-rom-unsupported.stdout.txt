@@ -1,0 +1,8 @@
+esptool.py v4.6
+Serial port /dev/cu.usbmodem1101
+Connecting...
+Chip is ESP32-C3 (revision v0.4)
+Features: WiFi, BLE
+Crystal is 40MHz
+
+A fatal error occurred: ESP32-C3 ROM does not support function erase_flash.

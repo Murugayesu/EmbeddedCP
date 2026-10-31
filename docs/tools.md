@@ -119,12 +119,17 @@ Adapter id `espidf`. Needs ESP-IDF for builds, and esptool for device work.
 | `esp_decode_backtrace` | `none` | Turns panic text and an ELF into function, file and line. Touches no hardware. |
 | `esp_doctor` | `none` | Explains why the ESP tools do or do not work. |
 
-`esp_flash`, `esp_erase_flash` and `esp_chip_info` take `noStub: true`, which adds esptool's
-`--no-stub` so only the ROM loader is used. It is slower, and it is the fix when a chip on its
-own USB (Espressif VID `303a`, e.g. an ESP32-C3 over USB-Serial-JTAG) fails with "No serial data
-received". On such a port a failed first attempt with that text is retried once automatically
-with `--no-stub --before usb-reset`, and the result says so. The retry is skipped when `noStub`
-is already set, when `before` is `no-reset`, or when `chip` names a part without USB-Serial/JTAG.
+`esp_flash` and `esp_chip_info` take `noStub: true`, which adds esptool's `--no-stub` so only the
+ROM loader is used. It is slower, and it is the fix when a chip on its own USB (Espressif VID
+`303a`, e.g. an ESP32-C3 over USB-Serial-JTAG) fails with "No serial data received". On such a
+port a failed first attempt with that text is retried once automatically with `--no-stub
+--before usb-reset`, and the result says so. The retry is skipped when `noStub` is already set,
+when `before` is `no-reset`, or when `chip` names a part without USB-Serial/JTAG.
+
+`esp_erase_flash` never uses the ROM loader, which has no erase command. `noStub: true` is refused
+with an explanation, and on a native-USB port whose stub gets no data it fails fast instead of
+retrying. `esp_flash` with `images` and `noStub: true` still works there and overwrites only the
+regions it is given; a true full erase needs the chip put into download mode by hand.
 
 ## STM32
 
@@ -166,7 +171,13 @@ resets.
 ## MicroPython and CircuitPython
 
 Adapter id `micropython`. MicroPython boards need mpremote. CircuitPython boards use their
-CIRCUITPY drive.
+CIRCUITPY drive. With two boards attached the second mounts under a numbered name, such as
+`CIRCUITPY 1` on macOS or `CIRCUITPY1` on Linux, and both are found. On Windows each board is
+its own drive letter. Numbered names are `[R]`: no second board has been tried.
+
+No tool chooses between drives. With more than one mounted, `mpy_ls` stops with
+`PORT_AMBIGUOUS` and lists each path and the board on it. `mpy_put` only writes to a drive named
+in `drive`. With one mounted and no `drive` given, `mpy_ls` says which drive it listed.
 
 | Tool | Tier | What it does |
 | --- | --- | --- |

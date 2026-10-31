@@ -32,3 +32,8 @@ print text.
 `list-one-stlink.synthetic.txt` with the MAC-formatted serial that probe-rs 0.32 was seen
 printing for an Espressif USB-JTAG probe on real hardware. The serial is a placeholder, not
 the real board's; the probe name and driver label are assumed.
+
+`source-2026-10/any/reset-method-rejected.stderr.synthetic.txt` is clap's usual wording for an
+unknown flag, written by hand (the usage line is abbreviated), after `probe_reset` with
+`method: core` failed on probe-rs 0.32.0 with an empty-looking TOOL_FAILED. That `reset` has no
+`--method` in 0.32.0 was read from the v0.32.0 source, not run; the real stderr was not captured.
