@@ -481,7 +481,7 @@ describe.skipIf(gate)(
         if (!mpyFlashed) skip('the MicroPython flash step did not succeed.');
         const outcome = await benchOf().server.call(
           'mpy_run',
-          { port: env.port, code: MPY_RUN_CODE, timeoutSeconds: 15 },
+          { port: env.port, code: MPY_RUN_CODE, confirm: true, timeoutSeconds: 15 },
           { timeoutMs: 60_000 },
         );
         expect(outcome.ok, outcome.text).toBe(true);
