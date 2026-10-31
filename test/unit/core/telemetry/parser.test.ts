@@ -160,33 +160,47 @@ describe('fixtures', () => {
     });
   });
 
-  describe('noise from an UNO after a reset', () => {
-    it('loses only the line the noise ran into, and locks on the lines after it', () => {
+  describe('noise from a real UNO after a reset', () => {
+    const NOISE_BYTES = 263;
+
+    it('loses the first reading to the line the noise ran into', () => {
       const r = runFixture('uno-reset-noise.txt');
       expect(r.logs).toHaveLength(1);
-      expect(r.logs[0]?.endsWith('a0:382 a1:327 up:0.1')).toBe(true);
-      expect(r.samples.map((s) => s.values)).toEqual([
-        { a0: 380, a1: 329, up: 0.2 },
-        { a0: 384, a1: 326, up: 0.3 },
+      expect(r.logs[0]?.endsWith('a0:381 a1:326 up:0.1')).toBe(true);
+      expect(r.samples).toEqual([]);
+      expect(r.parser.parser).toBeUndefined();
+    });
+
+    it('locks on the two lines after it', () => {
+      const r = runFixture('uno-reset-noise.txt');
+      // The capture ends at the second reading, so this third line is not from the
+      // board. The second reading is already held, waiting for a line to match it.
+      const out = r.parser.feed('a0:340 a1:327 up:0.3', 99);
+      expect(r.parser.parser).toBe('labelled');
+      expect(samplesOf(out).map((s) => s.values)).toEqual([
+        { a0: 339, a1: 328, up: 0.2 },
+        { a0: 340, a1: 327, up: 0.3 },
       ]);
     });
 
-    it('keeps every reading when the noise has a terminator of its own', () => {
-      const p = new TelemetryLineParser();
-      const out = feedAll(p, [
-        '\ufffd\ufffd\ufffd\ufffd',
-        'a0:382 a1:327 up:0.1',
-        'a0:380 a1:329 up:0.2',
-      ]);
-      expect(logsOf(out)).toHaveLength(1);
-      expect(samplesOf(out)).toHaveLength(2);
+    it('reads the same however USB splits the noise', () => {
+      const split = runFixture('uno-reset-noise.txt', undefined, 7);
+      expect(split.logs).toEqual(runFixture('uno-reset-noise.txt').logs);
     });
 
-    it('holds only bytes that cannot end a line, so the noise is one line', () => {
+    it('has the shape the README describes, so the noise is one line', () => {
       const bytes = readFileSync(
         fileURLToPath(new URL('../../../fixtures/telemetry/uno-reset-noise.txt', import.meta.url)),
       );
-      expect(bytes.subarray(0, 60).every((b) => b >= 0x80)).toBe(true);
+      const noise = bytes.subarray(0, NOISE_BYTES);
+      expect(noise.includes(0x0a)).toBe(false);
+      expect(noise.includes(0x0d)).toBe(false);
+      // Not a separator here: two of these bytes are `=`, and nothing before them is a name.
+      expect(noise.includes(0x3d)).toBe(true);
+      expect(noise.subarray(0, 135).equals(noise.subarray(128, 263))).toBe(true);
+      expect(bytes.subarray(NOISE_BYTES).toString('latin1')).toBe(
+        'a0:381 a1:326 up:0.1\r\na0:339 a1:328 up:0.2\r\n',
+      );
     });
   });
 
