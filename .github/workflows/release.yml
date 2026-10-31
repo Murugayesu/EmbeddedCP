@@ -99,6 +99,12 @@ jobs:
         run: node scripts/smoke-tarball.mjs --tarball embedded-mcp-*.tgz
       - name: Build and verify the MCPB bundle
         run: node scripts/build-mcpb.mjs --skip-build
+      # if-no-files-found only fires when every path below matches nothing, so one
+      # missing file would upload without complaint and stop github-release after
+      # npm has published. This fails here instead, if either file is absent or wrong.
+      - name: Check the bundle against its checksum
+        working-directory: dist-mcpb
+        run: sha256sum --strict --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -106,6 +112,7 @@ jobs:
           path: |
             embedded-mcp-*.tgz
             dist-mcpb/*.mcpb
+            dist-mcpb/SHA256SUMS
             release-notes.md
 
   publish-npm:
@@ -117,6 +124,7 @@ jobs:
     # approvals that takes, and why this key alone cannot be relied on.
     environment: release
     permissions:
+      attestations: write
       contents: read
       id-token: write
     steps:
@@ -137,6 +145,15 @@ jobs:
             const [a, b, c] = process.argv[1].split('.').map(Number);
             if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) process.exit(1);
           " "$(npm --version)"
+      # In this job because it holds the artifact and already has an id token. In
+      # `package` the whole dev tree would run beside a token that can sign anything,
+      # with no reviewer. In `github-release` this action would be handed a token that
+      # can write to the repository. It runs before npm because a publish cannot be
+      # repeated and this can: a re-run only adds a second attestation.
+      - name: Attest the MCPB bundle
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist-mcpb/*.mcpb
       # The version check keeps a re-run working after a partial failure, and lets
       # the first release work: a brand-new package must be published by hand before
       # it can trust a workflow. A prerelease must not take the `latest` dist-tag.
@@ -178,9 +195,9 @@ jobs:
           prerelease=()
           if [ "$PRERELEASE" != false ]; then prerelease=(--prerelease); fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist-mcpb/*.mcpb --clobber
+            gh release upload "$RELEASE_TAG" dist-mcpb/*.mcpb dist-mcpb/SHA256SUMS --clobber
           else
-            gh release create "$RELEASE_TAG" dist-mcpb/*.mcpb \
+            gh release create "$RELEASE_TAG" dist-mcpb/*.mcpb dist-mcpb/SHA256SUMS \
               --verify-tag --title "$RELEASE_TAG" --notes-file release-notes.md "${prerelease[@]}"
           fi
 

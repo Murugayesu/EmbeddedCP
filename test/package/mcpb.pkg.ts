@@ -1,15 +1,20 @@
 /**
- * Guards on the MCPB bundle's contract with its host.
+ * Guards on the MCPB bundle's contract with its host, and on how the bundle is made.
  *
  * The host fills in the manifest's placeholders, and a mistake here fails quietly
  * on the user's machine. The worst case is a project folder that never reaches
  * the server: it then allows nothing, and every build is refused for a reason
  * that has nothing to do with what the user did.
+ *
+ * The build script reaches the server, so it only runs in the release job. What it
+ * decides without running anything is proved here. Importing it starts no build.
  */
 
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ADAPTER_IDS } from '../../src/core/config/schema.js';
 
@@ -36,7 +41,18 @@ interface Manifest {
   user_config: Record<string, UserConfigEntry>;
 }
 
+interface BuildMcpbModule {
+  binTarget(bin: unknown, command: string): string;
+  checksumLine(sha256: string, file: string): string;
+}
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const buildScript = path.join(repoRoot, 'scripts', 'build-mcpb.mjs');
+const { binTarget, checksumLine } = (await import(
+  pathToFileURL(buildScript).href
+)) as BuildMcpbModule;
+
+const MCPB_PACKAGE = '@anthropic-ai/mcpb';
 
 async function readManifest(): Promise<Manifest> {
   const text = await fs.readFile(path.join(repoRoot, 'packaging/mcpb/manifest.json'), 'utf8');
@@ -137,6 +153,86 @@ describe('the MCPB manifest', () => {
     for (const id of ADAPTER_IDS) {
       expect(user_config.adapters?.description).toContain(id);
     }
+  });
+});
+
+describe('the mcpb CLI', () => {
+  const installed = path.join(repoRoot, 'node_modules', ...MCPB_PACKAGE.split('/'));
+
+  async function pinned() {
+    const pkg = JSON.parse(await fs.readFile(path.join(repoRoot, 'package.json'), 'utf8')) as {
+      devDependencies: Record<string, string>;
+    };
+    const lock = JSON.parse(
+      await fs.readFile(path.join(repoRoot, 'package-lock.json'), 'utf8'),
+    ) as {
+      packages: Record<string, { version: string; dev?: boolean; hasInstallScript?: boolean }>;
+    };
+    return {
+      declared: pkg.devDependencies[MCPB_PACKAGE],
+      locked: lock.packages[`node_modules/${MCPB_PACKAGE}`],
+    };
+  }
+
+  it('finds the entry point whichever way a package writes its bin field', () => {
+    // The string is what the installed package has, and the object is what the
+    // lockfile shows for the same package.
+    expect(binTarget('dist/cli/cli.js', 'mcpb')).toBe('dist/cli/cli.js');
+    expect(binTarget({ mcpb: 'dist/cli/cli.js' }, 'mcpb')).toBe('dist/cli/cli.js');
+  });
+
+  it('refuses a package that has no such command, rather than running the wrong file', () => {
+    expect(() => binTarget({ other: 'x.js' }, 'mcpb')).toThrow(/no "mcpb" command/);
+    expect(() => binTarget(undefined, 'mcpb')).toThrow(/no "mcpb" command/);
+  });
+
+  it('is pinned to one exact version, so nothing moves it without a lockfile change', async () => {
+    const { declared, locked } = await pinned();
+    expect(declared).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(locked?.version).toBe(declared);
+  });
+
+  it('stays out of what users get, and brings no install script', async () => {
+    const { locked } = await pinned();
+    // The bundle's dependencies come from `npm ci --omit=dev`.
+    expect(locked?.dev).toBe(true);
+    expect(locked?.hasInstallScript).toBeUndefined();
+  });
+
+  it('runs from node_modules through this Node, the way the build script starts it', async () => {
+    const { locked } = await pinned();
+    const manifest = JSON.parse(
+      await fs.readFile(path.join(installed, 'package.json'), 'utf8'),
+    ) as {
+      bin: unknown;
+    };
+    const entry = path.join(installed, binTarget(manifest.bin, 'mcpb'));
+    const result = spawnSync(process.execPath, [entry, '--version'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe(locked?.version);
+  });
+
+  it('is never fetched by npx, which would ignore the lockfile', async () => {
+    const script = await fs.readFile(buildScript, 'utf8');
+    expect(script).not.toMatch(/\bnpx\(/);
+    expect(script).not.toContain(`${MCPB_PACKAGE}@`);
+  });
+});
+
+describe('the SHA256SUMS file', () => {
+  const digest = createHash('sha256').update('not really a bundle').digest('hex');
+  const bundle = path.join('some', 'folder', 'embedded-mcp-1.2.3.mcpb');
+
+  it('is one LF-terminated line of a hash, two spaces and a name', () => {
+    expect(checksumLine(digest, bundle)).toBe(`${digest}  embedded-mcp-1.2.3.mcpb\n`);
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('drops the folder, so the check works wherever the two files were saved', () => {
+    expect(checksumLine(digest, bundle)).not.toMatch(/[/\\]/);
   });
 });
 

@@ -40,4 +40,3 @@ function run(entry, args, options) {
 }
 
 export const npm = (args, options) => run(npmEntry('npm-cli.js'), args, options);
-export const npx = (args, options) => run(npmEntry('npx-cli.js'), args, options);
