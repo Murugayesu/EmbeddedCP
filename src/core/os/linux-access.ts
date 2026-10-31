@@ -152,5 +152,5 @@ export function missingSerialGroup(
 export const UDEV_RULES_ADVICE: readonly string[] = [
   'Install the udev rules from packaging/linux/99-embedded-mcp.rules: `sudo install -m 0644 packaging/linux/99-embedded-mcp.rules /etc/udev/rules.d/`',
   'Then run `sudo udevadm control --reload-rules && sudo udevadm trigger` and unplug and re-plug the device.',
-  'Over SSH, where no desktop session grants access, also join the fallback group: `sudo usermod -aG plugdev $USER`, then log in again.',
+  'Over SSH, where no desktop session grants access, also join the fallback group: `sudo usermod -aG plugdev $USER`, then log in again. Arch and Fedora have no plugdev group: run `sudo groupadd plugdev` first, then reload the rules as above.',
 ];
