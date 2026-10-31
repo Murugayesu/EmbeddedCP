@@ -207,7 +207,13 @@ function parseCsv(line: string): Reading | undefined {
   };
 }
 
+/**
+ * Words split by spaces are a sentence, and a log line of as many words as the
+ * stream has columns would otherwise read as a header: "Sensor warm-up complete" on
+ * a three-column stream. So only a comma or tab separates a header's names.
+ */
 function parseHeader(line: string): string[] | undefined {
+  if (!line.includes(',') && !line.includes('\t')) return undefined;
   const fields = splitFields(line);
   if (fields.length < 2 || fields.length > MAX_CHANNELS) return undefined;
   if (!fields.every(isValidName) || new Set(fields).size !== fields.length) return undefined;
@@ -416,6 +422,7 @@ export class TelemetryLineParser {
   private recent: Entry[] = [];
   private header: string[] | undefined;
   private headerNames: string[] | undefined;
+  private csvRowsSeen = false;
   private lineNo = 0;
 
   constructor(options: TelemetryOptions = {}) {
@@ -455,7 +462,11 @@ export class TelemetryLineParser {
       return [logOf({ line, t })];
     }
 
-    const headerApplies = reading.kind === 'csv' && header?.length === reading.fields.length;
+    // Only before the first row: once a stream is running, a line shaped like a header
+    // is a log line, or it would rename every channel. A sketch prints its header in
+    // setup(), and a new one after a re-flash arrives through reset().
+    const headerApplies =
+      reading.kind === 'csv' && !this.csvRowsSeen && header?.length === reading.fields.length;
     if (forcedKind !== undefined) {
       if (headerApplies) this.adoptHeader(header);
       return [this.sample(reading, t)];
@@ -505,6 +516,7 @@ export class TelemetryLineParser {
     this.recent = [];
     this.header = undefined;
     this.headerNames = undefined;
+    this.csvRowsSeen = false;
     this.lineNo = 0;
   }
 
@@ -634,6 +646,7 @@ export class TelemetryLineParser {
   }
 
   private sample(reading: Reading, t: number): ParsedLine {
+    if (reading.kind === 'csv') this.csvRowsSeen = true;
     const names =
       reading.kind === 'csv'
         ? reading.fields.map(

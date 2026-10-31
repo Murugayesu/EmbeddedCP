@@ -151,6 +151,18 @@ describe('reading', () => {
   });
 });
 
+describe('a log line as wide as a CSV stream', () => {
+  it('leaves the channel list alone, so a chart keeps its traces', async () => {
+    const { hub, id, emit } = await setup();
+    hub.start(id);
+    emit('512,3.3,21.5\n498,3.3,21.6\nSensor warm-up complete\n517,3.3,21.7\n');
+    const result = hub.read(id);
+    expect(result.channels).toEqual(['ch0', 'ch1', 'ch2']);
+    expect(result.samples).toHaveLength(3);
+    expect(result.lines).toContain('Sensor warm-up complete');
+  });
+});
+
 describe('text records', () => {
   it('shows a text-only stream through read with an advancing cursor and no samples', async () => {
     const { hub, id, emit } = await setup();
