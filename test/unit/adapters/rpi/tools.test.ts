@@ -408,6 +408,29 @@ describe('rpi_deploy', () => {
       },
     );
 
+    it('refuses a hidden directory that holds no file, which scp -r still creates', async () => {
+      const source = await tree('emptygit', ['main.py']);
+      await fs.mkdir(path.join(source, '.git'));
+      const h = deployHarness();
+      const { envelope } = await call(h, 'rpi_deploy', { ...args(), source });
+      expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+      expect(envelope.error?.message).toContain('.git');
+      expect(remoteCalls(h)).toEqual([]);
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'refuses an empty directory whose name holds a newline',
+      async () => {
+        const source = await tree('emptynl', ['main.py']);
+        await fs.mkdir(path.join(source, 'a\nb'));
+        const h = deployHarness();
+        const { envelope } = await call(h, 'rpi_deploy', { ...args(), source });
+        expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+        expect(envelope.error?.message).toContain('control character');
+        expect(remoteCalls(h)).toEqual([]);
+      },
+    );
+
     it('refuses a folder named bin deployed into the home directory', async () => {
       const source = await tree('bin', ['tool.sh']);
       const h = deployHarness();

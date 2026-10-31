@@ -104,8 +104,9 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
       }
       assertLandingName(remotePath, name);
       const tree = await scanLocalTree(source, roots, LIMITS);
-      assertPlainNames([name, ...tree.relativeFiles]);
-      const hidden = tree.relativeFiles.filter(isDotPath);
+      const everyName = [...tree.relativeFiles, ...(tree.relativeDirs ?? [])];
+      assertPlainNames([name, ...everyName]);
+      const hidden = everyName.filter(isDotPath);
       if (hidden.length > 0) throw hiddenFilesRefused(source, hidden);
       const scp = await runtime.requireScp();
       const sftp = await runtime.scpHasSftp(scp);

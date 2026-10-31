@@ -305,7 +305,17 @@ describe('login PATH directories', () => {
 });
 
 describe('assertPlainNames', () => {
-  it.each(['a\nb', 'a\tb', 'a\u001b[31m', 'a\u007f', 'a\u0085'])('refuses %j', (name) => {
+  it.each([
+    'a\nb',
+    'a\tb',
+    'a\u001b[31m',
+    'a\u007f',
+    'a\u0085',
+    'a\u2028b',
+    'a\u2029b',
+    'a\u202eb',
+    'a\u200bb',
+  ])('refuses %j', (name) => {
     expect(() => assertPlainNames(['ok.py', name])).toThrow(/control character/);
   });
 

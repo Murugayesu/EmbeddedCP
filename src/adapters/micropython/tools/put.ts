@@ -166,7 +166,7 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
       }
 
       // After the drive branch: a drive copy is a file write and never reaches Python.
-      assertCopiedNames([name, ...tree.relativeFiles]);
+      assertCopiedNames([name, ...tree.relativeFiles, ...(tree.relativeDirs ?? [])]);
       const reset = args.reset ?? false;
       const cli = await deps.runtime.require();
       const target = await resolvePort(deps, cli, args.port, { dryRun, signal: tool.signal });

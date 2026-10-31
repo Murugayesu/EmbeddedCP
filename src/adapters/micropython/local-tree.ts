@@ -23,6 +23,11 @@ export interface LocalTree {
   bytes: number;
   /** Paths of every file relative to the top, `/`-separated. Empty for a single file. */
   relativeFiles: string[];
+  /**
+   * Every sub-directory, `/`-separated, empty ones included: an empty `.git/` or a folder
+   * named with a newline carries no file, but a recursive copy still creates it.
+   */
+  relativeDirs?: string[];
 }
 
 export interface TreeLimits {
@@ -42,7 +47,13 @@ export async function scanLocalTree(
   }
   if (!stat.isDirectory()) throw notRegular(top);
 
-  const tree: LocalTree = { kind: 'directory', files: 0, bytes: 0, relativeFiles: [] };
+  const tree: LocalTree = {
+    kind: 'directory',
+    files: 0,
+    bytes: 0,
+    relativeFiles: [],
+    relativeDirs: [],
+  };
   const pending = [''];
   for (let relative = pending.pop(); relative !== undefined; relative = pending.pop()) {
     const entries = await fs.readdir(path.join(top, relative), { withFileTypes: true });
@@ -50,6 +61,7 @@ export async function scanLocalTree(
       const child = relative === '' ? entry.name : `${relative}/${entry.name}`;
       const full = path.join(top, child);
       if (entry.isDirectory()) {
+        tree.relativeDirs?.push(child);
         pending.push(child);
         continue;
       }

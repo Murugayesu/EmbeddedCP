@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Raspberry Pi and MicroPython: directory names were never checked, so an empty `.git/` or a
+  folder named with a newline reached `scp -r` and `mpremote`. Every directory is now recorded
+  and held to the same hidden-name and control-character checks, which also refuse line
+  separators and format characters (bidirectional overrides, zero-width joiners).
 - MicroPython: `mpy_put` of CircuitPython's own autorun files (`code.py`, `code.txt`,
   `main.txt`) was not gated; the confirmation now covers every file either runtime starts by
   itself.

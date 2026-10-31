@@ -183,7 +183,7 @@ export function assertLandingName(remotePath: string, name: string): void {
  * to make that shell, or a terminal showing the listing, see something else.
  */
 export function assertPlainNames(names: readonly string[]): void {
-  const bad = names.find((name) => [...name].some((ch) => isControl(ch.charCodeAt(0))));
+  const bad = names.find((name) => CONTROL.test(name));
   if (bad === undefined) return;
   throw new EmbeddedError(
     'INVALID_ARGUMENT',
@@ -195,7 +195,12 @@ export function assertPlainNames(names: readonly string[]): void {
   );
 }
 
-const isControl = (code: number) => code < 32 || code === 127 || (code >= 128 && code < 160);
+/**
+ * C0, DEL and C1 controls, the line and paragraph separators, and format characters
+ * (`\p{Cf}`: bidirectional overrides, zero-width joiners), which make one name read as
+ * another in a terminal or a listing.
+ */
+const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /** True for `.env`, `.ssh/authorized_keys` or `app/.git/config`, but not `main.v2.py`. */
 export function isDotPath(relative: string): boolean {
