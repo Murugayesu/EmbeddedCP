@@ -445,8 +445,7 @@ npm run test:hil
 CI (`.github/workflows/ci.yml`) defines lint, typecheck and build on Ubuntu, and a
 release preflight on Ubuntu. Unit and package tests, MCP smoke tests and a
 packaged-install test each run on Ubuntu, macOS and Windows, on x64 and ARM64, including
-Intel macOS, across Node 22 and 24. Unit and package tests and MCP smoke tests also run
-on Node 26. An Arduino integration job runs on x64 Ubuntu, ARM64 Ubuntu, Apple silicon
+Intel macOS, across Node 22, 24 and 26. An Arduino integration job runs on x64 Ubuntu, ARM64 Ubuntu, Apple silicon
 and Intel macOS, and x64 Windows, and installs the AVR core and compiles Blink. These
 workflows have never run yet, so none of this is a result.
 

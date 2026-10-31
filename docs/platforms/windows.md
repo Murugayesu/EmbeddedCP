@@ -21,8 +21,7 @@ winget install OpenJS.NodeJS.22
 ```
 
 `winget install OpenJS.NodeJS.LTS` also works, but it installs the newest LTS
-release. That is currently Node 26, which CI is configured to test only in the unit
-and MCP smoke jobs. Node 22 and 24 are tested more widely.
+release. That is currently Node 26, which CI is configured to test.
 
 Open a new terminal and check:
 
