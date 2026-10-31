@@ -61,9 +61,15 @@ async function rig() {
     const result = await tool.call(args);
     return (result.structuredContent as { data: Record<string, unknown> }).data;
   };
+  const refusal = async (name: string, args: Record<string, unknown>) => {
+    const result = await fake.tools.get(name)?.call(args);
+    return (result?.structuredContent as { error?: { code: string } } | undefined)?.error?.code;
+  };
   return {
     sessionId,
+    hub,
     call,
+    refusal,
     finish: async () => {
       await sessions.closeAll();
       await recorders.finishAll();
@@ -142,6 +148,62 @@ describe('telemetry_export to html', () => {
 
     expect(html).not.toContain('<script>alert(1)');
     expect(embedded(html).lines).toContain(LINES[0]);
+    await r.finish();
+  });
+});
+
+describe('telemetry_export across its pages', () => {
+  it('embeds every sample of a buffer larger than one page', async () => {
+    const r = await rig();
+    await r.call('telemetry_start', { sessionId: r.sessionId });
+    const total = 6000;
+    r.emit(Array.from({ length: total }, (_, i) => `${i},${i * 2}\n`).join(''));
+    const expected = r.hub.read(r.sessionId).samples;
+    const target = path.join(root, 'long.html');
+    const data = await r.call('telemetry_export', {
+      sessionId: r.sessionId,
+      path: target,
+      format: 'html',
+      confirm: true,
+    });
+
+    expect(expected.length).toBeGreaterThan(4096);
+    expect(data.samples).toBe(expected.length);
+    expect(embedded(await fs.readFile(target, 'utf8')).samples).toEqual(expected);
+    await r.finish();
+  });
+});
+
+describe('paths the client cannot see the base of', () => {
+  it('refuses a relative recordTo and creates nothing', async () => {
+    const r = await rig();
+    const code = await r.refusal('telemetry_start', {
+      sessionId: r.sessionId,
+      recordTo: 'runs',
+      confirm: true,
+    });
+
+    expect(code).toBe('INVALID_ARGUMENT');
+    expect(await fs.readdir(root)).toEqual([]);
+    await r.finish();
+  });
+
+  it('refuses a relative export path in either format', async () => {
+    const r = await rig();
+    await r.call('telemetry_start', { sessionId: r.sessionId });
+    r.emit('1,2\n3,4\n5,6\n');
+    for (const [file, format] of [
+      ['out.csv', 'csv'],
+      ['out.html', 'html'],
+    ]) {
+      const code = await r.refusal('telemetry_export', {
+        sessionId: r.sessionId,
+        path: file,
+        format,
+        confirm: true,
+      });
+      expect(code).toBe('INVALID_ARGUMENT');
+    }
     await r.finish();
   });
 });

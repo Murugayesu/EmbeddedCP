@@ -34,6 +34,7 @@ import {
   RECORD_CONFIRM_HINT,
   RECORD_TO,
   recordingSentence,
+  requireAbsolute,
   requireRecorders,
   resolveRecordTo,
   SECRETS_WARNING,
@@ -271,7 +272,8 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         .min(1)
         .max(1024)
         .describe(
-          'Where to write, ending in .csv (or .html for format html), inside a project directory.',
+          'An absolute path to write to, ending in .csv (or .html for format html), inside a ' +
+            'project directory.',
         ),
       format: z
         .enum(['csv', 'html'])
@@ -304,6 +306,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
           },
         );
       }
+      requireAbsolute(args.path, 'The export path');
       const file = await resolveInsideRoots(args.path, deps.config.projectRoots, {
         label: 'export file',
         mustExist: false,
