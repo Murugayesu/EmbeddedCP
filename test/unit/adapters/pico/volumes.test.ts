@@ -213,6 +213,21 @@ describe('macOS', () => {
     expect(volumes).toEqual([]);
   });
 
+  it('fails closed when a volume name injects a line into the mount table', () => {
+    // A volume called "X\n/dev/disk9s1 on /Volumes/Evil (msdos, local)" on an HFS+ disk.
+    const forged = [
+      '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)',
+      '/dev/disk4s1 on /Volumes/X',
+      '/dev/disk9s1 on /Volumes/Evil (msdos, local) (hfs, local, journaled)',
+      '',
+    ].join('\n');
+    expect(parseMountOutput(forged).size).toBe(0);
+  });
+
+  it('fails closed on any line it does not recognise', () => {
+    expect(parseMountOutput('/dev/disk3s1s1 on / (apfs, local)\nsomething else\n').size).toBe(0);
+  });
+
   it('parses the system mount table', () => {
     const types = parseMountOutput(
       '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, nosuid, noowners)\n',

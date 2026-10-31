@@ -244,11 +244,21 @@ export function picotoolNotFound(ctx: AdapterContext, why: string): EmbeddedErro
 }
 
 /** `/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, ...)` */
+const MOUNT_LINE = /^\S+ on (.+) \(([a-z0-9_]+)(?:,[^)]*)?\)$/;
+
+/**
+ * A volume can be named with a newline, and `mount` prints the name raw, so a volume
+ * called `X\n/dev/disk9s1 on /Volumes/Y (msdos, local)` forges a line. Any line that
+ * is not the expected shape means that happened or the format changed, and either way
+ * nothing printed can be trusted: the result is empty, which accepts no volume.
+ */
 export function parseMountOutput(text: string): Map<string, string> {
   const types = new Map<string, string>();
   for (const line of text.split('\n')) {
-    const m = /^\S+ on (.+) \(([a-z0-9_]+)[,)]/.exec(line);
-    if (m?.[1] && m[2]) types.set(m[1], m[2]);
+    if (line.trim() === '') continue;
+    const m = MOUNT_LINE.exec(line);
+    if (!m?.[1] || !m[2]) return new Map();
+    types.set(m[1], m[2]);
   }
   return types;
 }

@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Pico on macOS: a volume named with a newline could forge a line in `mount`'s output and
+  make an HFS+ volume look like FAT. Any line of the table that is not the expected shape now
+  makes the whole table untrusted, so no volume is accepted.
 - Pico on Windows: `O_NOFOLLOW` does not exist there, so the symlink guard on `NEW.UF2` did
   nothing. The destination is now `lstat`ed and a symlink refused on every platform, and a
   Windows drive only counts as a UF2 volume if `fsutil fsinfo volumeinfo` reports FAT, FAT32
