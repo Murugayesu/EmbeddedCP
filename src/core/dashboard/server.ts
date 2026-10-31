@@ -120,7 +120,7 @@ export class DashboardServer implements DashboardControl {
       // No await between the seed read and subscribe, or a line could land in
       // the gap and be missed or counted twice.
       const feed = new Feed();
-      const seed = source.read(sessionId);
+      const seed = readNewest(source, sessionId, this.snapshotMax);
       feed.append(seed.lines ?? []);
       feed.unsubscribe = source.subscribe(sessionId, (update) => feed.onUpdate(update));
       this.feeds.set(sessionId, feed);
@@ -368,9 +368,7 @@ export class DashboardServer implements DashboardControl {
     let snapshot: DashboardSnapshot;
     try {
       // One synchronous tick, so the samples and the lines describe the same moment.
-      // Capped at what a page can hold. The cursor stops where this read did, so
-      // anything past the cap reaches the page through the stream, not a loss.
-      const { lines: _ignored, ...read } = source.read(sessionId, undefined, this.snapshotMax);
+      const { lines: _ignored, ...read } = readNewest(source, sessionId, this.snapshotMax);
       snapshot = { ...read, lines: [...feed.ring], lineCursor: feed.lineCursor };
     } catch (err) {
       this.logger.debug('dashboard snapshot failed', { error: String(err) });
@@ -579,6 +577,20 @@ function respond(res: ServerResponse, status: number, options: ResponseOptions =
   }
   res.writeHead(status, headers);
   res.end(options.body ?? '');
+}
+
+/**
+ * The newest `max` records, as a page opening now wants them.
+ *
+ * An omitted cursor means the oldest record, so a capped read of a large buffer
+ * would open the page on the start of the run. A cursor past the end reads
+ * nothing and reports where the end is. `dropped` is zeroed because it counts
+ * what lies before the requested cursor, and a window this reader chose to start
+ * late has lost it nothing: left in, a page would announce records dropped.
+ */
+function readNewest(source: TelemetrySource, sessionId: string, max: number): TelemetryReadResult {
+  const end = source.read(sessionId, Number.MAX_SAFE_INTEGER, 0).cursor;
+  return { ...source.read(sessionId, Math.max(0, end - max), max), dropped: 0 };
 }
 
 function safeEqual(a: string, b: string): boolean {

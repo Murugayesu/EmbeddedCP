@@ -28,7 +28,7 @@ afterEach(async () => {
   for (const clean of cleanups.splice(0).reverse()) await clean();
 });
 
-async function rig() {
+async function rig(limits: { capacity?: number; snapshotMax?: number } = {}) {
   const logger = silentLogger();
   const backend = new FakeSerialBackend();
   const sessions = new SerialSessionManager({
@@ -36,8 +36,18 @@ async function rig() {
     logger,
     backends: [backend],
   });
-  const hub = new TelemetryHub({ sessions, logger });
-  const server = new DashboardServer({ source: hub, logger, pollMs: 20, heartbeatMs: 60_000 });
+  const hub = new TelemetryHub({
+    sessions,
+    logger,
+    ...(limits.capacity === undefined ? {} : { capacity: limits.capacity }),
+  });
+  const server = new DashboardServer({
+    source: hub,
+    logger,
+    pollMs: 20,
+    heartbeatMs: 60_000,
+    ...(limits.snapshotMax === undefined ? {} : { snapshotMax: limits.snapshotMax }),
+  });
   cleanups.push(
     () => sessions.closeAll(),
     () => server.stop(),
@@ -178,6 +188,20 @@ describe('the dashboard over a real TelemetryHub', () => {
     listen(`${url}events?since=0&lineSince=0`);
     await until(() => touched.length >= 2);
     expect(new Set(touched)).toEqual(new Set([sessionId]));
+  });
+
+  it('opens on the newest samples of a full buffer and reports no false loss', async () => {
+    const { hub, server, sessionId, emit } = await rig({ capacity: 40, snapshotMax: 5 });
+    captureWith(hub)(sessionId);
+    const { url } = await server.start(sessionId);
+    emit(Array.from({ length: 200 }, (_, i) => `${i},${i * 2}\n`).join(''));
+    await until(() => hub.read(sessionId).cursor >= 190);
+
+    const snapshot = JSON.parse(await get(`${url}snapshot`)) as DashboardSnapshot;
+    expect(snapshot.samples).toHaveLength(5);
+    expect(snapshot.samples.at(-1)).toEqual(hub.read(sessionId).samples.at(-1));
+    expect(snapshot.cursor).toBe(hub.read(sessionId).cursor);
+    expect(snapshot.dropped).toBe(0);
   });
 
   it('ends the stream when the serial session closes', async () => {
