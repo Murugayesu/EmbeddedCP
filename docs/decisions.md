@@ -346,7 +346,9 @@ worse than one that needs asking.
 The CSV is the record and the HTML is a view of it. A day at 100 Hz is 8.6 million rows, which no
 browser will load, so a report embeds at most 200,000 points. Above that they are per-bucket
 minimums and maximums, labelled as reduced, and the summary table is computed from every record. A
-reduced report offers no CSV download, because those points are not readings.
+reduced report offers no CSV download, because those points are not readings. The limit also counts
+readings, at 2 million, because the data is held in memory once per recording and a row of 64
+channels costs twenty times a row of three. Line text has its own 8 MiB cap for the same reason.
 
 Every file is created through `createInsideRoots` and written only through its handle, which stays
 on that file whatever happens to the path. Reading the CSV back at the end would mean trusting the
@@ -358,8 +360,9 @@ The recorder uses one `subscribe` call and needs no hook in the hub. Channels ar
 advance and can appear partway through, and a file's first line cannot grow without moving
 everything after it. So the header is a fixed 8 KiB, padded by a final empty cell, and is
 overwritten in place when a channel appears. A killed run therefore keeps every column name, at
-the cost of one blank column. A long format with one reading per row would avoid this, but it is
-not what a person expects to open in a spreadsheet.
+the cost of one blank column. Names that do not fit are left off the end, because columns are
+positional and a file with no header would begin with a hole of NUL bytes. A long format with one
+reading per row would avoid this, but it is not what a person expects to open in a spreadsheet.
 
 A saved report has no server in front of it, so its protection has to travel with it: a content
 security policy in the file with no `connect-src`, and device text held in a JSON block that is

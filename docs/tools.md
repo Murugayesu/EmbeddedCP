@@ -66,7 +66,8 @@ tools save data, and they differ in what they can save:
 - `telemetry_export` saves what the buffer holds now, on request. Anything already overwritten is
   gone, and the file says how many records that was.
 - `recordTo` on `telemetry_start`, or on `serial_open` with `telemetry: true`, keeps the whole run.
-  Pass a folder inside a project root, with `confirm: true` because it writes files. Every record is
+  Pass the absolute path of a folder inside a project root, with `confirm: true` because it writes
+  files. Every record is
   added to `<recordTo>/<label-or-sessionId>-<start time>.csv` as it arrives, so a long run is not
   limited by the buffer. `telemetry_stop`, or the session ending, finishes the file and writes an
   `.html` report beside it.
@@ -76,9 +77,10 @@ a table of minimum, maximum, mean, last value and count for each channel, the se
 rate and times, and the lines that were not numbers. Port and baud show as `unknown` if the session
 has been cleared by then.
 
-A report holds at most 200,000 samples and the newest 20,000 lines, because a browser could not load
-more. A longer run shows reduced points, and says so, while its table still covers every sample.
-The CSV is always the complete record.
+A report holds at most 200,000 samples and 2 million readings, so a run of 64 channels is reduced
+after about 31,000 samples, along with the newest 20,000 lines and 8 MiB of line text, because a
+browser could not load more and a long run must not fill memory. A longer run shows reduced points,
+and says so, while its table still covers every sample. The CSV is always the complete record.
 
 In a recorded CSV, a line has the time it reached the recorder, so lines cannot be placed exactly
 among samples that arrived in the same USB packet. A channel first seen partway through takes a new
@@ -87,8 +89,8 @@ run goes, so a run that ends without finishing still has every column name, but 
 with one empty column, which is spare room for those names, so a spreadsheet shows a blank column
 on the right.
 
-Saved files hold whatever the board printed, which can include passwords. Check a file before you
-share it.
+Saved files hold whatever the board printed, which can include passwords, and the port name, which
+on Linux can include the board's USB serial number. Check a file before you share it.
 
 ## Telemetry dashboard
 

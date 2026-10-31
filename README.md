@@ -379,7 +379,8 @@ as data rather than page content. A board cannot make the file run script, or re
 anything.
 
 That protects the person opening the file, not what is in it. Reports and CSV files hold whatever
-the board printed, which can include Wi-Fi passwords or keys, so check a file before you share it.
+the board printed, which can include Wi-Fi passwords or keys. A report also names the port, and on
+Linux a by-id port path includes the board's USB serial number. Check a file before you share it.
 
 ## Troubleshooting
 
