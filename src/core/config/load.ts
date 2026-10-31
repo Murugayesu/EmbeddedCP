@@ -29,6 +29,8 @@ export interface CliOverrides {
 }
 
 export interface LoadedConfig {
+  /** Settings that were ignored, for the caller to show. */
+  warnings: string[];
   config: Config;
   sources: {
     file?: string;
@@ -180,12 +182,21 @@ export async function loadConfig(os: OsInfo, cli: CliOverrides = {}): Promise<Lo
   }
 
   const config = parsed.data;
+  const warnings: string[] = [];
+  // A relative path means a different folder to each process, so locks would not meet.
+  if (config.lockDir && !os.path.isAbsolute(config.lockDir)) {
+    warnings.push(
+      `Ignoring the lock directory "${config.lockDir}": it must be an absolute path. Using the default.`,
+    );
+    config.lockDir = undefined;
+  }
   config.cacheDir ??= defaultCacheDir(os);
   config.lockDir ??= defaultLockDir(os);
 
   return {
     config,
     sources: { file: fileData ? filePath : undefined, envKeys, cliKeys },
+    warnings,
   };
 }
 

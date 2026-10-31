@@ -160,7 +160,9 @@ export async function main(argv: readonly string[]): Promise<number> {
 
   let config: Config;
   try {
-    ({ config } = await loadConfig(os, args.overrides));
+    const loaded = await loadConfig(os, args.overrides);
+    config = loaded.config;
+    for (const warning of loaded.warnings) process.stderr.write(`${warning}\n`);
   } catch (err) {
     process.stderr.write(`${asEmbeddedError(err).toDisplayString()}\n`);
     return 2;

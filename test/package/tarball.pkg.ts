@@ -32,7 +32,7 @@ interface TarballModule {
   findTarball(args: string[], host?: Host): string;
 }
 interface NpmModule {
-  npm(args: string[], options: { cwd: string }): string;
+  npm(args: string[], options: { cwd: string; env?: NodeJS.ProcessEnv }): string;
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -255,6 +255,8 @@ describe('the module and the script around it', () => {
   });
 
   it('reads the listing real npm prints for a tarball, without building it', () => {
+    // npm otherwise asks the registry whether it is out of date.
+    const offline = { ...process.env, npm_config_update_notifier: 'false' };
     const project = path.join(work, 'project');
     for (const file of [...REQUIRED, 'src/index.ts']) {
       fs.mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
@@ -270,10 +272,13 @@ describe('the module and the script around it', () => {
         scripts: { prepack: 'exit 1' },
       }),
     );
-    npm(['pack', '--ignore-scripts', '--pack-destination', work], { cwd: project });
+    npm(['pack', '--ignore-scripts', '--pack-destination', work], { cwd: project, env: offline });
     const tarball = path.join(work, 'throwaway-1.2.3.tgz');
 
-    const out = npm(['pack', tarball, '--dry-run', '--json', '--ignore-scripts'], { cwd: work });
+    const out = npm(['pack', tarball, '--dry-run', '--json', '--ignore-scripts'], {
+      cwd: work,
+      env: offline,
+    });
 
     const info = parsePackOutput(out);
     expect(info.filename).toBe('throwaway-1.2.3.tgz');

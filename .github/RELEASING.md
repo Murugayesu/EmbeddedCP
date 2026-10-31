@@ -2,7 +2,7 @@
 
 Most of a release is automatic: push a `v*` tag and
 `.github/workflows/release.yml` runs every gate, publishes to npm, attaches the
-MCPB bundle to a GitHub Release and publishes to the MCP Registry.
+MCPB bundle and its checksum to a GitHub Release and publishes to the MCP Registry.
 
 The first release needs one person to make some decisions, because they depend
 on who owns the project. `node scripts/preflight-release.mjs` refuses to release
@@ -14,34 +14,45 @@ has been published yet.
 
 ## Before the first push
 
+[FIRST-PUSH.md](FIRST-PUSH.md) has the ordered commands for push day. This section
+explains what they do.
+
 **Decide what to do about the git history.** A push publishes every commit, not
 just the latest files, and rewriting history after people have cloned it does
-not recall anything. Preflight scans the history, and it currently refuses:
+not recall anything. Preflight scans the history, merge commits included, and that
+check passes: every author and committer is a noreply address, and no commit adds a
+home directory. A `[scan]` refusal means a scan could not run, which is never a pass.
 
-- Early commits added lines containing a real home directory. Those files have
-  since been fixed, but the old lines are still in the history.
-- Commit metadata holds a personal name and email address.
+It cannot see everything, because it only knows the names in git config and the
+account on this machine. Pass any others in `EMBEDDED_MCP_PREFLIGHT_DENY`, separated
+by commas. A finding names its commit, and the last line lists every commit a rewrite
+has to cover. The scan reads every ref, so it only passes in a clone that holds nothing
+but the branch being published.
 
-The simplest fix is to publish a fresh history: one new root commit made from the
-finished tree, authored with a GitHub noreply address. Keeping the old commits
-instead means rewriting them with `git filter-repo`. Either way, run preflight
-afterwards and confirm that the history check passes.
+One known item remains: older commits hold two Bluetooth headset model names in an
+`arduino-cli` capture. They are product names, not a person's, and they are gone from the
+current tree. Step 0 of FIRST-PUSH.md rewrites them out, in a new clone, and that clone is
+what gets pushed from then on. The rewrite has to happen before the push.
 
-**Set the file mode on the launcher,** which Windows cannot do by itself:
+**The launcher's file mode** is already recorded as executable, and preflight refuses
+it if that is lost. Windows cannot set it, so if a commit from there drops it:
 
 ```bash
 git update-index --chmod=+x bin/embedded-mcp.js
 ```
 
-**Fill in the owner.** Replace `OWNER` with the real GitHub user or organisation
-in all of these. `server.json` already holds that placeholder, and the rest are left
-out rather than guessed, because a wrong URL would ship in the package and fail
-provenance. Paste them spelled exactly `OWNER`, in capitals: that is the word
-preflight refuses in `server.json`, in the `package.json` repository URL and in
-`packaging/mcpb/manifest.json`, so a leftover is caught. It also refuses a manifest
-with no `repository`.
+**Fill in the owner.** Run this with the real GitHub user or organisation:
 
-`package.json`:
+```bash
+node scripts/set-owner.mjs <owner>
+```
+
+It checks the name, refuses a dirty tree, makes the changes below all together or
+not at all, prints a summary, and runs preflight. It commits nothing. The values are
+left out of the repository until then rather than guessed, because a wrong URL would
+ship in the package and fail provenance. Preflight refuses anything still unfilled.
+
+`package.json` gains:
 
 ```json
 "repository": { "type": "git", "url": "git+https://github.com/OWNER/embedded-mcp.git" },
@@ -50,15 +61,17 @@ with no `repository`.
 "mcpName": "io.github.OWNER/embedded-mcp",
 ```
 
-`server.json`: `"name"` must stay equal to that `mcpName`, so fill in its `OWNER`,
-and add `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "source": "github" }`.
+`server.json`: `"name"` becomes `io.github.OWNER/embedded-mcp`, equal to that `mcpName`,
+and it gains `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "source": "github" }`.
 
-`packaging/mcpb/manifest.json`: add
+`packaging/mcpb/manifest.json` gains
 `"repository": { "type": "git", "url": "https://github.com/OWNER/embedded-mcp.git" }`
 and `"support": "https://github.com/OWNER/embedded-mcp/issues"`.
 
-Also finish `CHANGELOG.md`: remove the `TODO(integrator)` marker and turn
-`[Unreleased]` into a dated `[0.1.0]` entry.
+**At tag time, fold `[Unreleased]` into `[0.1.0]`** in `CHANGELOG.md`, with the tag's
+date. The version stays `0.1.0`, because nothing has been published under it. The release
+notes are taken from the section for the version being tagged, so anything left in
+`[Unreleased]` would be missing from them. Step 12 of FIRST-PUSH.md does this.
 
 ## Set up the services
 
@@ -66,17 +79,35 @@ These are done once, by hand, on each website.
 
 **GitHub** `[R]`:
 
+Dependabot stays at `open-pull-requests-limit: 0` until the repository is public, because
+each of its pull requests starts every CI job. On a free plan, steps 2 to 4 below only
+work once the repository is public. [FIRST-PUSH.md](FIRST-PUSH.md)
+puts them in that order.
+
 1. Create the repository and push.
 2. Turn on private vulnerability reporting under Settings, Advanced Security.
    `SECURITY.md` sends people there, and the link fails until this is on.
 3. Create an environment named `release` under Settings, Environments, and add
-   yourself as a required reviewer. Every npm publish then waits for your approval.
-4. Add a tag ruleset under Settings, Rules, Rulesets, targeting `v*`, with
-   `Restrict creations`, `Restrict updates` and `Restrict deletions` on, and only
-   yourself on the bypass list. GitHub has no rule that ties a tag to a branch, so
-   this limits who can make a release tag. The `check-tag` job is what refuses a tag
-   that is not on `main`, and a workflow file on a side branch can be edited to skip
-   it, so the ruleset is what stops that.
+   yourself as a required reviewer. `publish-npm`, `github-release` and
+   `mcp-registry` all wait for it. See [Approvals](#approvals) for how many times
+   you will be asked. Leave `Prevent self-reviews` off, or a sole maintainer cannot
+   approve their own release.
+4. **Required, not optional:** add a tag ruleset under Settings, Rules, Rulesets,
+   targeting `v*`, with `Restrict creations`, `Restrict updates` and
+   `Restrict deletions` on, and only the `Repository admin` role on the bypass list.
+   That list takes roles, teams and apps rather than named people, so check that
+   nobody else holds that role.
+
+   This is what limits who can release, because nothing inside the workflow can.
+   GitHub runs the workflow file from the tagged commit, and both the `environment:`
+   key and the `check-tag` job live in that file. So anyone who can create a `v*` tag
+   can point it at a commit whose copy has neither: no reviewer is asked and no
+   check refuses it. GitHub's release API does not look at the environment, and the
+   MCP Registry reads only the repository owner from its login token.
+
+   GitHub has no rule that ties a tag to a branch, so the ruleset limits who can make
+   a release tag, and not which commit it points at. Refusing a tag that is not on
+   `main` stays the job of `check-tag`, which catches a mistake, not an attacker.
 
 **npm** `[R]`: a brand-new package cannot use trusted publishing, because the
 settings page that configures it belongs to a package that already exists. So:
@@ -109,7 +140,9 @@ settings page that configures it belongs to a package that already exists. So:
 5. Complete a publish through it within 2 days, or the configuration expires.
 
 **MCP Registry** `[R]`: nothing to set up. The workflow logs in with GitHub OIDC,
-which works for the `io.github.OWNER` namespace of the repository it runs in.
+which works for the `io.github.OWNER` namespace of the repository it runs in. The
+`release` environment changes that token's subject, and the registry ignores the
+subject, so the same login works.
 
 ## Every release
 
@@ -135,15 +168,37 @@ which works for the `io.github.OWNER` namespace of the repository it runs in.
    The tag has to point at a commit on `main`, or the `check-tag` job stops the
    run before anything publishes.
 
-6. Approve the `release` environment when GitHub asks.
+6. Approve the `release` environment when GitHub asks, which it does twice. See
+   [Approvals](#approvals).
 
 A version with a hyphen, such as `1.2.3-rc.1`, publishes to the `next` dist-tag,
 is marked as a prerelease on GitHub and is left out of the MCP Registry.
 
+## Approvals
+
+A release takes **two approvals**, and one approval does not cover all three jobs. `[R]`
+
+1. The first releases `publish-npm`.
+2. When that finishes, `github-release` and `mcp-registry` start waiting together,
+   and the second releases both of them.
+
+`publish-npm` has to finish first, because the MCP Registry reads the published
+package, so the other two cannot wait alongside it. A prerelease skips `mcp-registry`
+and still takes two. One person can give both, and either of them can be refused.
+After the first, the version is on npm whatever happens next, so refusing the second
+leaves it there with no GitHub Release and no registry entry.
+
+GitHub's documentation does not say how approvals work across jobs that share an
+environment. This comes from what other users report: an approval covers the jobs
+waiting at that moment, and a job that starts waiting later asks again. Check it on
+the first real release, and correct this section if it differs.
+
 ## When a release fails
 
 Re-run the failed jobs. The npm and GitHub Release steps both notice work that is
-already done, so a re-run is safe. A version that reached npm cannot be published
+already done, so a re-run is safe. A re-run of `publish-npm` also attests the bundle
+again, which only adds a second attestation. Each re-run job that uses the `release`
+environment waits for approval again `[R]`. A version that reached npm cannot be published
 again with different content: fix forward with a new patch version.
 
 If `check-tag` refused the tag, nothing was published, and its error says what to
@@ -153,18 +208,40 @@ tag, then tag the commit on `main` and push that tag.
 
 ## What a tag does
 
-| Job | Permissions | Does |
-| --- | --- | --- |
-| `check-tag` | `contents: read` | Refuses a tag not on `main`, and decides whether it is a prerelease |
-| `gates` | `contents: read` | Runs all of `ci.yml` |
-| `package` | `contents: read` | `npm pack`, preflight, installs the tarball, builds the MCPB |
-| `publish-npm` | `id-token: write` | Publishes that exact tarball with provenance |
-| `github-release` | `contents: write` | Creates the release and attaches the `.mcpb` |
-| `mcp-registry` | `id-token: write` | Publishes `server.json`, except for a prerelease |
+| Job | Permissions | Waits for approval | Does |
+| --- | --- | --- | --- |
+| `check-tag` | `contents: read` | No | Refuses a tag not on `main`, and decides whether it is a prerelease |
+| `gates` | `contents: read` | No | Runs all of `ci.yml` |
+| `package` | `contents: read` | No | `npm pack`, preflight, installs the tarball, builds the MCPB and `SHA256SUMS` |
+| `publish-npm` | `id-token: write`, `attestations: write` | Yes | Attests the `.mcpb`, then publishes that exact tarball with provenance |
+| `github-release` | `contents: write` | Yes | Creates the release and attaches the `.mcpb` and `SHA256SUMS` |
+| `mcp-registry` | `id-token: write` | Yes | Publishes `server.json`, except for a prerelease |
+
+## Checking a downloaded bundle
+
+Every GitHub Release has `SHA256SUMS` beside the `.mcpb`. Save both into one folder
+and run this there. On a Mac, `shasum -a 256 -c SHA256SUMS` does the same.
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+That proves the download is intact. It does not prove where the file came from,
+because anyone who could replace the bundle could replace the checksum too. The
+attestation does that, and it needs the GitHub CLI:
+
+```bash
+gh attestation verify embedded-mcp-1.2.3.mcpb --repo <owner>/embedded-mcp
+```
+
+Attestations `[R]` need a public repository on the Free, Pro and Team plans, and on a
+private one they need GitHub Enterprise Cloud. That does not limit this project,
+because a release only happens after the repository is public.
 
 ## The MCPB bundle in the registry
 
 `server.json` lists the npm package only. The registry can also list the bundle,
 as a `registryType: "mcpb"` entry with the GitHub Release URL as `identifier` and
-a `fileSha256`. `scripts/build-mcpb.mjs` prints that hash. It needs a URL that
-exists only once the owner is known, so it is not there yet.
+a `fileSha256`. `scripts/build-mcpb.mjs` prints that hash and writes it to
+`SHA256SUMS`. It needs a URL that exists only once the owner is known, so it is not
+there yet.

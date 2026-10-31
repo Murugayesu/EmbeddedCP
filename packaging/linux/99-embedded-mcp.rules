@@ -6,27 +6,70 @@
 #
 # Written from vendor documentation and existing rule sets (OpenOCD, PJRC,
 # probe-rs). None of this has been loaded on a real Linux machine yet. [R]
+#
+# Every device is matched by an exact vendor and product id pair, never by vendor
+# alone and never by a product-string wildcard. A vendor-only match would hand raw
+# access to any other device carrying that vendor id, such as a keyboard or a
+# dongle. An id that is not listed here simply gets no rule: add a row for it.
+#
+# The ids come from udev's usb_id builtin, which reports the USB device that owns
+# the node. ATTRS{idVendor} cannot be used instead: it matches any ancestor, so a
+# device plugged into a hub whose own id is listed would match too, and on tty
+# and hidraw nodes a plain ATTR{idVendor} matches nothing, because those
+# attributes live on the parent. [R]
 
 ACTION=="remove", GOTO="embedded_mcp_end"
 SUBSYSTEM!="usb|tty|hidraw", GOTO="embedded_mcp_end"
 
+# A usb interface is not a device node: the ids and the libusb node belong to the
+# usb_device event.
+SUBSYSTEM=="usb", ENV{DEVTYPE}!="usb_device", GOTO="embedded_mcp_end"
+
+# Run here rather than relying on a distribution rule having imported it: which
+# subsystems get these ids from the stock rules differs between systemd versions.
+# A node with no USB ancestor never reaches the import and keeps no ids, so
+# nothing below matches it.
+SUBSYSTEMS=="usb", IMPORT{builtin}="usb_id"
+
+SUBSYSTEM=="hidraw", GOTO="embedded_mcp_hidraw"
+
+# Devices reached through libusb or a serial port (usb and tty nodes).
+
 # ST-Link V1, V2, V2-1 and V3 (Nucleo, Discovery and standalone probes)
-ATTRS{idVendor}=="0483", ATTRS{idProduct}=="3744|3748|374a|374b|374d|374e|374f|3752|3753|3754|3757", ENV{EMBEDDED_MCP}="1"
+ENV{ID_VENDOR_ID}=="0483", ENV{ID_MODEL_ID}=="3744|3748|374a|374b|374d|374e|374f|3752|3753|3754|3757", ENV{EMBEDDED_MCP}="1"
 # STM32 system bootloader in DFU mode
-ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", ENV{EMBEDDED_MCP}="1"
-# SEGGER J-Link, every product id, including J-Link OB on Nordic kits
-ATTRS{idVendor}=="1366", ENV{EMBEDDED_MCP}="1"
-# DAPLink, and any other probe that names itself CMSIS-DAP in its product string
-ATTRS{idVendor}=="0d28", ATTRS{idProduct}=="0204", ENV{EMBEDDED_MCP}="1"
-ATTRS{product}=="*CMSIS-DAP*", ENV{EMBEDDED_MCP}="1"
-# Raspberry Pi: Pico BOOTSEL for RP2040 and RP2350, picoprobe, Debug Probe, USB serial
-ATTRS{idVendor}=="2e8a", ENV{EMBEDDED_MCP}="1"
-# Espressif built-in USB-JTAG and USB-Serial-JTAG
-ATTRS{idVendor}=="303a", ENV{EMBEDDED_MCP}="1"
-# Nordic DFU bootloaders and the nRF52840 Dongle
-ATTRS{idVendor}=="1915", ENV{EMBEDDED_MCP}="1"
-# Teensy. 16c0 is a shared vendor id, so only PJRC's own product range is matched.
-ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="04[789ab]?", ENV{EMBEDDED_MCP}="1"
+ENV{ID_VENDOR_ID}=="0483", ENV{ID_MODEL_ID}=="df11", ENV{EMBEDDED_MCP}="1"
+# SEGGER J-Link and J-Link OB (Nordic kits), as listed by OpenOCD's 60-openocd.rules
+ENV{ID_VENDOR_ID}=="1366", ENV{ID_MODEL_ID}=="0101|0102|0103|0104|0105|0107|0108|1010|1011|1012|1013|1014|1015|1016|1017|1018|1020|1051|1055|1061", ENV{EMBEDDED_MCP}="1"
+# DAPLink
+ENV{ID_VENDOR_ID}=="0d28", ENV{ID_MODEL_ID}=="0204", ENV{EMBEDDED_MCP}="1"
+# Other CMSIS-DAP probes this project knows by id: LPC-Link2, MCU-Link, WCH-Link
+ENV{ID_VENDOR_ID}=="1fc9", ENV{ID_MODEL_ID}=="0090|0143", ENV{EMBEDDED_MCP}="1"
+ENV{ID_VENDOR_ID}=="1a86", ENV{ID_MODEL_ID}=="8011", ENV{EMBEDDED_MCP}="1"
+# Raspberry Pi: RP2040 and RP2350 BOOTSEL, picoprobe, Debug Probe, and the USB serial
+# ids of the SDK, MicroPython, CircuitPython and arduino-pico
+ENV{ID_VENDOR_ID}=="2e8a", ENV{ID_MODEL_ID}=="0003|0004|0005|0009|000a|000b|000c|000f|f00a|f00f", ENV{EMBEDDED_MCP}="1"
+# Espressif built-in USB-JTAG and USB-Serial-JTAG, native USB CDC, and the boards that
+# report their own 303a product id
+ENV{ID_VENDOR_ID}=="303a", ENV{ID_MODEL_ID}=="1001|1002|0002|0003|4001|8001|80d0|80d3|80d6|80c2|80c5|8161|8167|822b", ENV{EMBEDDED_MCP}="1"
+# Nordic nRF52840 Dongle in its Open DFU bootloader
+ENV{ID_VENDOR_ID}=="1915", ENV{ID_MODEL_ID}=="521f", ENV{EMBEDDED_MCP}="1"
+# Teensy: HalfKay bootloader and the modes that carry a serial port. 16c0 is a shared
+# vendor id, so only PJRC's product ids are listed. The HID, keyboard and MIDI
+# modes are ordinary input devices and are left out on purpose.
+ENV{ID_VENDOR_ID}=="16c0", ENV{ID_MODEL_ID}=="0478|0483|0487|0489|048a|048b|048c|04d5", ENV{EMBEDDED_MCP}="1"
+
+GOTO="embedded_mcp_decided"
+
+LABEL="embedded_mcp_hidraw"
+
+# hidraw is a raw input channel, so it is limited to these named debug probes.
+# Nothing else gets it, whatever its vendor.
+ENV{ID_VENDOR_ID}=="0483", ENV{ID_MODEL_ID}=="3744|3748|374a|374b|374d|374e|374f|3752|3753|3754|3757", ENV{EMBEDDED_MCP}="1"
+ENV{ID_VENDOR_ID}=="1366", ENV{ID_MODEL_ID}=="0101|0102|0103|0104|0105|0107|0108", ENV{EMBEDDED_MCP}="1"
+ENV{ID_VENDOR_ID}=="0d28", ENV{ID_MODEL_ID}=="0204", ENV{EMBEDDED_MCP}="1"
+
+LABEL="embedded_mcp_decided"
 
 ENV{EMBEDDED_MCP}!="1", GOTO="embedded_mcp_end"
 

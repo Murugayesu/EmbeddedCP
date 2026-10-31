@@ -18,12 +18,37 @@ import { once } from 'node:events';
 
 const TIMEOUT_MS = 30_000;
 
+/** The tools `--doctor` probes. A path that does not exist stops the search for each. */
+export const DOCTOR_TOOL_OVERRIDES = ['ARDUINO_CLI_PATH', 'ESPTOOL_PATH', 'OPENOCD_PATH'];
+const NOTHING_HERE = 'embedded-mcp-no-such-tool';
+/** Windows cannot start a process without these, whatever the process does. */
+const WINDOWS_ESSENTIALS = ['SystemRoot', 'windir'];
+
 function fail(message) {
   throw new Error(message);
 }
 
+/**
+ * An environment in which the doctor can find no toolchain.
+ *
+ * What matters here is that the installed server starts and prints clean JSON,
+ * and whatever a developer has installed says nothing about that. Finding it
+ * would make the result depend on the machine, and would run each tool's version
+ * probe, esptool's included, beside a board someone may be using. So the search
+ * has no PATH, an empty home directory, and a path that does not exist for each
+ * tool, which the locator treats as a hard stop before its fixed install locations.
+ */
+export function doctorEnv(home, base = process.env) {
+  const env = { HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home };
+  for (const name of WINDOWS_ESSENTIALS) {
+    if (base[name] !== undefined) env[name] = base[name];
+  }
+  for (const name of DOCTOR_TOOL_OVERRIDES) env[name] = NOTHING_HERE;
+  return env;
+}
+
 /** Runs the doctor and returns the parsed report, proving stdout stayed clean. */
-export function runDoctor(entry, cwd, env = process.env) {
+export function runDoctor(entry, cwd, env = doctorEnv(cwd)) {
   const result = spawnSync(process.execPath, [entry, '--doctor', '--json'], {
     cwd,
     env,

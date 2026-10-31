@@ -3,9 +3,9 @@ name: Release
 # One person pushes a v* tag; everything else happens here. See RELEASING.md,
 # which also covers what must be set up by hand before the first run.
 #
-# Third-party actions are pinned to full commit SHAs in this file only: these
-# jobs can publish under the project's name, so a moved tag must not be able to
-# change what runs. Dependabot keeps the pins current.
+# Third-party actions are pinned to full commit SHAs: these jobs can publish
+# under the project's name, so a moved tag must not be able to change what runs.
+# Dependabot keeps the pins current.
 
 on:
   push:
@@ -61,6 +61,8 @@ jobs:
           case "$RELEASE_TAG" in *-*) prerelease=true ;; esac
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
+  # ci.yml runs its own `npm ci`, with install scripts: it builds nothing that ships,
+  # holds no publish permission, and needs serialport's binding to test it.
   gates:
     needs: check-tag
     uses: ./.github/workflows/ci.yml
@@ -78,13 +80,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       # No dependency cache anywhere in this workflow: a cache can be written by
       # other workflow runs, and these artifacts get published.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
-      - run: npm ci
+      # Nothing here needs an install script. The bundlers and compilers ship as
+      # prebuilt packages, smoke-tarball and build-mcpb each do their own install of
+      # serialport, and npm pack still runs prepack, which is what builds.
+      - run: npm ci --ignore-scripts
       # Pack first: that is what builds dist/, and preflight silently skips its scan
       # of dist/ when there is none, so it would never read what npm is about to ship.
       - name: Pack the tarball
@@ -95,6 +101,12 @@ jobs:
         run: node scripts/smoke-tarball.mjs --tarball embedded-mcp-*.tgz
       - name: Build and verify the MCPB bundle
         run: node scripts/build-mcpb.mjs --skip-build
+      # if-no-files-found only fires when every path below matches nothing, so one
+      # missing file would upload without complaint and stop github-release after
+      # npm has published. This fails here instead, if either file is absent or wrong.
+      - name: Check the bundle against its checksum
+        working-directory: dist-mcpb
+        run: sha256sum --strict --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -102,16 +114,19 @@ jobs:
           path: |
             embedded-mcp-*.tgz
             dist-mcpb/*.mcpb
+            dist-mcpb/SHA256SUMS
             release-notes.md
 
   publish-npm:
     needs: [check-tag, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # The name npm's trusted publisher entry must quote. Add required reviewers
-    # to this environment on GitHub for a human check before anything publishes.
+    # The name npm's trusted publisher entry must quote. Its required reviewers are
+    # the human check on all three publishing jobs. RELEASING.md says how many
+    # approvals that takes, and why this key alone cannot be relied on.
     environment: release
     permissions:
+      attestations: write
       contents: read
       id-token: write
     steps:
@@ -132,6 +147,15 @@ jobs:
             const [a, b, c] = process.argv[1].split('.').map(Number);
             if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) process.exit(1);
           " "$(npm --version)"
+      # In this job because it holds the artifact and already has an id token. In
+      # `package` the whole dev tree would run beside a token that can sign anything,
+      # with no reviewer. In `github-release` this action would be handed a token that
+      # can write to the repository. It runs before npm because a publish cannot be
+      # repeated and this can: a re-run only adds a second attestation.
+      - name: Attest the MCPB bundle
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist-mcpb/*.mcpb
       # The version check keeps a re-run working after a partial failure, and lets
       # the first release work: a brand-new package must be published by hand before
       # it can trust a workflow. A prerelease must not take the `latest` dist-tag.
@@ -154,6 +178,7 @@ jobs:
     needs: [check-tag, publish-npm]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: release
     permissions:
       contents: write
     steps:
@@ -172,9 +197,9 @@ jobs:
           prerelease=()
           if [ "$PRERELEASE" != false ]; then prerelease=(--prerelease); fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist-mcpb/*.mcpb --clobber
+            gh release upload "$RELEASE_TAG" dist-mcpb/*.mcpb dist-mcpb/SHA256SUMS --clobber
           else
-            gh release create "$RELEASE_TAG" dist-mcpb/*.mcpb \
+            gh release create "$RELEASE_TAG" dist-mcpb/*.mcpb dist-mcpb/SHA256SUMS \
               --verify-tag --title "$RELEASE_TAG" --notes-file release-notes.md "${prerelease[@]}"
           fi
 
@@ -185,6 +210,11 @@ jobs:
     if: needs.check-tag.outputs.prerelease == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The registry reads only the audience and the repository owner from the login
+    # token, so this key, not the login, is what puts a reviewer in front of it.
+    # The environment does change the token's subject, which the registry stores
+    # without checking. Read in its source at this version and on main. [R]
+    environment: release
     permissions:
       contents: read
       id-token: write
@@ -194,6 +224,8 @@ jobs:
       MCP_PUBLISHER_VERSION: v1.8.7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       - name: Download and verify mcp-publisher
         run: |

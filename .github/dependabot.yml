@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Version updates wait until the repository is public, where CI is free. Security updates, if enabled, still open pull requests. See FIRST-PUSH.md
+    open-pull-requests-limit: 0
+    # A hijacked release is usually caught and pulled within days, so nothing new is
+    # taken until it has stood for a week. Security updates do not wait for this.
+    cooldown:
+      default-days: 7
     groups:
       # Most weeks this is a single reviewable pull request. Major versions stay
       # separate: the SDK and TypeScript have both needed real migration work.
@@ -18,6 +24,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Version updates wait until the repository is public, where CI is free. Security updates, if enabled, still open pull requests. See FIRST-PUSH.md
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']

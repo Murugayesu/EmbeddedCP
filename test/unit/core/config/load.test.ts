@@ -1,12 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../../../../src/core/config/load.js';
-import { buildOsInfo } from '../../../../src/core/os/platform.js';
+import { buildOsInfo, lockDir } from '../../../../src/core/os/platform.js';
 
 const osFor = (env: NodeJS.ProcessEnv) =>
   buildOsInfo('darwin', {
     homeDir: '/Users/dev',
     env: { ...env, EMBEDDED_MCP_CONFIG: '/nonexistent.json' },
   });
+
+describe('a lock directory that is not absolute', () => {
+  it('is dropped with a warning, wherever it was set, so locks stay shared', async () => {
+    const env = { EMBEDDED_MCP_LOCK_DIR: 'relative/locks' };
+    const { config, warnings } = await loadConfig(osFor(env));
+    expect(config.lockDir).toBe(lockDir(osFor(env)));
+    expect(config.lockDir).not.toContain('relative');
+    expect(warnings.join(' ')).toContain('must be an absolute path');
+  });
+
+  it('warns about nothing when the directory is absolute', async () => {
+    const { config, warnings } = await loadConfig(
+      osFor({ EMBEDDED_MCP_LOCK_DIR: '/shared/locks' }),
+    );
+    expect(config.lockDir).toBe('/shared/locks');
+    expect(warnings).toEqual([]);
+  });
+});
 
 describe('configuration precedence', () => {
   it('falls back to sane defaults with no settings at all', async () => {

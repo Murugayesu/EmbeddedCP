@@ -25,6 +25,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `arduino_upload` and `pio_upload` on an Arduino UNO R3, with both boards attached at once.
   Serial reads kept every byte at 921600 baud from the ESP32-C3 (110,920 lines in 10 s) and at
   1,000,000 baud from the UNO.
+- `scripts/set-owner.mjs` fills in the GitHub owner in one step, and
+  `.github/FIRST-PUSH.md` lists the commands for putting the project on GitHub.
 - Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
   `serial_open` takes `telemetry: true` to start from the first line. Run on a XIAO ESP32-C3 and
@@ -64,6 +66,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and refuses a missing value or several matches rather than guessing.
 - Preflight now checks `packaging/mcpb/manifest.json` for the `OWNER` placeholder and a missing
   repository.
+- Preflight's history scan names the commit behind each finding and lists every commit a
+  rewrite has to cover, and it no longer treats the configured owner's name as personal.
+- `set-owner` and preflight ignore `GIT_DIR` and similar variables, so a hook cannot point
+  them at another repository.
+- Dependabot opens no pull requests until the repository is public.
 
 ### Security
 
@@ -172,8 +179,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
   named after a one-digit location, and can identify a board with no native serial binding.
 - macOS: two hosts could keep port locks in different folders, because `TMPDIR` does not
-  always reach the server. Locks now live under `/tmp`, as they do on Linux. Set
-  `EMBEDDED_MCP_LOCK_DIR` to use another folder.
+  always reach the server. Every process of a user now reaches the same folder, whatever
+  its environment holds. Set `EMBEDDED_MCP_LOCK_DIR` to use another one.
 - macOS: tools installed with `pip` into the python.org Python are found without `PATH`,
   and so is OpenOCD from the Apple-silicon build of STM32CubeIDE. Neither has been seen
   with those tools installed.
@@ -186,6 +193,39 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Linux, from reading the code and not yet run there: snaps under `/var/lib/snapd/snap` are
   detected, as on Fedora, and the Raspberry Pi UART advice names both `/boot/firmware/config.txt`
   and `/boot/config.txt`.
+
+### Security
+
+- Linux: the udev rules gave anyone at the machine raw access to unrelated devices, such as
+  a keyboard behind a hub. Each device is now matched by its own vendor and product id, and
+  `hidraw` is limited to named debug probes (ST-Link, J-Link, DAPLink). A board with an
+  unlisted id loses access until a line is added: see `packaging/linux/README.md`. These
+  rules have not been loaded on Linux.
+- Port locks: another local user could block a port for ever by planting a lock file, or
+  have a symlink changed through the shared folder. Locks now live in a private folder for
+  each user, `/tmp/embedded-mcp-<uid>/locks`, which is refused if another user owns it, it is
+  a symlink, or others can write to it. A lock owned by someone else no longer blocks a port,
+  and lock files are read with a size limit and never through a symlink. Two users on one
+  machine no longer see each other's locks.
+- Releases: `github-release` and `mcp-registry` now need the same `release` environment as
+  the npm publish, and `RELEASING.md` makes the tag ruleset required, because the workflow
+  cannot enforce these on its own. No workflow has run.
+- Releases: the MCPB tool is pinned by the lockfile rather than fetched by `npx`, checkouts
+  keep no credentials, and the package job installs without lifecycle scripts. Dependabot
+  waits 7 days before proposing a new version.
+- Releases: each MCPB bundle comes with `SHA256SUMS` and a build provenance attestation.
+- Preflight: a scan that could not run now refuses rather than passing, the history scan
+  reads merge commits, which it used to skip, and it also looks for GitLab tokens, JWTs,
+  password assignments and bearer tokens.
+- Port locks: breaking a stale lock could delete one another process had just taken, leaving
+  two owners of one port. Creating and breaking a lock now take turns through a short-lived
+  file for each port, and a lock that was displaced anyway is put back, including on volumes
+  with no hard links. A relative `EMBEDDED_MCP_LOCK_DIR` is ignored with a warning, because it
+  would mean a different folder to each process.
+- macOS: a USB device could stop the probe with a malformed character reference in one of
+  its strings, or claim another board's port with a short serial number.
+- `npm test` and the install checks ran `--doctor` against the real machine, which ran
+  `esptool version` beside any attached board. They now run it with no toolchain to find.
 
 ## [0.1.0] - 2026-10-31
 

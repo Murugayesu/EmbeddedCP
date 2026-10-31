@@ -49,8 +49,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The ARM and Intel labels are standard runners, free on public
-        # repositories. macos-latest is Apple Silicon, and macos-13 has been
+        # The ARM and Intel labels are standard runners: free on public repositories,
+        # and billed like any other on private ones, where they also work. macos-latest
+        # is Apple Silicon, and macos-13 has been
         # retired, so macos-26-intel is what keeps Intel Macs covered.
         os:
           - ubuntu-latest

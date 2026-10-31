@@ -2,7 +2,9 @@
 
 Most files here are real captures with serial numbers redacted to `<SERIAL>` and e-mail
 addresses removed, or replaced with `[address removed]`; names with `.synthetic` were not
-seen in the wild.
+seen in the wild. In `board-list-no-board.json`, two Bluetooth accessory names were replaced
+with `BluetoothHeadset-A` and `BluetoothHeadset-B`, as in `test/fixtures/os/darwin/`, and
+nothing else was changed.
 
 | File | What it is |
 | --- | --- |

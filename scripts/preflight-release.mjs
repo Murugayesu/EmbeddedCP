@@ -14,12 +14,12 @@
  *   node scripts/preflight-release.mjs --tag v1.2.3 also require the tag to match
  *   node scripts/preflight-release.mjs --notes-out notes.md
  *
- * --ci keeps leaks, secrets and version drift fatal, and downgrades what only
- * matters at release time to warnings, because a contributor's pull request
- * cannot choose the project's owner or finish its changelog.
+ * --ci keeps leaks, secrets, version drift and any scan that could not run fatal,
+ * and downgrades what only matters at release time to warnings, because a
+ * contributor's pull request cannot choose the project's owner or finish its
+ * changelog.
  */
 
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +27,15 @@ import {
   collectIdentities,
   identityPattern,
   isGitRepo,
+  listDist,
   listFiles,
   personalAuthorEmails,
+  readGit,
   readText,
+  ScanError,
   scanFiles,
   scanHistory,
+  spawnGit,
 } from './lib/scan.mjs';
 
 export const OWNER_PLACEHOLDER = 'OWNER';
@@ -39,7 +43,17 @@ const CHANGELOG_TODO = 'TODO(integrator)';
 const SHEBANG = '#!/usr/bin/env node';
 const BIN = 'bin/embedded-mcp.js';
 const MANIFEST = 'packaging/mcpb/manifest.json';
-const REGISTRY_NAME = /^io\.github\.([A-Za-z0-9-]+)\/[a-zA-Z0-9._-]+$/;
+/**
+ * GitHub's rule, which forbids a leading, trailing or doubled hyphen. Plain ASCII on
+ * purpose: a wider match would accept a look-alike owner or a percent-encoded one,
+ * which reads as the real name in a diff and is not it.
+ */
+export const GITHUB_LOGIN = '[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}';
+/** The lookbehind stops `notgithub.com` and `x.github.com` passing for GitHub. */
+const GITHUB_URL = new RegExp(
+  `(?<![A-Za-z0-9.-])github\\.com[/:](${GITHUB_LOGIN})\\/[^/]+?(?:\\.git)?\\/?$`,
+);
+const REGISTRY_NAME = new RegExp(`^io\\.github\\.(${GITHUB_LOGIN})\\/[a-zA-Z0-9._-]+$`);
 const MAX_REGISTRY_DESCRIPTION = 100;
 
 function readJson(root, file, report) {
@@ -52,7 +66,7 @@ function readJson(root, file, report) {
 }
 
 function githubOwner(url) {
-  return /github\.com[/:]([^/]+)\/[^/]+?(?:\.git)?\/?$/.exec(url)?.[1];
+  return GITHUB_URL.exec(url)?.[1];
 }
 
 function repositoryUrl(pkg) {
@@ -86,6 +100,19 @@ function checkRegistryName(pkg, server, report) {
       `server.json "name" still has the ${OWNER_PLACEHOLDER} placeholder. It must become ` +
         'io.github.<github-owner>/embedded-mcp.',
     );
+  }
+  const addresses = [
+    ['repository.url', server.repository?.url],
+    ['websiteUrl', server.websiteUrl],
+  ];
+  for (const [field, value] of addresses) {
+    if (typeof value === 'string' && value.includes(OWNER_PLACEHOLDER)) {
+      report.release(
+        'registry',
+        `server.json "${field}" still has the ${OWNER_PLACEHOLDER} placeholder. It must name ` +
+          'the real GitHub owner.',
+      );
+    }
   }
   if (!pkg.mcpName) {
     report.release(
@@ -199,6 +226,20 @@ function checkChangelog(root, version, report) {
   return section;
 }
 
+/**
+ * Runs one scan, handing its failure to `refuse`. Only ScanError is caught: any
+ * other exception is a bug, and crashing is the safe way for this gate to show it.
+ */
+function attemptScan(scan, refuse) {
+  try {
+    return scan();
+  } catch (err) {
+    if (!(err instanceof ScanError)) throw err;
+    refuse(err.message);
+    return undefined;
+  }
+}
+
 function checkBin(root, report) {
   const text = readText(path.join(root, BIN));
   if (text === undefined) {
@@ -208,11 +249,14 @@ function checkBin(root, report) {
   if (!text.startsWith(`${SHEBANG}\n`)) {
     report.fail('bin', `${BIN} must start with "${SHEBANG}" and an LF line ending.`);
   }
-  if (!isGitRepo(root)) return;
-  const stage = spawnSync('git', ['ls-files', '--stage', '--', BIN], {
-    cwd: root,
-    encoding: 'utf8',
-  }).stdout;
+  // A release-only check like the mode below. The git failure itself is reported
+  // by checkContent, which keeps it fatal on --ci.
+  const refuse = (reason) => report.release('bin', `cannot check ${BIN} in git: ${reason}`);
+  if (!attemptScan(() => isGitRepo(root), refuse)) return;
+  const stage = attemptScan(
+    () => readGit(spawnGit, ['ls-files', '--stage', '--', BIN], root, `the mode of ${BIN}`),
+    refuse,
+  );
   if (stage && !stage.startsWith('100755')) {
     report.release(
       'bin',
@@ -224,28 +268,53 @@ function checkBin(root, report) {
 function reportFindings(findings, where, report, level) {
   const shown = findings.slice(0, 50);
   for (const finding of shown) {
-    const at = finding.line ? `${finding.file}:${finding.line}` : finding.file;
-    report[level]('leak', `${where}${at}: ${finding.detail}`);
+    const place = finding.line ? `${finding.file}:${finding.line}` : finding.file;
+    const at = finding.commit ? `${place} (commit ${finding.commit})` : place;
+    const area = finding.kind === 'unscanned' ? 'scan' : 'leak';
+    report[level](area, `${where}${at}: ${finding.detail}`);
   }
   if (findings.length > shown.length) {
     report[level]('leak', `${where}and ${findings.length - shown.length} more.`);
   }
 }
 
-function checkContent(root, report, ci) {
-  const identity = identityPattern(collectIdentities(root));
-  reportFindings(scanFiles(root, listFiles(root), identity), '', report, 'fail');
+/**
+ * Each scan is attempted on its own, so one that cannot run does not hide what the
+ * others would find. Every failure is `fail` and never `release`: a scan that did
+ * not happen says nothing about leaks, so it is as fatal on --ci as a leak is.
+ * History is the exception only in that --ci never asks for it.
+ */
+function checkContent(root, report, ci, owner) {
+  // A broken repository fails several of these steps with the same message.
+  const refused = new Set();
+  const attempt = (scan) =>
+    attemptScan(scan, (message) => {
+      if (!refused.has(message)) report.fail('scan', message);
+      refused.add(message);
+    });
+
+  const identity = identityPattern(
+    attempt(() => collectIdentities(root, process.env, undefined, owner)) ?? [],
+  );
+  const files = attempt(() => listFiles(root)) ?? [];
+  reportFindings(scanFiles(root, files, identity), '', report, 'fail');
 
   // The bundle is not tracked, but it is what npm actually ships.
-  const dist = path.join(root, 'dist');
-  if (fs.existsSync(dist)) {
-    const files = fs.readdirSync(dist).map((file) => `dist/${file}`);
-    reportFindings(scanFiles(root, files, identity), '', report, 'fail');
-  }
+  const bundle = attempt(() => listDist(root)) ?? [];
+  reportFindings(scanFiles(root, bundle, identity), '', report, 'fail');
 
-  if (ci || !isGitRepo(root)) return;
-  reportFindings(scanHistory(root, identity), 'git history: ', report, 'fail');
-  const emails = personalAuthorEmails(root);
+  if (ci || !attempt(() => isGitRepo(root))) return;
+  const history = attempt(() => scanHistory(root, identity)) ?? [];
+  reportFindings(history, 'git history: ', report, 'fail');
+  // The findings are capped, and this is the list a rewrite has to cover.
+  const commits = [...new Set(history.map((finding) => finding.fullCommit))];
+  if (commits.length > 0) {
+    report.fail(
+      'leak',
+      `git history: ${commits.length} commit(s) to rewrite: ${commits.join(' ')}`,
+    );
+  }
+  const emails = attempt(() => personalAuthorEmails(root)) ?? [];
   if (emails.length > 0) {
     report.warn(
       'leak',
@@ -290,7 +359,7 @@ export function preflight(options) {
   checkVersions(pkg, server, manifest, report, tag);
   const notes = checkChangelog(root, pkg.version, report);
   checkBin(root, report);
-  checkContent(root, report, ci);
+  checkContent(root, report, ci, githubOwner(repositoryUrl(pkg) ?? ''));
   return { ...lines, notes };
 }
 

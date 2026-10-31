@@ -12,19 +12,20 @@
  *   node scripts/build-mcpb.mjs                build, bundle, verify
  *   node scripts/build-mcpb.mjs --skip-build   reuse the existing dist/
  *
- * Output: dist-mcpb/embedded-mcp-<version>.mcpb
+ * Output: dist-mcpb/embedded-mcp-<version>.mcpb, and dist-mcpb/SHA256SUMS beside it
  */
 
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { npm, npx } from './lib/npm.mjs';
+import { npm } from './lib/npm.mjs';
 import { mcpHandshake, runDoctor, runVersion, verifySerialBinding } from './lib/verify-install.mjs';
 
-// Pinned exactly: this tool runs in the release job and writes what users install.
-const MCPB_CLI = '@anthropic-ai/mcpb@2.1.2';
+const MCPB_PACKAGE = ['@anthropic-ai', 'mcpb'];
+const CHECKSUMS = 'SHA256SUMS';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'dist-mcpb');
@@ -48,6 +49,52 @@ function fail(message) {
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+/**
+ * The file a package's "bin" field points at. A package with one command may
+ * write it as a plain string, which is what this one ships, even though npm's
+ * registry and lockfile show the same field as an object.
+ */
+export function binTarget(bin, command) {
+  const target = typeof bin === 'string' ? bin : bin?.[command];
+  if (!target) fail(`The package declares no "${command}" command.`);
+  return target;
+}
+
+/**
+ * Runs the CLI from node_modules, so this tool, which writes what users install,
+ * is the version and dependency tree the lockfile pinned. npx would download
+ * whatever it was missing. The entry point is read from the package because
+ * `.bin/mcpb` is a .cmd on Windows, and scripts/lib/npm.mjs explains why those are
+ * avoided. The path is built by hand because the package's "exports" stops
+ * `require.resolve` from reaching its package.json.
+ */
+function mcpb(args) {
+  const installed = path.join(root, 'node_modules', ...MCPB_PACKAGE);
+  const manifest = path.join(installed, 'package.json');
+  if (!fs.existsSync(manifest)) fail(`${MCPB_PACKAGE.join('/')} is missing: run npm ci.`);
+  const entry = path.join(installed, binTarget(readJson(manifest).bin, 'mcpb'));
+  const result = spawnSync(process.execPath, [entry, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 2 ** 28,
+    windowsHide: true,
+  });
+  if (result.status !== 0) {
+    fail(
+      `mcpb ${args.join(' ')} failed with ${result.status}\n${result.stdout}\n` +
+        `${result.stderr || result.error}`,
+    );
+  }
+}
+
+/**
+ * The file `sha256sum -c` reads. The name carries no folder, so the check works
+ * wherever the two files were downloaded to.
+ */
+export function checksumLine(sha256, file) {
+  return `${sha256}  ${path.basename(file)}\n`;
 }
 
 /**
@@ -123,7 +170,7 @@ async function verifyBundle(bundle, expectedVersion) {
   const unpacked = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-mcpb-'));
   const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-mcpb-cwd-'));
   try {
-    npx(['--yes', MCPB_CLI, 'unpack', bundle, unpacked], { cwd: root });
+    mcpb(['unpack', bundle, unpacked]);
     const entry = path.join(unpacked, 'dist', 'index.js');
     const version = runVersion(entry, elsewhere);
     if (version !== expectedVersion) {
@@ -159,9 +206,9 @@ async function main() {
   installRuntimeDependencies(pkg);
   const prebuilds = pruneAndCheckPrebuilds();
 
-  npx(['--yes', MCPB_CLI, 'validate', path.join(stage, 'manifest.json')], { cwd: root });
+  mcpb(['validate', path.join(stage, 'manifest.json')]);
   const bundle = path.join(outDir, `${pkg.name}-${pkg.version}.mcpb`);
-  npx(['--yes', MCPB_CLI, 'pack', stage, bundle], { cwd: root });
+  mcpb(['pack', stage, bundle]);
   fs.rmSync(stage, { recursive: true, force: true, maxRetries: 3 });
 
   const bytes = fs.readFileSync(bundle);
@@ -170,6 +217,14 @@ async function main() {
   log(`sha256 ${sha256}`);
   log(`serial prebuilds: ${prebuilds.join(', ')}`);
   await verifyBundle(bundle, pkg.version);
+  // Last, so a checksum beside a bundle means that bundle passed everything above.
+  fs.writeFileSync(path.join(outDir, CHECKSUMS), checksumLine(sha256, bundle));
+  log(`wrote ${path.relative(root, path.join(outDir, CHECKSUMS))}`);
 }
 
-await main();
+// The packaging tests import this file, and importing must not start a build. This
+// compares real paths because Node's module URL is one: through a symlinked checkout
+// a plain comparison would fail and the script would exit 0 having built nothing.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

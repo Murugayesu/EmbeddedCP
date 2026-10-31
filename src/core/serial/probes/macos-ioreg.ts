@@ -67,13 +67,22 @@ interface Cursor {
   i: number;
 }
 const MAX_DEPTH = 96;
+const MAX_CODE_POINT = 0x10ffff;
+
+/**
+ * A USB device chooses its own strings, so `&#x110000;` can reach here, and
+ * `fromCodePoint` throws on anything past Unicode's last code point. One bad
+ * string must not cost the whole scan, so it stays as the text it arrived as.
+ */
+function codePoint(digits: string, radix: number, entity: string): string {
+  const value = Number.parseInt(digits, radix);
+  return Number.isInteger(value) && value <= MAX_CODE_POINT ? String.fromCodePoint(value) : entity;
+}
 
 function decodeEntities(raw: string): string {
   return raw.replace(/&(#x?[0-9A-Fa-f]+|amp|lt|gt|quot|apos);/g, (match, body: string) => {
-    if (body.startsWith('#x') || body.startsWith('#X')) {
-      return String.fromCodePoint(Number.parseInt(body.slice(2), 16));
-    }
-    if (body.startsWith('#')) return String.fromCodePoint(Number.parseInt(body.slice(1), 10));
+    if (body.startsWith('#x') || body.startsWith('#X')) return codePoint(body.slice(2), 16, match);
+    if (body.startsWith('#')) return codePoint(body.slice(1), 10, match);
     return ENTITIES[body] ?? match;
   });
 }
@@ -342,6 +351,9 @@ export function parseSystemProfilerUsb(json: string): UsbTreeDevice[] {
  * ESP32-C3. It is the only link available when the device's serial number does
  * not appear in the node name, and that C3's, a MAC address, does not.
  */
+const MIN_EMBEDDED_SERIAL = 8;
+const MIN_SUFFIX_SERIAL = 3;
+
 export function locationTag(locationId: string | undefined): string | undefined {
   if (!locationId) return undefined;
   const hex = /^\s*(?:0x)?([0-9a-fA-F]+)/.exec(locationId)?.[1];
@@ -358,6 +370,18 @@ function isUsbmodemAt(callout: string, tag: string): boolean {
   return new RegExp(`^/dev/cu\\.usbmodem${tag}\\d{1,2}$`).test(callout);
 }
 
+/**
+ * A device picks its own serial number, and a short one can sit inside the digits
+ * of another board's node by chance, so `123` must not claim `usbmodem11231`. A
+ * short serial has to end the name, as `0001` ends `usbserial-0001`; only one long
+ * enough not to happen by accident may sit in the middle, as TinyUSB's does, with
+ * the interface number after it.
+ */
+function serialNamesNode(callout: string, serial: string): boolean {
+  if (serial.length >= MIN_EMBEDDED_SERIAL) return callout.includes(serial);
+  return serial.length >= MIN_SUFFIX_SERIAL && callout.endsWith(serial);
+}
+
 /** Whether this serial node belongs to this USB device. */
 export function nodeBelongsTo(node: IoregSerialNode, device: UsbTreeDevice): boolean {
   if (node.vendorId && node.productId && device.vendorId && device.productId) {
@@ -369,7 +393,7 @@ export function nodeBelongsTo(node: IoregSerialNode, device: UsbTreeDevice): boo
   const serial = device.serialNumber;
   // Bridge chips put their USB serial number straight into the node name:
   // /dev/cu.usbserial-0001, /dev/cu.wchusbserial14330, /dev/cu.SLAB_USBtoUART.
-  if (serial && serial.length >= 3 && callout.includes(serial.toLowerCase())) return true;
+  if (serial && serialNamesNode(callout, serial.toLowerCase())) return true;
   const tag = locationTag(device.locationId);
   return tag !== undefined && isUsbmodemAt(callout, tag);
 }

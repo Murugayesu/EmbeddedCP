@@ -261,8 +261,11 @@ and `newgrp` in a terminal does not change it. Confirm with `id`. See
 
 `packaging/linux/99-embedded-mcp.rules` in this repository has rules for the devices this
 server works with. They are for boards and probes that need more than the serial group.
-The [folder's README](../../packaging/linux/README.md) lists the devices. These rules have
-not yet been loaded on a real Linux machine.
+The [folder's README](../../packaging/linux/README.md) lists the devices. Each is matched by
+an exact vendor and product id, and `hidraw` is limited to ST-Link, J-Link and DAPLink
+probes, so these rules do not open up unrelated devices such as keyboards. A board whose
+product id is not listed gets no rule; the README shows the one line to add. These rules
+have not yet been loaded on a real Linux machine.
 
 Run this from the root of a clone. The npm package also includes `packaging/linux`, so
 after a global install, once published, run it from `$(npm root -g)/embedded-mcp`:
