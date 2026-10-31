@@ -163,6 +163,20 @@ findings are listed here with what was done about them.
 | 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | 0 critical. **1 high**: `packaging/linux/99-embedded-mcp.rules` grants seat users `hidraw` access on vendor-only matches (keystroke-capture surface). **10 medium**: Pico UF2 and CircuitPython volume copies follow symlinks on non-FAT volumes (M1, M2); `mpy_run` arbitrary code at tier `normal` (M3); shared 1777 `/tmp` lock dir allows a local DoS and symlink tricks (M4); `github-release` and `mcp-registry` jobs lack `environment: release` (M5); `npx` mcpb tree unlocked in the release job (M6); secret/history scanner fails open (M7); deploy trees copy symlink targets past the dotfile check (M8); `rpi_deploy` can plant `~/bin` executables (M9); PlatformIO `lib_deps` git specs run host code at tier `none` (M10). 10 low, 6 info. **No argv injection anywhere**; the ProcessRunner/argv rule holds in every adapter. Fixes assigned 2 Nov: H1, M4-M7, L3-L6, L10 to Nala (round 5); M1-M3, M8-M10, L1, L7-L9 to the adapter agent (round 4); L2 to Timon (round 5). Nothing ships before these land. |
 | 2 Nov | `test/hil-campaigns` (Timon round 4, 200df2f) | 0 high. 2 medium: a non-XIAO second board got a real upload after only a port-exists check; `303a:1001` is every native-USB Espressif chip, so the erase suite never confirmed a C3. 1 medium pre-existing: the echo suite had no FQBN gate. 4 low. All fixed in bac6748 and fce241a (identity map for FQBN2, `esp_chip_info` target check before any XIAO write, echo suite identity-gated, bridge vendors need an AVR named by arduino-cli, probe bound to the port's serial, per-suite unit guards). Merged at fa8b82d; 4,257 tests, 12 MCP. |
 
+## Decisions taken for push day (2 Nov, for the owner to confirm)
+
+- The history is rewritten once more before the first push, to remove two headset model
+  names that an arduino-cli capture carried in older commits (low sensitivity, product
+  names); the tree is already clean. Preflight's history scan is the gate.
+- One full CI run on a private repository first (estimated $8-14 of Actions minutes on a
+  free plan; all six runner labels work privately). Rulesets, environments, vulnerability
+  reporting and npm provenance need the repository public, so no tag before going public.
+- Dependabot stays at `open-pull-requests-limit: 0` during the private phase, raised after.
+- At tag time the `[Unreleased]` notes fold into `[0.1.0]` with the tag date; the version
+  stays 0.1.0 because nothing was ever published.
+- `.github/FIRST-PUSH.md` (Nala, round 4) is the ordered checklist; `node scripts/set-owner.mjs <owner>`
+  fills every placeholder and runs preflight.
+
 ## Next steps, in order
 
 1. Record the two security reviews here; fix anything high or critical before merging the
