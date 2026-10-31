@@ -266,6 +266,44 @@ describe('refusing to release', () => {
     expect(output).toContain(`REFUSED [repository] ${manifestFile} has no "repository"`);
   });
 
+  it.each([
+    ['a Cyrillic look-alike owner', 'https://github.com/\u0430cme/embedded-mcp.git'],
+    ['a percent-encoded owner', 'https://github.com/%61cme/embedded-mcp.git'],
+    ['a host that only ends in github.com', 'https://notgithub.com/acme/embedded-mcp.git'],
+    ['a subdomain of github.com', 'https://evil.github.com/acme/embedded-mcp.git'],
+    ['an owner with a trailing hyphen', 'https://github.com/acme-/embedded-mcp.git'],
+  ])('refuses %s, in package.json and the manifest alike', (_name, url) => {
+    write(manifestFile, { ...manifest, repository: { type: 'git', url } });
+    expect(preflight().output).toContain(`${manifestFile} "repository" is not a real GitHub URL`);
+
+    write(manifestFile, manifest);
+    write('package.json', { ...releasable, repository: { type: 'git', url } });
+    const { status, output } = preflight();
+    expect(status).toBe(1);
+    expect(output).toContain('package.json "repository" is not a real GitHub URL');
+  });
+
+  it('accepts the spellings of a real address that a repository field uses', () => {
+    for (const url of [
+      'git+https://github.com/acme-tools/embedded-mcp.git',
+      'https://github.com/acme-tools/embedded-mcp',
+      'git@github.com:acme-tools/embedded-mcp.git',
+    ]) {
+      write(manifestFile, { ...manifest, repository: { type: 'git', url } });
+      expect(preflight().output).not.toContain('is not a real GitHub URL');
+    }
+  });
+
+  it.each([
+    ['repository.url', { repository: { url: 'https://github.com/OWNER/embedded-mcp' } }],
+    ['websiteUrl', { websiteUrl: 'https://OWNER.example' }],
+  ])('refuses a server.json whose %s still has the owner placeholder', (field, extra) => {
+    write('server.json', { name: releasable.mcpName, version: '1.2.3', packages: [], ...extra });
+    const { status, output } = preflight();
+    expect(status).toBe(1);
+    expect(output).toContain(`REFUSED [registry] server.json "${field}" still has the OWNER`);
+  });
+
   it('refuses a manifest repository that is not a GitHub URL, as it does for package.json', () => {
     write(manifestFile, { ...manifest, repository: { type: 'git', url: 'https://example.com/x' } });
     const { status, output } = preflight();

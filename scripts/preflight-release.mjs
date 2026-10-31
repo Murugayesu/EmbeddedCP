@@ -39,7 +39,16 @@ const CHANGELOG_TODO = 'TODO(integrator)';
 const SHEBANG = '#!/usr/bin/env node';
 const BIN = 'bin/embedded-mcp.js';
 const MANIFEST = 'packaging/mcpb/manifest.json';
-const REGISTRY_NAME = /^io\.github\.([A-Za-z0-9-]+)\/[a-zA-Z0-9._-]+$/;
+/**
+ * Plain ASCII on purpose. A wider match would accept a look-alike owner or a
+ * percent-encoded one, which reads as the real name in a diff and is not it.
+ */
+const GITHUB_LOGIN = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?';
+/** The lookbehind stops `notgithub.com` and `x.github.com` passing for GitHub. */
+const GITHUB_URL = new RegExp(
+  `(?<![A-Za-z0-9.-])github\\.com[/:](${GITHUB_LOGIN})\\/[^/]+?(?:\\.git)?\\/?$`,
+);
+const REGISTRY_NAME = new RegExp(`^io\\.github\\.(${GITHUB_LOGIN})\\/[a-zA-Z0-9._-]+$`);
 const MAX_REGISTRY_DESCRIPTION = 100;
 
 function readJson(root, file, report) {
@@ -52,7 +61,7 @@ function readJson(root, file, report) {
 }
 
 function githubOwner(url) {
-  return /github\.com[/:]([^/]+)\/[^/]+?(?:\.git)?\/?$/.exec(url)?.[1];
+  return GITHUB_URL.exec(url)?.[1];
 }
 
 function repositoryUrl(pkg) {
@@ -86,6 +95,19 @@ function checkRegistryName(pkg, server, report) {
       `server.json "name" still has the ${OWNER_PLACEHOLDER} placeholder. It must become ` +
         'io.github.<github-owner>/embedded-mcp.',
     );
+  }
+  const addresses = [
+    ['repository.url', server.repository?.url],
+    ['websiteUrl', server.websiteUrl],
+  ];
+  for (const [field, value] of addresses) {
+    if (typeof value === 'string' && value.includes(OWNER_PLACEHOLDER)) {
+      report.release(
+        'registry',
+        `server.json "${field}" still has the ${OWNER_PLACEHOLDER} placeholder. It must name ` +
+          'the real GitHub owner.',
+      );
+    }
   }
   if (!pkg.mcpName) {
     report.release(
