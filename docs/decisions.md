@@ -290,3 +290,46 @@ dangerous to get wrong from a forum post.
 **Verified:** OpenOCD's interface and target names by parsing config only, and the Tcl
 injection by replaying the `program` proc's lines in the real interpreter. `program` has
 never completed against a chip, and probe-rs has never been run here.
+
+## 17. The dashboard reads by cursor and listens only for wake-ups
+
+Dated 2026-11-01.
+
+A chart has to stream, and MCP tools cannot, so the server serves a page of its own. It uses
+`node:http` and Server-Sent Events with no new dependency, and the chart is canvas in one string
+in the bundle, because users may be offline.
+
+`TelemetrySource.subscribe` carries no position a client could resume from, so forwarding its
+samples could not close the gap between a page's snapshot and its stream, or survive a reconnect.
+Samples therefore always go through cursored `read()`, and an update only says that something
+changed. The same choice gives backpressure for free: a slow page falls behind in the source's
+buffer, and the server holds no samples per client.
+
+Lines are the exception. The dashboard holds one subscription per session, from `start` to
+`stop`, feeding a numbered ring of the last 2000 lines, and ignores the lines `read()` also
+returns so that none can appear twice. A boot message stays visible however many samples follow
+it, and because the ring belongs to the session rather than the page, a reload or a late page
+still sees what was printed while nothing was connected.
+
+The token is in the URL path, so a page needs no cookie or login, and it is why the page sets
+`Referrer-Policy: no-referrer`. The Host check is there for DNS rebinding. The token alone does
+not protect against that if it leaks, and the check costs one comparison.
+
+`openBrowser` gives the launcher a single-use link rather than the real URL, because a process's
+arguments are readable by other users, and on Linux the browser keeps them for as long as it
+runs. The checks run before the link is spent, so a stray request cannot leave the opened browser
+with a 404. A local user who reads the link and wins the race to it can still get in. That window
+closes in the moment the browser loads the page, and is stated where a user will read it.
+
+The tool has one name and three actions of different risk, so `tierForCall` picks the gate for
+each call. Two tools would have cost a slot in a list some clients cap, and a check inside the
+handler would have been a second copy of the gate.
+
+Starting the dashboard also starts parsing if nothing else has, because `subscribe` creates a
+pipeline without a parser, and a page on it would wait forever without saying why. It checks
+first, because starting again with default options would discard a parser the user forced.
+
+**Verified:** the page ran in headless Chrome 156 and Edge 148 on macOS against the real session
+manager, `TelemetryHub` and server, with a scripted serial backend, from live to session closed,
+with no console or CSP errors. It has not run on a real board. Safari and opening a browser on
+Windows and Linux are `[R]`.

@@ -9,6 +9,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `telemetry_dashboard`: a live chart of a serial session, served to the browser from
+  `127.0.0.1` behind a per-start token, with no external assets. The confirmation gate can now
+  differ per call, so `start` needs `confirm: true` while `stop` and `status` do not. 58 tools.
 - Verified on hardware on macOS, 1 Nov 2026: `esp_flash`, `esp_erase_flash`, `esp_chip_info`,
   `pio_upload`, `mpy_info`, `mpy_ls`, `mpy_run` and `mpy_put` on a Seeed XIAO ESP32-C3, and
   `arduino_upload` and `pio_upload` on an Arduino UNO R3, with both boards attached at once.
@@ -17,7 +20,7 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
   `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
-  scripted serial backend, never on a board. 57 tools.
+  scripted serial backend, never on a board.
 - Telemetry reads trailing units such as `temp:21.5C`, `v=3.3V` and `12.5 ms`, and reports them
   per channel in `units`. Units come from a fixed list, so `12345 bytes` stays a log line.
 

@@ -1,6 +1,6 @@
 # Tools
 
-The server has 57 tools. Twelve are always on. The rest belong to an adapter, and
+The server has 58 tools. Thirteen are always on. The rest belong to an adapter, and
 `EMBEDDED_MCP_ADAPTERS` chooses which adapters load. Every adapter's tools are registered
 whether or not its toolchain is installed: a tool with a missing toolchain returns install
 steps rather than disappearing.
@@ -55,6 +55,34 @@ tool, and the exceptions.
 | `telemetry_export` | `local` | Writes the retained samples to a `.csv` file inside a project directory. Refuses to overwrite an existing file. |
 
 Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
+
+## Telemetry dashboard
+
+| Tool | Tier | What it does |
+| --- | --- | --- |
+| `telemetry_dashboard` | `local` for `start`, `none` for `stop` and `status` | Serves a live chart of an open session in the browser and returns its URL. |
+
+An assistant cannot draw a live chart in chat, so this tool serves one. Call it with `action`:
+
+- `start` needs a `sessionId` and `confirm: true`. It begins parsing if `telemetry_start` has not,
+  and leaves a running parser alone, so options you set there are kept. It returns the URL, and
+  also opens the default browser if you pass `openBrowser: true`. If the browser cannot be opened,
+  the tool still succeeds and returns the URL to open by hand.
+- `status` lists each session's URL and how many pages are connected.
+- `stop` stops the server and ends every link.
+
+The page plots each channel on one auto-scaling axis, with pause and resume, a toggle per channel,
+a 10 s, 1 min or all window, the current value of each channel and CSV download. Beneath the
+chart it shows the lines that did not parse as numbers, such as boot messages. It is not the full
+serial log: read that with `serial_read`. The page keeps the latest 200,000 samples and works
+offline. It stops itself after ten minutes with no page connected, and keeping a page open
+counts as using the session, so the idle sweep leaves that session open.
+See [Safety](../README.md#the-telemetry-dashboard) for how it is protected.
+
+A board that prints each reading on its own line, such as `temp:21` then `hum:40`, draws as joined
+lines, because a line that lacks a channel is not a fault. Auto-detection needs two consecutive
+lines of one shape, though, so if a board alternates from its first line the chart stays on
+"Waiting for numeric data". Call `telemetry_start` with `parser: "labelled"` first.
 
 ## Arduino
 

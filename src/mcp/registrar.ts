@@ -56,6 +56,14 @@ export interface ToolDefinition<TInput extends z.ZodObject, TData> {
    */
   output?: z.ZodType;
   destructive?: DestructiveTier;
+  /**
+   * The tier the confirmation gate applies to one call. `destructive` still
+   * decides the schema and annotations; this exists for a tool whose actions
+   * differ in risk, such as a status query that shares a name with a start.
+   */
+  tierForCall?: (args: z.infer<TInput>) => DestructiveTier;
+  /** Replaces the default hint in CONFIRMATION_REQUIRED when that one would be untrue. */
+  confirmHint?: string;
   annotations?: ToolAnnotationHints;
   maxResultChars?: number;
   /**
@@ -154,7 +162,7 @@ export function createRegistrar(options: RegistrarOptions): ToolRegistrar {
       const tier = def.destructive ?? 'none';
       const maxChars =
         def.maxResultChars ?? config.limits.maxResultChars ?? DEFAULT_MAX_RESULT_CHARS;
-      const inputSchema = extendForTier(def.input, tier);
+      const inputSchema = extendForTier(def.input, tier, def.confirmHint);
       const outputSchema = envelopeSchema(def.output);
       const annotations = annotationsFor(tier, def.annotations);
 
@@ -192,7 +200,13 @@ export function createRegistrar(options: RegistrarOptions): ToolRegistrar {
           };
 
           try {
-            requireConfirmation(def.name, tier, config, args);
+            requireConfirmation(
+              def.name,
+              def.tierForCall ? def.tierForCall(args) : tier,
+              config,
+              args,
+              def.confirmHint,
+            );
             const data = await def.handler(args, ctx);
             toolLogger.debug('tool completed', { durationMs: Date.now() - started });
             return okResult(def.summarize(data), data, { maxChars });
@@ -242,14 +256,20 @@ function assertName(name: string, allowedPrefixes?: readonly string[]): void {
  * Doing this centrally means a new destructive tool cannot forget to offer a
  * dry run, and that the confirmation flag is spelled the same everywhere.
  */
-function extendForTier<T extends z.ZodObject>(schema: T, tier: DestructiveTier): z.ZodObject {
+function extendForTier<T extends z.ZodObject>(
+  schema: T,
+  tier: DestructiveTier,
+  confirmHint?: string,
+): z.ZodObject {
   if (tier === 'none') return schema;
   if (tier === 'local') {
     return schema.extend({
       confirm: z
         .boolean()
         .optional()
-        .describe('Must be true to proceed. This changes installed software or project files.'),
+        .describe(
+          `Must be true to proceed. ${confirmHint ?? 'This changes installed software or project files.'}`,
+        ),
     });
   }
   const dryRun = z
@@ -307,6 +327,7 @@ function requireConfirmation(
   tier: DestructiveTier,
   config: Config,
   args: { confirm?: boolean; dryRun?: boolean },
+  confirmHint?: string,
 ): void {
   if (args.dryRun === true) return;
 
@@ -322,9 +343,10 @@ function requireConfirmation(
     `\`${name}\` needs explicit confirmation before it runs.`,
     {
       hint:
-        tier === 'high'
+        confirmHint ??
+        (tier === 'high'
           ? 'This erases or overwrites device memory and cannot be undone.'
-          : 'This changes installed software or project files.',
+          : 'This changes installed software or project files.'),
       remediation: [
         'Show the user what this will do, then call the tool again with confirm: true.',
         ...(tier === 'high' || tier === 'normal'
