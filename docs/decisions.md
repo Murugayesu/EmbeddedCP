@@ -319,5 +319,11 @@ The tool has one name and three actions of different risk, so `tierForCall` pick
 each call. Two tools would have cost a slot in a list some clients cap, and a check inside the
 handler would have been a second copy of the gate.
 
-**Verified:** see the tests in `test/unit/core/dashboard/`. Windows and Linux browser opening are
-`[R]`.
+Starting the dashboard also starts parsing if nothing else has, because `subscribe` creates a
+pipeline without a parser, and a page on it would wait forever without saying why. It checks
+first, because starting again with default options would discard a parser the user forced.
+
+**Verified:** the page ran in headless Chrome 156 and Edge 148 on macOS against the real session
+manager, `TelemetryHub` and server, with a scripted serial backend, from live to session closed,
+with no console or CSP errors. It has not run on a real board. Safari and opening a browser on
+Windows and Linux are `[R]`.

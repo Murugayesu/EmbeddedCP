@@ -79,6 +79,11 @@ offline. It stops itself after ten minutes with no page connected, and keeping a
 counts as using the session, so the idle sweep leaves that session open.
 See [Safety](../README.md#the-telemetry-dashboard) for how it is protected.
 
+A board that prints each reading on its own line, such as `temp:21` then `hum:40`, draws as joined
+lines, because a line that lacks a channel is not a fault. Auto-detection needs two consecutive
+lines of one shape, though, so if a board alternates from its first line the chart stays on
+"Waiting for numeric data". Call `telemetry_start` with `parser: "labelled"` first.
+
 ## Arduino
 
 Adapter id `arduino`. Needs arduino-cli.
