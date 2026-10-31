@@ -46,12 +46,18 @@ afterEach(async () => {
 });
 
 async function rig(
-  opts: { capacity?: number; maxQueueBytes?: number; label?: string; forced?: boolean } = {},
+  opts: {
+    capacity?: number;
+    maxQueueBytes?: number;
+    label?: string;
+    forced?: boolean;
+    idleTtlMs?: number;
+  } = {},
 ) {
   let clock = START;
   const backend = new FakeSerialBackend();
   const sessions = new SerialSessionManager({
-    config: ConfigSchema.parse({ serial: { idleTtlMs: 10_000 } }),
+    config: ConfigSchema.parse({ serial: { idleTtlMs: opts.idleTtlMs ?? 10_000 } }),
     logger: silentLogger(),
     backends: [backend],
     now: () => clock,
@@ -284,6 +290,7 @@ describe('the reserved header', () => {
         return () => undefined;
       },
       status: () => ({ channels: [] }),
+      touch: () => undefined,
     } as unknown as RecorderDeps['telemetry'];
     const recorders = new TelemetryRecorders({
       telemetry,
@@ -335,6 +342,7 @@ describe('the reserved header', () => {
     const telemetry = {
       subscribe: () => () => undefined,
       status: () => ({ channels: huge }),
+      touch: () => undefined,
     } as unknown as RecorderDeps['telemetry'];
     const recorders = new TelemetryRecorders({
       telemetry,
@@ -770,5 +778,66 @@ describe('a stop that arrives while the file is being created', () => {
     expect(stopped?.state).toBe('finished');
     expect(r.recorders.active(r.id)).toBeUndefined();
     expect(r.reports).toHaveLength(1);
+  });
+});
+
+describe('a recording nobody is reading', () => {
+  const MINUTE = 60_000;
+  // The real window, driven by an injected clock, with the sweep run by hand as the
+  // timer would. Nothing here reads the session, which is the whole point.
+  const IDLE = 10 * MINUTE;
+
+  it('outlasts the idle window while the board is talking, then ends when it stops', async () => {
+    const r = await rig({ idleTtlMs: IDLE });
+    r.hub.start(r.id);
+    await r.recorders.start(r.id, dir);
+    const seen: Record<number, unknown> = {};
+
+    for (let second = 30; second <= 15 * 60; second += 30) {
+      r.advance(30_000);
+      r.emit(`a:${second}\nb:${second}\n`);
+      await r.sessions.sweepIdle();
+      if (second % (5 * 60) === 0) {
+        seen[second / 60] = [r.sessions.list()[0]?.state, r.recorders.status(r.id)?.state];
+      }
+    }
+    expect(seen).toEqual({
+      5: ['open', 'recording'],
+      10: ['open', 'recording'],
+      15: ['open', 'recording'],
+    });
+
+    r.advance(IDLE + MINUTE);
+    await r.sessions.sweepIdle();
+    await until(() => r.recorders.status(r.id)?.state === 'finished');
+    expect(r.recorders.status(r.id)?.report).toBeDefined();
+    expect(r.reports).toHaveLength(1);
+  });
+
+  it('still lets a silent board be swept, and writes the report', async () => {
+    const r = await rig({ idleTtlMs: IDLE });
+    r.hub.start(r.id);
+    await r.recorders.start(r.id, dir);
+    r.emit('a:1\nb:1\na:2\nb:2\n');
+    await until(async () => (r.recorders.status(r.id)?.rows ?? 0) > 0);
+
+    r.advance(IDLE + MINUTE);
+    await r.sessions.sweepIdle();
+    await until(() => r.recorders.status(r.id)?.state === 'finished');
+    expect(r.recorders.status(r.id)?.report).toBeDefined();
+    expect(r.reports).toHaveLength(1);
+  });
+
+  it('survives its session being gone when it tries to keep it open', async () => {
+    const r = await rig();
+    r.hub.start(r.id);
+    await r.recorders.start(r.id, dir);
+    r.hub.touch = () => {
+      throw new Error('no such session');
+    };
+    r.emit('a:1\nb:1\n');
+    await until(async () => (r.recorders.status(r.id)?.rows ?? 0) > 0);
+    expect(r.recorders.status(r.id)?.state).toBe('recording');
+    await r.recorders.stop(r.id);
   });
 });
