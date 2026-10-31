@@ -7,7 +7,8 @@ Recorded for `arduino_chip_info` (src/adapters/arduino/chip, tools/chip-info.ts)
 - arduino-cli `1.5.1`, core `arduino:avr` 1.8.6
 - Windows 11 Pro 22621
 - Redacted: the Windows user name is `<USER>`. The real one contains a space,
-  which the tests keep exercising through their own temp paths.
+  which the tests keep exercising through their own temp paths. E-mail addresses in
+  the `arduino-cli-board-details-*.json` files are `[address removed]`.
 
 No board was connected for any recording: the user's UNO was held by the
 Arduino IDE Serial Monitor, and `COM250` does not exist on the capture machine.

@@ -1,7 +1,8 @@
 # arduino-cli 1.5.1 on macOS
 
-Most files here are real captures with serial numbers redacted to `<SERIAL>`; names with
-`.synthetic` were not seen in the wild.
+Most files here are real captures with serial numbers redacted to `<SERIAL>` and e-mail
+addresses removed, or replaced with `[address removed]`; names with `.synthetic` were not
+seen in the wild.
 
 | File | What it is |
 | --- | --- |

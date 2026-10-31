@@ -4,7 +4,7 @@
       "library": {
         "name": "FS",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 File System",
         "category": "Data Storage",
         "architectures": [
@@ -30,7 +30,7 @@
       "library": {
         "name": "FS",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 File System",
         "category": "Data Storage",
         "architectures": [
@@ -121,8 +121,8 @@
     {
       "library": {
         "name": "ESP Insights",
-        "author": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
-        "maintainer": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
+        "author": "Sanket Wadekar",
+        "maintainer": "Sanket Wadekar",
         "sentence": "ESP Insights",
         "paragraph": "With this library you can remotely monitor your device error logs, Network variables, WiFi/Heap Metrics, and also custom variables / metrics.",
         "website": "https://insights.espressif.com",
@@ -151,8 +151,8 @@
     {
       "library": {
         "name": "ESP Insights",
-        "author": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
-        "maintainer": "Sanket Wadekar \u003csanket.wadekar@espressif.com\u003e",
+        "author": "Sanket Wadekar",
+        "maintainer": "Sanket Wadekar",
         "sentence": "ESP Insights",
         "paragraph": "With this library you can remotely monitor your device error logs, Network variables, WiFi/Heap Metrics, and also custom varibles / metrics.",
         "website": "https://insights.espressif.com",
@@ -182,7 +182,7 @@
       "library": {
         "name": "Preferences",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Provides friendly access to ESP32's Non-Volatile Storage",
         "category": "Data Storage",
         "architectures": [
@@ -210,7 +210,7 @@
       "library": {
         "name": "Preferences",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Provides friendly access to ESP32's Non-Volatile Storage",
         "category": "Data Storage",
         "architectures": [
@@ -236,7 +236,7 @@
       "release": {
         "author": "Volodymyr Shymanskyy",
         "version": "2.4.0",
-        "maintainer": "Volodymyr Shymanskyy \u003cvshymanskyi@gmail.com\u003e",
+        "maintainer": "Volodymyr Shymanskyy",
         "sentence": "Preferences library for ESP8266, RP2040, Realtek Ameba and Particle Gen3. Compatible with ESP32 API.",
         "website": "https://github.com/vshymanskyy/Preferences",
         "category": "Data Storage",
@@ -252,7 +252,7 @@
       "library": {
         "name": "Wire",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Allows the communication between devices or sensors connected via Two Wire Interface Bus. For esp8266 boards.",
         "website": "http://arduino.cc/en/Reference/Wire",
         "category": "Signal Input/Output",
@@ -282,7 +282,7 @@
       "library": {
         "name": "Wire",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Allows the communication between devices or sensors connected via Two Wire Interface Bus. For esp8266 boards.",
         "website": "http://arduino.cc/en/Reference/Wire",
         "category": "Signal Input/Output",
@@ -312,7 +312,7 @@
       "library": {
         "name": "Wire",
         "author": "Arduino",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "This library allows you to communicate with I2C and Two Wire Interface devices.",
         "paragraph": "It allows the communication with I2C devices like temperature sensors, realtime clocks and many others using SDA (Data Line) and SCL (Clock Line).",
         "website": "http://www.arduino.cc/en/Reference/Wire",
@@ -347,7 +347,7 @@
       "library": {
         "name": "I2S",
         "author": "Tomas Pilny",
-        "maintainer": "Tomas Pilny \u003ctomas.pilny@espressif.com\u003e",
+        "maintainer": "Tomas Pilny",
         "sentence": "Enables the communication with devices that use the Inter-IC Sound (I2S) Bus. Specific implementation for ESP.",
         "website": "http://www.arduino.cc/en/Reference/I2S",
         "category": "Communication",
@@ -377,8 +377,8 @@
     {
       "library": {
         "name": "ESP RainMaker",
-        "author": "Sweety Mhaiske \u003cswiti.mhaiske@espressif.com\u003e",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "author": "Sweety Mhaiske",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP RainMaker Support",
         "paragraph": "With this library you can build connected devices and access them via phone apps without having to manage the infrastructure.",
         "website": "https://rainmaker.espressif.com",
@@ -418,7 +418,7 @@
       "library": {
         "name": "SD",
         "author": "Arduino, SparkFun",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "Enables reading and writing on SD cards. For all Arduino boards.",
         "paragraph": "Once an SD memory card is connected to the SPI interfare of the Arduino board you are enabled to create files and read/write on them. You can also move through directories on the SD card.",
         "website": "http://www.arduino.cc/en/Reference/SD",
@@ -450,7 +450,7 @@
       "library": {
         "name": "SD",
         "author": "Arduino, SparkFun",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "Enables reading and writing on SD cards. For all Arduino boards.",
         "paragraph": "Once an SD memory card is connected to the SPI interfare of the Arduino board you are enabled to create files and read/write on them. You can also move through directories on the SD card.",
         "website": "http://www.arduino.cc/en/Reference/SD",
@@ -519,7 +519,7 @@
       "library": {
         "name": "ESP32",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 sketches examples",
         "category": "Other",
         "architectures": [
@@ -607,7 +607,7 @@
       "library": {
         "name": "ESP32",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 sketches examples",
         "category": "Other",
         "architectures": [
@@ -678,7 +678,7 @@
       "library": {
         "name": "Ethernet",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables network connection (local and Internet) using the ESP32 Ethernet.",
         "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through Ethernet. The IP address can be assigned statically or through a DHCP. The library can also manage DNS.",
         "category": "Communication",
@@ -709,8 +709,8 @@
     {
       "library": {
         "name": "WiFiProv",
-        "author": "Switi Mhaiske \u003csweetymhaiske@gmail.com\u003e",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "author": "Switi Mhaiske",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables provisioning.",
         "paragraph": "With this library you can perform provisioning on esp32 via SoftAP or BLE.",
         "category": "Uncategorized",
@@ -737,8 +737,8 @@
     {
       "library": {
         "name": "WiFiProv",
-        "author": "Switi Mhaiske \u003csweetymhaiske@gmail.com\u003e",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "author": "Switi Mhaiske",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables provisioning.",
         "paragraph": "With this library you can perform provisioning on esp32 via SoftAP or BLE.",
         "category": "Uncategorized",
@@ -800,7 +800,7 @@
       "library": {
         "name": "DNSServer",
         "author": "Kristijan Novoselić",
-        "maintainer": "Kristijan Novoselić, \u003ckristijan.novoselic@gmail.com\u003e",
+        "maintainer": "Kristijan Novoselić",
         "sentence": "A simple DNS server for ESP32.",
         "paragraph": "This library implements a simple DNS server.",
         "category": "Communication",
@@ -828,7 +828,7 @@
       "library": {
         "name": "DNSServer",
         "author": "Kristijan Novoselić",
-        "maintainer": "Kristijan Novoselić, \u003ckristijan.novoselic@gmail.com\u003e",
+        "maintainer": "Kristijan Novoselić",
         "sentence": "A simple DNS server for ESP32.",
         "paragraph": "This library implements a simple DNS server.",
         "category": "Communication",
@@ -888,8 +888,8 @@
     {
       "library": {
         "name": "NetBIOS",
-        "author": "Pablo@xpablo.cz",
-        "maintainer": "Hristo Gochkov\u003christo@espressif.com\u003e",
+        "author": "[address removed]",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables NBNS (NetBIOS) name resolution.",
         "paragraph": "With this library you can connect to your ESP from Windows using a short name",
         "website": "http://www.xpablo.cz/?p=751#more-751",
@@ -917,8 +917,8 @@
     {
       "library": {
         "name": "NetBIOS",
-        "author": "Pablo@xpablo.cz",
-        "maintainer": "Hristo Gochkov\u003christo@espressif.com\u003e",
+        "author": "[address removed]",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables NBNS (NetBIOS) name resolution.",
         "paragraph": "With this library you can connect to your ESP from Windows using a short name",
         "website": "http://www.xpablo.cz/?p=751#more-751",
@@ -947,7 +947,7 @@
       "library": {
         "name": "SPI",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus. For all Arduino boards, BUT Arduino DUE.",
         "website": "http://arduino.cc/en/Reference/SPI",
         "category": "Signal Input/Output",
@@ -975,7 +975,7 @@
       "library": {
         "name": "SPI",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus. For all Arduino boards, BUT Arduino DUE.",
         "website": "http://arduino.cc/en/Reference/SPI",
         "category": "Signal Input/Output",
@@ -1003,7 +1003,7 @@
       "library": {
         "name": "SPI",
         "author": "Arduino",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "Enables the communication with devices that use the Serial Peripheral Interface (SPI) Bus.",
         "paragraph": "SPI is a synchronous serial data protocol used by microcontrollers for communicating with one or more peripheral devices quickly over short distances. It uses three lines common to all devices (MISO, MOSI and SCK) and one specific for each device.",
         "website": "http://www.arduino.cc/en/Reference/SPI",
@@ -1064,7 +1064,7 @@
       "library": {
         "name": "WiFi",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables network connection (local and Internet) using the ESP32 built-in WiFi.",
         "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through WiFi. The shield can connect either to open or encrypted networks. The IP address can be assigned statically or through a DHCP. The library can also manage DNS.",
         "category": "Communication",
@@ -1123,7 +1123,7 @@
       "library": {
         "name": "WiFi",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables network connection (local and Internet) using the ESP32 built-in WiFi.",
         "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through WiFi. The shield can connect either to open or encrypted networks. The IP address can be assigned statically or through a DHCP. The library can also manage DNS.",
         "category": "Communication",
@@ -1177,8 +1177,8 @@
     {
       "library": {
         "name": "ESP32 BLE Arduino",
-        "author": "Neil Kolban \u003ckolban1@kolban.com\u003e",
-        "maintainer": "Dariusz Krempa \u003cesp32@esp32.eu.org\u003e",
+        "author": "Neil Kolban",
+        "maintainer": "Dariusz Krempa",
         "sentence": "BLE functions for ESP32",
         "paragraph": "This library provides an implementation Bluetooth Low Energy support for the ESP32 using the Arduino platform.",
         "website": "https://github.com/nkolban/ESP32_BLE_Arduino",
@@ -1254,7 +1254,7 @@
       "library": {
         "name": "ESPmDNS",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 mDNS Library",
         "category": "Communication",
         "architectures": [
@@ -1282,7 +1282,7 @@
       "library": {
         "name": "ESPmDNS",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 mDNS Library",
         "category": "Communication",
         "architectures": [
@@ -1310,7 +1310,7 @@
       "library": {
         "name": "FFat",
         "author": "Hristo Gochkov, Ivan Grokhtkov, Larry Bernstone",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 FAT on Flash File System",
         "category": "Data Storage",
         "architectures": [
@@ -1338,7 +1338,7 @@
       "library": {
         "name": "FFat",
         "author": "Hristo Gochkov, Ivan Grokhtkov, Larry Bernstone",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 FAT on Flash File System",
         "category": "Data Storage",
         "architectures": [
@@ -1366,7 +1366,7 @@
       "library": {
         "name": "PPP",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables network connection using GSM Modem.",
         "paragraph": "With this library you can instantiate Servers, Clients and send/receive UDP packets through GSM Modem.",
         "category": "Communication",
@@ -1395,7 +1395,7 @@
       "library": {
         "name": "SimpleBLE",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Provides really simple BLE advertizer with just on and off",
         "category": "Communication",
         "architectures": [
@@ -1422,7 +1422,7 @@
       "library": {
         "name": "SimpleBLE",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Provides really simple BLE advertizer with just on and off",
         "category": "Communication",
         "architectures": [
@@ -1449,7 +1449,7 @@
       "library": {
         "name": "Ticker",
         "author": "Bert Melis",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Allows to call functions with a given interval.",
         "category": "Timing",
         "architectures": [
@@ -1476,7 +1476,7 @@
       "release": {
         "author": "Stefan Staub",
         "version": "4.4.0",
-        "maintainer": "Stefan Staub \u003cemail@domain.com\u003e",
+        "maintainer": "Stefan Staub",
         "sentence": "A library for creating Tickers which can call repeating functions. Replaces delay() with non-blocking functions.",
         "paragraph": "The Arduino Ticker Library allows you to create easily Ticker callbacks, which can call a function in a predetermined interval. You can change the number of repeats of the callbacks, if repeats is 0 the ticker runs in endless mode. Works like a \"thread\", where a secondary function will run when necessary. The library use no interupts of the hardware timers and works with the micros() / millis() function. You are not (really) limited in the number of Tickers.",
         "website": "https://github.com/sstaub/Ticker",
@@ -1493,7 +1493,7 @@
       "library": {
         "name": "Ticker",
         "author": "Bert Melis",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Allows to call functions with a given interval.",
         "category": "Timing",
         "architectures": [
@@ -1519,7 +1519,7 @@
       "release": {
         "author": "Stefan Staub",
         "version": "4.4.0",
-        "maintainer": "Stefan Staub \u003cemail@domain.com\u003e",
+        "maintainer": "Stefan Staub",
         "sentence": "A library for creating Tickers which can call repeating functions. Replaces delay() with non-blocking functions.",
         "paragraph": "The Arduino Ticker Library allows you to create easily Ticker callbacks, which can call a function in a predetermined interval. You can change the number of repeats of the callbacks, if repeats is 0 the ticker runs in endless mode. Works like a \"thread\", where a secondary function will run when necessary. The library use no interupts of the hardware timers and works with the micros() / millis() function. You are not (really) limited in the number of Tickers.",
         "website": "https://github.com/sstaub/Ticker",
@@ -1536,7 +1536,7 @@
       "library": {
         "name": "Update",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 Sketch Update Library",
         "category": "Other",
         "architectures": [
@@ -1569,7 +1569,7 @@
       "library": {
         "name": "Update",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 Sketch Update Library",
         "category": "Other",
         "architectures": [
@@ -1599,7 +1599,7 @@
       "library": {
         "name": "WebServer",
         "author": "Ivan Grokhotkov",
-        "maintainer": "Ivan Grokhtkov \u003civan@esp8266.com\u003e",
+        "maintainer": "Ivan Grokhtkov",
         "sentence": "Simple web server library",
         "paragraph": "The library supports HTTP GET and POST requests, provides argument parsing, handles one client at a time.",
         "category": "Communication",
@@ -1645,7 +1645,7 @@
       "library": {
         "name": "WebServer",
         "author": "Ivan Grokhotkov",
-        "maintainer": "Ivan Grokhtkov \u003civan@esp8266.com\u003e",
+        "maintainer": "Ivan Grokhtkov",
         "sentence": "Simple web server library",
         "paragraph": "The library supports HTTP GET and POST requests, provides argument parsing, handles one client at a time.",
         "category": "Communication",
@@ -1685,7 +1685,7 @@
       "library": {
         "name": "ArduinoOTA",
         "author": "Ivan Grokhotkov and Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables Over The Air upgrades, via wifi and espota.py UDP request/TCP download.",
         "paragraph": "With this library you can enable your sketch to be upgraded over network. Includes mdns announces to get discovered by the arduino IDE.",
         "category": "Communication",
@@ -1713,7 +1713,7 @@
       "library": {
         "name": "ArduinoOTA",
         "author": "Ivan Grokhotkov and Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "Enables Over The Air upgrades, via wifi and espota.py UDP request/TCP download.",
         "paragraph": "With this library you can enable your sketch to be upgraded over network. Includes mdns anounces to get discovered by the arduino IDE.",
         "category": "Communication",
@@ -1862,7 +1862,7 @@
       "library": {
         "name": "Networking",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "General network management library.",
         "paragraph": "This library holds all common functionality of the different network interfaces.",
         "category": "Communication",
@@ -1929,7 +1929,7 @@
       "library": {
         "name": "HID",
         "author": "Arduino",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "Module for PluggableUSB infrastructure. Exposes an API for devices like Keyboards, Mice and Gamepads.",
         "website": "http://www.arduino.cc/en/Reference/HID",
         "category": "Communication",
@@ -1954,7 +1954,7 @@
       "library": {
         "name": "SoftwareSerial",
         "author": "Arduino",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "Enables serial communication on any digital pin.",
         "paragraph": "The SoftwareSerial library has been developed to allow serial communication on any digital pin of the board, using software to replicate the functionality of the hardware UART. It is possible to have multiple software serial ports with speeds up to 115200 bps.",
         "website": "http://www.arduino.cc/en/Reference/SoftwareSerial",
@@ -2100,7 +2100,7 @@
       "library": {
         "name": "OpenThread",
         "author": "Rodrigo Garcia | GitHub @SuGlider",
-        "maintainer": "Rodrigo Garcia \u003cRodrigo.Garcia@espressif.com\u003e",
+        "maintainer": "Rodrigo Garcia",
         "sentence": "Library for OpenThread Network on ESP32.",
         "paragraph": "This library is a wrapper for OpenThread CLI. It provides a simple way to interact with OpenThread Network.",
         "website": "https://github.com/espressif/arduino-esp32/",
@@ -2138,7 +2138,7 @@
       "library": {
         "name": "SPIFFS",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 SPIFFS File System",
         "category": "Data Storage",
         "architectures": [
@@ -2166,7 +2166,7 @@
       "library": {
         "name": "SPIFFS",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 SPIFFS File System",
         "category": "Data Storage",
         "architectures": [
@@ -2194,7 +2194,7 @@
       "library": {
         "name": "USB",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32S2 USB Library",
         "category": "Communication",
         "architectures": [
@@ -2248,7 +2248,7 @@
       "library": {
         "name": "USB",
         "author": "Hristo Gochkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32S2 USB Library",
         "category": "Communication",
         "architectures": [
@@ -2296,8 +2296,8 @@
     {
       "library": {
         "name": "BLE",
-        "author": "Neil Kolban \u003ckolban1@kolban.com\u003e",
-        "maintainer": "Dariusz Krempa \u003cesp32@esp32.eu.org\u003e",
+        "author": "Neil Kolban",
+        "maintainer": "Dariusz Krempa",
         "sentence": "BLE functions for ESP32",
         "paragraph": "This library provides an implementation Bluetooth Low Energy support for the ESP32 using the Arduino platform.",
         "website": "https://github.com/espressif/arduino-esp32/tree/master/libraries/BLE",
@@ -2343,7 +2343,7 @@
       "library": {
         "name": "EEPROM",
         "author": "Ivan Grokhotkov",
-        "maintainer": "Paolo Becchi \u003cpbecchi@aerobusiness.it\u003e",
+        "maintainer": "Paolo Becchi",
         "sentence": "Enables reading and writing data a sequential, addressable FLASH storage",
         "website": "http://arduino.cc/en/Reference/EEPROM",
         "category": "Data Storage",
@@ -2373,7 +2373,7 @@
       "library": {
         "name": "EEPROM",
         "author": "Ivan Grokhotkov",
-        "maintainer": "Paolo Becchi \u003cpbecchi@aerobusiness.it\u003e",
+        "maintainer": "Paolo Becchi",
         "sentence": "Enables reading and writing data a sequential, addressable FLASH storage",
         "website": "http://arduino.cc/en/Reference/EEPROM",
         "category": "Data Storage",
@@ -2403,7 +2403,7 @@
       "library": {
         "name": "EEPROM",
         "author": "Arduino, Christopher Andrews",
-        "maintainer": "Arduino \u003cinfo@arduino.cc\u003e",
+        "maintainer": "Arduino",
         "sentence": "Enables reading and writing to the permanent board storage.",
         "paragraph": "This library allows to read and write data in a memory type, the EEPROM, that keeps its content also when the board is powered off. The amount of EEPROM available depends on the microcontroller type.",
         "website": "http://www.arduino.cc/en/Reference/EEPROM",
@@ -2439,7 +2439,7 @@
       "library": {
         "name": "SD_MMC",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 SDMMC File System",
         "category": "Data Storage",
         "architectures": [
@@ -2469,7 +2469,7 @@
       "library": {
         "name": "SD_MMC",
         "author": "Hristo Gochkov, Ivan Grokhtkov",
-        "maintainer": "Hristo Gochkov \u003christo@espressif.com\u003e",
+        "maintainer": "Hristo Gochkov",
         "sentence": "ESP32 SDMMC File System",
         "category": "Data Storage",
         "architectures": [
