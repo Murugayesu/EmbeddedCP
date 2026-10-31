@@ -96,8 +96,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   reads merge commits, which it used to skip, and it also looks for GitLab tokens, JWTs,
   password assignments and bearer tokens.
 - Port locks: breaking a stale lock could delete one another process had just taken, leaving
-  two owners of one port. The file is now moved aside and checked first, and put back if it
-  was the newer lock. A relative `EMBEDDED_MCP_LOCK_DIR` is ignored with a warning, because it
+  two owners of one port. Creating and breaking a lock now take turns through a short-lived
+  file for each port, and a lock that was displaced anyway is put back, including on volumes
+  with no hard links. A relative `EMBEDDED_MCP_LOCK_DIR` is ignored with a warning, because it
   would mean a different folder to each process.
 - macOS: a USB device could stop the probe with a malformed character reference in one of
   its strings, or claim another board's port with a short serial number.

@@ -91,7 +91,7 @@ bundle holds the old history and stays private: keep it out of every repository.
 ```bash
 ORIGIN="$PWD"
 git bundle create ../embedded-mcp-before-rewrite.bundle --all
-git clone --no-local --single-branch --branch release/v0.1.0 . ../embedded-mcp-publish
+git clone --no-local --single-branch --no-tags --branch release/v0.1.0 . ../embedded-mcp-publish
 cd ../embedded-mcp-publish
 git remote remove origin
 git config user.name "$(git -C "$ORIGIN" config user.name)"
@@ -145,6 +145,10 @@ brackets. This also rewrites this file, so every later command becomes concrete.
 node scripts/set-owner.mjs <owner> && git commit -am "Set the GitHub owner"
 git show --stat
 ```
+
+A login that is also your first name is left out of the identity scan by design: it is
+in every address of the project, so it is public anyway. Your full email is still looked
+for, and so is any other name.
 
 It must end with `Nothing is still refused.` before the commit. It commits nothing by
 itself, which is why the commit is here, and the `&&` skips it if anything was refused.
@@ -354,8 +358,9 @@ Then, in Settings, follow the GitHub list in
 
 ## 10. Let Dependabot open pull requests, and run the matrix for free **[R]**
 
-`dependabot.yml` holds `open-pull-requests-limit: 0` until now, so it opened nothing while
-each run was billed. This removes that from both entries. The edit itself is **run** on
+`dependabot.yml` holds `open-pull-requests-limit: 0` until now, so version updates opened
+nothing while each run was billed. Security updates are separate: if you enabled them, they
+still open pull requests. This removes the limit from both entries. The edit itself is **run** on
 macOS. The push starts the first run on public runners, which covers any cell the
 allowance did not reach.
 
