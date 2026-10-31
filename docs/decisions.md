@@ -315,6 +315,12 @@ The token is in the URL path, so a page needs no cookie or login, and it is why 
 `Referrer-Policy: no-referrer`. The Host check is there for DNS rebinding. The token alone does
 not protect against that if it leaks, and the check costs one comparison.
 
+`openBrowser` gives the launcher a single-use link rather than the real URL, because a process's
+arguments are readable by other users, and on Linux the browser keeps them for as long as it
+runs. The checks run before the link is spent, so a stray request cannot leave the opened browser
+with a 404. A local user who reads the link and wins the race to it can still get in. That window
+closes in the moment the browser loads the page, and is stated where a user will read it.
+
 The tool has one name and three actions of different risk, so `tierForCall` picks the gate for
 each call. Two tools would have cost a slot in a list some clients cap, and a check inside the
 handler would have been a second copy of the gate.

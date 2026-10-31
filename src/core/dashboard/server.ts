@@ -38,6 +38,7 @@ import type {
 export const DEFAULT_IDLE_STOP_MS = 600_000;
 export const DEFAULT_HEARTBEAT_MS = 15_000;
 export const DEFAULT_POLL_MS = 1000;
+export const DEFAULT_LAUNCH_TTL_MS = 60_000;
 
 const HOST = '127.0.0.1';
 const SNAPSHOT_LINES = 2000;
@@ -49,6 +50,8 @@ const MIN_PUMP_GAP_MS = 33;
 const MAX_READS_PER_PUMP = 64;
 const RETRY_MS = 2000;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
+// Each openBrowser mints one, so only a loop could reach this; the map stays bounded.
+const MAX_LAUNCHES = 16;
 
 export interface DashboardServerDeps {
   source: TelemetrySource;
@@ -56,6 +59,12 @@ export interface DashboardServerDeps {
   idleStopMs?: number;
   heartbeatMs?: number;
   pollMs?: number;
+  launchTtlMs?: number;
+}
+
+interface Launch {
+  sessionId: string;
+  expiresAt: number;
 }
 
 export class DashboardServer implements DashboardControl {
@@ -64,6 +73,7 @@ export class DashboardServer implements DashboardControl {
   private readonly idleStopMs: number;
   private readonly heartbeatMs: number;
   private readonly pollMs: number;
+  private readonly launchTtlMs: number;
 
   private server: Server | undefined;
   private listening: Promise<void> | undefined;
@@ -72,6 +82,7 @@ export class DashboardServer implements DashboardControl {
   private generation = 0;
   private readonly feeds = new Map<string, Feed>();
   private readonly streams = new Set<ServerResponse>();
+  private readonly launches = new Map<string, Launch>();
   private idleTimer: NodeJS.Timeout | undefined;
 
   constructor(deps: DashboardServerDeps) {
@@ -80,6 +91,7 @@ export class DashboardServer implements DashboardControl {
     this.idleStopMs = deps.idleStopMs ?? DEFAULT_IDLE_STOP_MS;
     this.heartbeatMs = deps.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
     this.pollMs = deps.pollMs ?? DEFAULT_POLL_MS;
+    this.launchTtlMs = deps.launchTtlMs ?? DEFAULT_LAUNCH_TTL_MS;
   }
 
   async start(sessionId: string): Promise<DashboardSessionLink> {
@@ -111,6 +123,23 @@ export class DashboardServer implements DashboardControl {
     return this.link(sessionId);
   }
 
+  launchUrl(sessionId: string): string {
+    if (this.port === undefined || !this.feeds.has(sessionId)) {
+      throw new EmbeddedError('INVALID_ARGUMENT', `Session ${sessionId} is not on the dashboard.`, {
+        remediation: ['Start the dashboard for that session first.'],
+      });
+    }
+    const now = Date.now();
+    for (const [token, launch] of this.launches) {
+      if (launch.expiresAt <= now) this.launches.delete(token);
+    }
+    const oldest = this.launches.keys().next().value;
+    if (this.launches.size >= MAX_LAUNCHES && oldest !== undefined) this.launches.delete(oldest);
+    const token = randomBytes(24).toString('hex');
+    this.launches.set(token, { sessionId, expiresAt: now + this.launchTtlMs });
+    return `http://${HOST}:${this.port}/${token}/go`;
+  }
+
   async stop(): Promise<void> {
     this.generation++;
     const server = this.server;
@@ -119,6 +148,7 @@ export class DashboardServer implements DashboardControl {
     this.listening = undefined;
     this.token = undefined;
     this.port = undefined;
+    this.launches.clear();
     this.closeFeeds();
     this.disarmIdle();
     if (!server) return;
@@ -240,6 +270,10 @@ export class DashboardServer implements DashboardControl {
       return;
     }
     const parts = url.pathname.split('/');
+    if (parts.length === 3 && parts[2] === 'go') {
+      this.launch(parts[1] ?? '', req, res);
+      return;
+    }
     // ['', token, 's', id, route]
     const token = this.token;
     const supplied = parts[1] ?? '';
@@ -252,8 +286,7 @@ export class DashboardServer implements DashboardControl {
       respond(res, 404);
       return;
     }
-    const host = req.headers.host;
-    if (host !== `${HOST}:${this.port}` && host !== `localhost:${this.port}`) {
+    if (!this.isOwnHost(req)) {
       respond(res, 403);
       return;
     }
@@ -284,6 +317,41 @@ export class DashboardServer implements DashboardControl {
     } else {
       respond(res, 404);
     }
+  }
+
+  private isOwnHost(req: IncomingMessage): boolean {
+    const host = req.headers.host;
+    return host === `${HOST}:${this.port}` || host === `localhost:${this.port}`;
+  }
+
+  /**
+   * Spends a launch token and sends the browser to the real page.
+   *
+   * The checks come before the token is consumed, so a stray request cannot burn
+   * the link and leave the browser that was opened for it with a 404.
+   */
+  private launch(supplied: string, req: IncomingMessage, res: ServerResponse): void {
+    const token = [...this.launches.keys()].find((known) => safeEqual(supplied, known));
+    const launch = token === undefined ? undefined : this.launches.get(token);
+    if (token === undefined || !launch || this.token === undefined) {
+      respond(res, 404);
+      return;
+    }
+    if (launch.expiresAt <= Date.now()) {
+      this.launches.delete(token);
+      respond(res, 404);
+      return;
+    }
+    if (!this.isOwnHost(req)) {
+      respond(res, 403);
+      return;
+    }
+    if (req.method !== 'GET') {
+      respond(res, 405);
+      return;
+    }
+    this.launches.delete(token);
+    respond(res, 302, { location: `/${this.token}/s/${launch.sessionId}/` });
   }
 
   private snapshot(
@@ -484,11 +552,13 @@ interface ResponseOptions {
   type?: string;
   /** Present for HTML: the nonce the page's scripts and styles must carry. */
   csp?: string;
+  location?: string;
 }
 
 function respond(res: ServerResponse, status: number, options: ResponseOptions = {}): void {
   const headers: Record<string, string> = { ...SECURITY_HEADERS };
   if (options.type) headers['Content-Type'] = options.type;
+  if (options.location) headers.Location = options.location;
   if (options.csp) {
     const n = `'nonce-${options.csp}'`;
     headers['Content-Security-Policy'] =

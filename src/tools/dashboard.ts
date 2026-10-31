@@ -62,7 +62,9 @@ export function registerDashboardTools(reg: ToolRegistrar, deps: DashboardToolDe
       'a live chart in chat, so show the user the returned URL (start also opens it when ' +
       'openBrowser is true). The server listens on loopback only, behind a secret token in the ' +
       'URL, and no data leaves the machine. It stops itself when no page has been connected ' +
-      'for a while. action start needs a sessionId from serial_list and confirm: true, and ' +
+      'for a while. openBrowser hands the browser a single-use link that expires in 60 seconds, ' +
+      'because a command line can be read by other users; the returned URL is the real one, so ' +
+      'on a shared computer treat it as a password. action start needs a sessionId from serial_list and confirm: true, and ' +
       'begins parsing the session if telemetry_start has not; stop and status need no ' +
       'confirmation.',
     destructive: 'local',
@@ -108,7 +110,7 @@ export function registerDashboardTools(reg: ToolRegistrar, deps: DashboardToolDe
         url: link.url,
       };
       if (args.openBrowser === true) {
-        data.browser = await openInBrowser(link.url, {
+        data.browser = await openInBrowser(deps.dashboard.launchUrl(args.sessionId), {
           os: deps.os,
           runner: deps.runner,
           locate: deps.locate,

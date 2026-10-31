@@ -10,6 +10,7 @@ import { createFakeServer } from '../../helpers/fake-mcp-server.js';
 import { FakeProcessRunner } from '../../helpers/fake-runner.js';
 
 const URL_A = 'http://127.0.0.1:4821/abc123/s/s1/';
+const LAUNCH_URL = 'http://127.0.0.1:4821/def456/go';
 
 function fakeDashboard() {
   let running = false;
@@ -23,6 +24,7 @@ function fakeDashboard() {
       if (!sessions.some((s) => s.sessionId === sessionId)) sessions.push(link);
       return link;
     },
+    launchUrl: () => LAUNCH_URL,
     async stop() {
       calls.stop += 1;
       running = false;
@@ -109,6 +111,20 @@ describe('telemetry_dashboard', () => {
     expect(dash.calls.start).toEqual(['s1']);
   });
 
+  it('never gives the browser launcher the real URL, and still returns it as text', async () => {
+    const { tool, runner } = setup();
+    const result = await tool.call({
+      action: 'start',
+      sessionId: 'session-1',
+      confirm: true,
+      openBrowser: true,
+    });
+    const argv = runner.calls.flatMap((call) => call.args);
+    expect(argv).toContain(LAUNCH_URL);
+    expect(argv).not.toContain(URL_A);
+    expect(result.content[0]?.text).toContain(URL_A);
+  });
+
   it('begins parsing before it serves, so a page never waits on a stopped parser', async () => {
     const { tool, dash, captured } = setup();
     await tool.call({ action: 'start', sessionId: 'session-1', confirm: true });
@@ -158,7 +174,7 @@ describe('telemetry_dashboard', () => {
       confirm: true,
       openBrowser: true,
     });
-    expect(runner.calls[0]?.args).toEqual([URL_A]);
+    expect(runner.calls[0]?.args).toEqual([LAUNCH_URL]);
     expect((result.structuredContent as unknown as Structured).data?.browser?.opened).toBe(true);
   });
 

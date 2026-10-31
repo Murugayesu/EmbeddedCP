@@ -360,8 +360,10 @@ this process. The page and its data stay on your computer:
   server. Starting it needs `confirm: true`, because it opens a socket. `status` and `stop` do
   not.
 - Treat the URL as a password while the dashboard runs, because anyone holding it can read the
-  data. `openBrowser` passes it to the browser on the command line, where another user on a
-  shared computer could read it in the process list. On a shared computer, open the link by hand.
+  data. `openBrowser` never puts it on a command line, where another user on a shared computer
+  could read it. The browser gets a separate link that works once, expires after 60 seconds and
+  redirects to the page. Until the browser uses that link, another user who read it from the
+  process list could use it first, so on a shared computer open the returned URL by hand.
 
 ## Troubleshooting
 

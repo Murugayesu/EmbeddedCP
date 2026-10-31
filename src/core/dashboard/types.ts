@@ -85,6 +85,14 @@ export interface DashboardStatus {
 export interface DashboardControl {
   /** Starts the server if needed and adds the session. Safe to call again. */
   start(sessionId: string): Promise<DashboardSessionLink>;
+  /**
+   * A single-use link for the browser launcher, which redirects to the session.
+   *
+   * A launcher's argv outlives it: on Linux the browser's command line stays
+   * readable by other users for as long as the browser runs. The real URL must
+   * never be put there, and this link is spent by the time anyone could use it.
+   */
+  launchUrl(sessionId: string): string;
   stop(): Promise<void>;
   status(): DashboardStatus;
 }

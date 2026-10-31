@@ -17,6 +17,7 @@ import {
   type DashboardServerDeps,
   DEFAULT_HEARTBEAT_MS,
   DEFAULT_IDLE_STOP_MS,
+  DEFAULT_LAUNCH_TTL_MS,
   DEFAULT_POLL_MS,
 } from '../../../../src/core/dashboard/server.js';
 import type { DashboardBatch, DashboardSnapshot } from '../../../../src/core/dashboard/types.js';
@@ -254,9 +255,12 @@ async function started(overrides: Partial<DashboardServerDeps> = {}) {
 
 describe('lifecycle', () => {
   it('exports the documented defaults', () => {
-    expect([DEFAULT_IDLE_STOP_MS, DEFAULT_HEARTBEAT_MS, DEFAULT_POLL_MS]).toEqual([
-      600_000, 15_000, 1000,
-    ]);
+    expect([
+      DEFAULT_IDLE_STOP_MS,
+      DEFAULT_HEARTBEAT_MS,
+      DEFAULT_POLL_MS,
+      DEFAULT_LAUNCH_TTL_MS,
+    ]).toEqual([600_000, 15_000, 1000, 60_000]);
   });
 
   it('binds nothing when constructed', () => {
@@ -668,5 +672,70 @@ describe('hostile or unlucky input', () => {
     source.line('session-1', 'x'.repeat(100_000));
     const snapshot = JSON.parse((await request(`${base}snapshot`)).body) as DashboardSnapshot;
     expect(snapshot.lines[0]?.length).toBeLessThan(5000);
+  });
+});
+
+describe('the single-use launch link', () => {
+  it('redirects once to the real page, then is dead', async () => {
+    const { server, base } = await started();
+    const launch = server.launchUrl('session-1');
+    const first = await request(launch);
+    expect(first.status).toBe(302);
+    expect(first.headers.location).toBe(new URL(base).pathname);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(first.body).toBe('');
+    expect((await request(`${new URL(launch).origin}${first.headers.location}`)).status).toBe(200);
+    const second = await request(launch);
+    expect(second.status).toBe(404);
+    expect(second.body).toBe('');
+  });
+
+  it('is dead after it expires', async () => {
+    const { server } = await started({ launchTtlMs: 20 });
+    const launch = server.launchUrl('session-1');
+    await sleep(40);
+    expect((await request(launch)).status).toBe(404);
+  });
+
+  it('is not spent by a request that fails its other checks', async () => {
+    const { server } = await started();
+    const launch = server.launchUrl('session-1');
+    expect((await request(launch, { host: 'evil.example' })).status).toBe(403);
+    expect((await request(launch, { method: 'POST' })).status).toBe(405);
+    expect((await request(launch)).status).toBe(302);
+  });
+
+  it('is unrelated to the page token, in both directions', async () => {
+    const { server, base } = await started();
+    const launch = server.launchUrl('session-1');
+    const launchToken = new URL(launch).pathname.split('/')[1] ?? '';
+    const pageToken = new URL(base).pathname.split('/')[1] ?? '';
+    expect(launchToken).not.toBe(pageToken);
+    const origin = new URL(base).origin;
+    expect((await request(`${origin}/${pageToken}/go`)).status).toBe(404);
+    expect((await request(`${origin}/${launchToken}/s/session-1/`)).status).toBe(404);
+  });
+
+  it('is dead once the dashboard stops', async () => {
+    const { server } = await started();
+    const launch = server.launchUrl('session-1');
+    const port = server.status().port ?? 0;
+    await server.stop();
+    expect(await connectFails('127.0.0.1', port)).toBe(true);
+    await server.start('session-1');
+    const reborn = server.status().port ?? 0;
+    expect((await request(launch.replace(`:${port}/`, `:${reborn}/`))).status).toBe(404);
+  });
+
+  it('is refused for a session that is not on the dashboard', async () => {
+    const { server } = await started();
+    expect(() => server.launchUrl('session-9')).toThrow(EmbeddedError);
+  });
+
+  it('keeps the number of live links bounded', async () => {
+    const { server } = await started();
+    const first = server.launchUrl('session-1');
+    for (let i = 0; i < 16; i++) server.launchUrl('session-1');
+    expect((await request(first)).status).toBe(404);
   });
 });
