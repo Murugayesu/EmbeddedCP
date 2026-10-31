@@ -30,6 +30,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
   ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
   port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.
+- `serial_read` no longer returns a blank line that the board never printed when a CRLF was
+  split by the buffer wrapping, and `dropped` no longer counts the LF of a line already
+  delivered, so a sequence gap can be reconciled against it exactly.
 - macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even
   with a board attached. It now reads `SPUSBHostDataType` as well, links a `usbmodem` port
   named after a one-digit location, and can identify a board with no native serial binding.

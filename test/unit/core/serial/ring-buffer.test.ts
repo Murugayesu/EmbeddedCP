@@ -171,6 +171,69 @@ describe('readLines', () => {
     expect(read.partial).toBe('1234567');
   });
 
+  it('steps over the LF when a maxBytes cut lands inside a CRLF', () => {
+    const ring = new RingBuffer(64);
+    ring.push(buf('ab\r\ncd\r\n'));
+    const first = readLines(ring, { since: 0, maxBytes: 3 });
+    expect(first.lines).toEqual(['ab']);
+    expect(first.cursor).toBe(4);
+    const second = readLines(ring, { since: first.cursor, maxBytes: 64 });
+    expect(second.lines).toEqual(['cd']);
+    expect(second.cursor).toBe(8);
+  });
+
+  it('does not charge a delivered line for its LF when that LF alone was evicted', () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abc\r'));
+    const first = readLines(ring, { since: 0, maxBytes: 64 });
+    expect(first.cursor).toBe(4);
+
+    ring.push(buf('\n12345678'));
+    expect(ring.oldest).toBe(5);
+    const second = readLines(ring, { since: first.cursor, maxBytes: 64 });
+    expect(second.dropped).toBe(0);
+    expect(second.lines).toEqual([]);
+    expect(second.partial).toBe('12345678');
+  });
+
+  it("counts only the real bytes lost after a delivered line's evicted LF", () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abc\r'));
+    const first = readLines(ring, { since: 0, maxBytes: 64 });
+    ring.push(buf('\n'));
+    ring.push(buf('XY12345678'));
+    expect(ring.oldest).toBe(7);
+    const second = readLines(ring, { since: first.cursor, maxBytes: 64 });
+    expect(second.dropped).toBe(2);
+    expect(second.partial).toBe('12345678');
+  });
+
+  it('reports the same drop for the same cursor every time', () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abc\r'));
+    const first = readLines(ring, { since: 0, maxBytes: 64 });
+    ring.push(buf('\nXY12345678'));
+    const once = readLines(ring, { since: first.cursor, maxBytes: 64 });
+    const twice = readLines(ring, { since: first.cursor, maxBytes: 64 });
+    expect(twice).toEqual(once);
+  });
+
+  it('charges in full when the byte after a CR was not an LF', () => {
+    // A bare CR is how a progress line redraws, so what follows it is real output.
+    const ring = new RingBuffer(8);
+    ring.push(buf('abc\r'));
+    const first = readLines(ring, { since: 0, maxBytes: 64 });
+    ring.push(buf('XY12345678'));
+    expect(ring.oldest).toBe(6);
+    expect(readLines(ring, { since: first.cursor, maxBytes: 64 }).dropped).toBe(2);
+  });
+
+  it('charges in full for a cursor that was never handed out after a CR', () => {
+    const ring = new RingBuffer(8);
+    ring.push(buf('abc\r\nXY12345678'));
+    expect(ring.read(4).dropped).toBe(ring.oldest - 4);
+  });
+
   it('surrenders an unterminated run longer than the read cap', () => {
     // Otherwise a board that never emits a newline would pin the cursor forever.
     const ring = new RingBuffer(64);

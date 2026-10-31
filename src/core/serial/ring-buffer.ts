@@ -17,11 +17,23 @@ import type { SerialOpenOptions } from './types.js';
 
 type Encoding = NonNullable<SerialOpenOptions['encoding']>;
 
+const CR = 0x0d;
+const LF = 0x0a;
+/**
+ * LFs remembered as belonging to a line already delivered. Each reader holds one
+ * cursor, so this only runs out if this many other reads land on a CR between two
+ * polls of a slower reader, and that reader's next drop then counts one byte high.
+ */
+const DELIVERED_LF_MEMORY = 64;
+
 export interface RingSlice {
   bytes: Buffer;
   /** Absolute offset of the first byte in `bytes`. */
   from: number;
-  /** Bytes that were overwritten between the requested offset and `from`. */
+  /**
+   * Bytes that were overwritten between the requested offset and `from`, leaving
+   * out the LF of a line the caller already has, which carried nothing it lacks.
+   */
   dropped: number;
 }
 
@@ -34,6 +46,10 @@ export class RingBuffer {
   private readonly store: Buffer;
   /** Absolute offset one past the newest byte ever pushed. */
   private end = 0;
+  /** A cursor handed out just after a CR, while the next byte had yet to arrive. */
+  private cursorAfterCr?: number;
+  /** Offsets of LFs that finished a line whose CR had already been delivered. */
+  private readonly deliveredLfs: number[] = [];
 
   constructor(capacity: number) {
     this.store = Buffer.alloc(Math.max(1, Math.floor(capacity)) + 1);
@@ -64,6 +80,11 @@ export class RingBuffer {
 
   push(chunk: Buffer): void {
     if (chunk.length === 0) return;
+    if (this.cursorAfterCr === this.end && chunk[0] === LF) {
+      this.deliveredLfs.push(this.end);
+      if (this.deliveredLfs.length > DELIVERED_LF_MEMORY) this.deliveredLfs.shift();
+    }
+    this.cursorAfterCr = undefined;
     const slots = this.store.length;
     // A chunk larger than the whole buffer keeps only its tail, but `end` still
     // advances by the full length so the drop accounting stays truthful.
@@ -88,7 +109,8 @@ export class RingBuffer {
     const oldest = this.oldest;
     const requested = since === undefined ? oldest : Math.max(0, Math.floor(since));
     const from = Math.min(Math.max(requested, oldest), this.end);
-    const dropped = requested < oldest ? oldest - requested : 0;
+    const delivered = this.deliveredLfs.includes(requested) ? 1 : 0;
+    const dropped = requested < oldest ? oldest - requested - delivered : 0;
 
     const available = this.end - from;
     const limit = maxBytes === undefined ? available : Math.max(0, Math.floor(maxBytes));
@@ -109,6 +131,17 @@ export class RingBuffer {
   byteAt(offset: number): number | undefined {
     if (offset < this.oldest || offset >= this.end) return undefined;
     return this.store[offset % this.store.length];
+  }
+
+  /**
+   * Marks a cursor that stopped just after a CR with nothing following it yet.
+   *
+   * If the next byte is an LF it finishes a line the holder of this cursor already
+   * has. Once evicted the ring could no longer tell, and would charge that LF to
+   * the holder as a lost byte.
+   */
+  noteCursorAfterCr(cursor: number): void {
+    if (cursor === this.end) this.cursorAfterCr = cursor;
   }
 
   /** The byte just before an offset, which outlives `byteAt` by one eviction. */
@@ -153,7 +186,7 @@ export function readLines(ring: RingBuffer, options: LineReadOptions): LineRead 
   // A CRLF pair can straddle two reads. Suppressing the orphaned LF by looking
   // at the byte before the cursor, rather than by holding the CR back, keeps a
   // bare CR terminating a progress line the instant it arrives.
-  if (bytes[0] === 0x0a && ring.byteBefore(from) === 0x0d) {
+  if (bytes[0] === LF && ring.byteBefore(from) === CR) {
     bytes = bytes.subarray(1);
     from += 1;
   }
@@ -163,11 +196,19 @@ export function readLines(ring: RingBuffer, options: LineReadOptions): LineRead 
   // An unterminated run longer than the read cap would pin the cursor forever,
   // so it is handed over as the partial it is and the cursor moves past it.
   const stalled = consumed === 0 && rest.length >= maxBytes;
+  let cursor = from + consumed + (stalled ? rest.length : 0);
+
+  // Nothing follows a CR here, so the read may have stopped inside a CRLF. A cursor
+  // left there would be charged for the LF if it were evicted before the next read.
+  if (consumed > 0 && consumed === bytes.length && bytes[consumed - 1] === CR) {
+    if (ring.byteAt(cursor) === LF) cursor += 1;
+    else ring.noteCursorAfterCr(cursor);
+  }
 
   return {
     lines: splitLines(bytes.subarray(0, consumed), encoding),
     partial: rest.toString(encoding),
-    cursor: from + consumed + (stalled ? rest.length : 0),
+    cursor,
     dropped: slice.dropped,
   };
 }
