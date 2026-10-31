@@ -11,7 +11,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `recordTo` on `telemetry_start` and on `serial_open` with `telemetry: true`: keeps a whole run,
   streaming every record to a CSV as it arrives, and writes an HTML report beside it when the run
-  ends. Needs `confirm: true`. Tested only against the scripted serial backend, never on a board.
+  ends. Needs `confirm: true`. Run on a XIAO ESP32-C3 and an UNO for 40 seconds, and unattended on
+  the XIAO for 11 minutes, on macOS.
 - `telemetry_export` can write a self-contained `.html` report: chart, summary table, session
   details and non-numeric lines, with no external assets.
 - The dashboard shows units, and stacks channels in panels over one time axis when their sizes
@@ -26,8 +27,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   1,000,000 baud from the UNO.
 - Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
-  `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
-  scripted serial backend, never on a board.
+  `serial_open` takes `telemetry: true` to start from the first line. Run on a XIAO ESP32-C3 and
+  an UNO with labelled output, on macOS. The other formats are tested only against the scripted
+  serial backend.
 - Telemetry reads trailing units such as `temp:21.5C`, `v=3.3V` and `12.5 ms`, and reports them
   per channel in `units`. Units come from a fixed list, so `12345 bytes` stays a log line.
 
