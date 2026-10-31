@@ -7,7 +7,8 @@ guard, the upload envelope parser and the avrdude failure classifier.
 - `arduino:avr` 1.8.6 (avrdude 6.3.0-arduino17)
 - Windows 11 Pro 22621
 - Redacted: the Windows user name is `<USER>`, the temporary sketch folder is
-  `...\Temp\claude\sketches`, serial numbers are `<SERIAL>`.
+  `...\Temp\claude\sketches`, serial numbers are `<SERIAL>`, and e-mail addresses are
+  `[address removed]`.
 
 Every recorded file is the CLI's own output, byte for byte apart from the
 redactions. Files with `.synthetic` in the name were **not** seen in the wild;

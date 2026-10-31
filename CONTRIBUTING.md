@@ -115,8 +115,9 @@ from a datasheet, mark them `[R]`, which means read but not run.
 ## Fixtures
 
 Recorded CLI output lives under `test/fixtures/<tool>/<version>/<os>/`. Record from
-the real tool where you can, and redact `$HOME`, usernames, serial numbers and
-MAC addresses. Note the exact command and tool version alongside each fixture.
+the real tool where you can, and redact `$HOME`, usernames, e-mail addresses,
+serial numbers and MAC addresses. Note the exact command and tool version
+alongside each fixture.
 Where the tool is not installed on your machine, take the sample from its
 official documentation and say so in a README in that directory, so a later
 reader knows which fixtures have been seen in the wild.

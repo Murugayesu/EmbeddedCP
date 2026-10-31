@@ -8,7 +8,7 @@
           "id": "arduino:avr",
           "maintainer": "Arduino",
           "website": "https://www.arduino.cc/",
-          "email": "packages@arduino.cc",
+          "email": "[address removed]",
           "indexed": true
         },
         "release": {
@@ -143,7 +143,7 @@
           "id": "arduino:avr",
           "maintainer": "Arduino",
           "website": "https://www.arduino.cc/",
-          "email": "packages@arduino.cc",
+          "email": "[address removed]",
           "indexed": true
         },
         "release": {
@@ -278,7 +278,7 @@
           "id": "arduino:avr",
           "maintainer": "Arduino",
           "website": "https://www.arduino.cc/",
-          "email": "packages@arduino.cc",
+          "email": "[address removed]",
           "indexed": true
         },
         "release": {
@@ -413,7 +413,7 @@
           "id": "esp32:esp32",
           "maintainer": "Espressif Systems",
           "website": "https://github.com/espressif/arduino-esp32",
-          "email": "hristo@espressif.com",
+          "email": "[address removed]",
           "indexed": true
         },
         "release": {
@@ -1620,7 +1620,7 @@
           "id": "esp32:esp32",
           "maintainer": "Espressif Systems",
           "website": "https://github.com/espressif/arduino-esp32",
-          "email": "hristo@espressif.com",
+          "email": "[address removed]",
           "indexed": true
         },
         "release": {
