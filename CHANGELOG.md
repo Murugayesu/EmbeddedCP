@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Port names: any `/dev/<name>` passed the port check, so `/dev/null`, `/dev/sda` or
+  `/dev/mem` could be handed to a flasher. Only tty, rfcomm, `serial<n>`, macOS `cu.`/`tty.`
+  and `/dev/serial/by-id|by-path` shapes are accepted now, and `=` is refused in stable names.
 - PlatformIO: `build_dir`, `lib_dir`, `libdeps_dir`, `lib_extra_dirs` and `boards_dir` from
   `platformio.ini` could point outside the project roots, so a build read manifests there and
   uploaded firmware found there. They must now resolve inside the roots or the call fails with
