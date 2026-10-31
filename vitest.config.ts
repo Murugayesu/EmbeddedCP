@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
-const hil = process.env.EMBEDDED_MCP_HIL === '1';
+// cmd.exe keeps the quotes and trailing space of `set X="1" && ...`, and with
+// --passWithNoTests that would have run nothing and exited 0: a false pass.
+const hil = (process.env.EMBEDDED_MCP_HIL ?? '').trim().replace(/^"|"$/g, '') === '1';
 
 export default defineConfig({
   test: {
