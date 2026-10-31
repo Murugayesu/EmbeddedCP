@@ -9,6 +9,7 @@
  * allowed root fail instead of silently escaping it.
  */
 
+import type { FileHandle } from 'node:fs/promises';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EmbeddedError } from './errors.js';
@@ -103,6 +104,99 @@ export async function resolveInsideRoots(
   }
 
   return resolved;
+}
+
+export interface CreatedFile {
+  /** The fully resolved path of the new file. */
+  path: string;
+  /** Write through this and close it. It stays on this file whatever the path does next. */
+  handle: FileHandle;
+}
+
+/** The two steps a directory can be swapped around, so tests can do it at those moments. */
+export type CreateIo = Pick<typeof fs, 'mkdir' | 'open'>;
+
+/**
+ * Creates a new file inside the roots and hands back an open handle to it.
+ *
+ * `resolveInsideRoots` proves a path at one moment, and a file is written at a
+ * later one. O_EXCL stops a symlink at the final component, but a directory above
+ * it can be swapped for a link in between, and the write then lands outside the
+ * root. Node has no openat, so the path cannot be pinned while opening. Instead
+ * the parent is resolved again after it is created, and once the file exists it
+ * is proved to be inside the roots before any byte goes into it: the handle being
+ * checked is the file itself, so what is checked is what gets written.
+ *
+ * A swap can still leave a trace, never content: an empty directory from the
+ * `mkdir`, or an empty file where the swap moved it to. A file proved to be ours
+ * is removed, and one that has moved out of sight cannot be.
+ *
+ * Refuses an existing file with INVALID_ARGUMENT, whatever it is.
+ */
+export async function createInsideRoots(
+  candidate: string,
+  roots: readonly string[],
+  options: { label: string },
+  io: CreateIo = fs,
+): Promise<CreatedFile> {
+  const { label } = options;
+  const target = await resolveInsideRoots(candidate, roots, { label, mustExist: false });
+  await io.mkdir(path.dirname(target), { recursive: true });
+  const parent = await resolveInsideRoots(path.dirname(target), roots, { label });
+  const file = path.join(parent, path.basename(target));
+
+  let handle: FileHandle;
+  try {
+    handle = await io.open(file, 'wx');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    throw new EmbeddedError('INVALID_ARGUMENT', `A file already exists at \`${file}\`.`, {
+      remediation: ['Choose a new filename; this never overwrites an existing file.'],
+      details: { argument: label, path: file },
+    });
+  }
+  try {
+    await proveInsideRoots(handle, file, roots, label);
+  } catch (err) {
+    await handle.close().catch(() => undefined);
+    throw err;
+  }
+  return { path: file, handle };
+}
+
+/** Throws unless the open file is the one at `file`, and that resolves inside the roots. */
+async function proveInsideRoots(
+  handle: FileHandle,
+  file: string,
+  roots: readonly string[],
+  label: string,
+): Promise<void> {
+  const moved = () =>
+    new EmbeddedError('PATH_NOT_ALLOWED', `The ${label} moved while it was being created.`, {
+      hint: 'A directory on the path was replaced at the same moment. Nothing was written.',
+      remediation: ['Check that nothing else is changing this folder, then try again.'],
+      details: { argument: label, path: file },
+    });
+
+  // Compared as bigints because an NTFS file id does not fit in a double.
+  const opened = await handle.stat({ bigint: true });
+  let real: string;
+  let same: boolean;
+  try {
+    real = await fs.realpath(file);
+    const onDisk = await fs.stat(real, { bigint: true });
+    same = onDisk.ino === opened.ino && onDisk.dev === opened.dev;
+  } catch {
+    throw moved();
+  }
+  if (!same) throw moved();
+  try {
+    await resolveInsideRoots(real, roots, { label });
+  } catch (err) {
+    // Created exclusively a moment ago and proved to be this handle, so it is ours.
+    await fs.rm(real, { force: true });
+    throw err;
+  }
 }
 
 interface ResolvedRoot {

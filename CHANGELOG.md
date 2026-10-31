@@ -64,6 +64,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   so; `method: pin` reports the refused flag. Any other probe-rs failure now carries the exit
   code and the last lines of its output in the message, and says when it printed nothing.
   The `--method` finding is read from the v0.32.0 source, not run.
+- `telemetry_export` proves the new file is inside a project root before writing to it, so a
+  directory swapped for a link after the path was checked cannot redirect the export.
 - Telemetry no longer waits forever on a sketch that prints one reading per line, such as
   `temp:21` then `hum:40`. A repeating cycle of up to 8 labelled lines now locks once it has
   repeated, and each pass becomes one sample. An event log of labels that do not repeat stays

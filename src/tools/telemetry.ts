@@ -8,12 +8,10 @@
  * cap would otherwise reach a client unbounded.
  */
 
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
 import { EmbeddedError } from '../core/errors.js';
-import { resolveInsideRoots } from '../core/paths.js';
+import { createInsideRoots, resolveInsideRoots } from '../core/paths.js';
 import type {
   TelemetryReadResult,
   TelemetrySample,
@@ -208,22 +206,17 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         });
       }
       const csv = samplesToCsv(samples, channels, units);
-      await fs.mkdir(path.dirname(file), { recursive: true });
+      const created = await createInsideRoots(file, deps.config.projectRoots, {
+        label: 'export file',
+      });
       try {
-        // `wx` never overwrites, and O_EXCL also refuses a dangling symlink
-        // planted at the final path, which realpath could not resolve.
-        await fs.writeFile(file, csv, { encoding: 'utf8', flag: 'wx' });
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
-          throw new EmbeddedError('INVALID_ARGUMENT', `A file already exists at \`${file}\`.`, {
-            remediation: ['Choose a new filename; export never overwrites an existing file.'],
-          });
-        }
-        throw err;
+        await created.handle.writeFile(csv, 'utf8');
+      } finally {
+        await created.handle.close();
       }
       return {
         sessionId: args.sessionId,
-        path: file,
+        path: created.path,
         samples: samples.length,
         channels,
         bytes: Buffer.byteLength(csv),
