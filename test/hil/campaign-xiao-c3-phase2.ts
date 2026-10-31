@@ -22,18 +22,31 @@ if (!PORT || !LOG || !MPY_BIN || !IMAGES_DIR) {
   throw new Error('usage: phase2 <port> <log.json> <mpy-firmware.bin> <arduino-images-dir>');
 }
 
-interface Step { n: number; name: string; ms: number; ok: boolean; code?: string; note?: string; data?: unknown }
+interface Step {
+  n: number;
+  name: string;
+  ms: number;
+  ok: boolean;
+  code?: string;
+  note?: string;
+  data?: unknown;
+}
 const steps: Step[] = [];
 let n = 0;
 type Any = Record<string, unknown>;
 
-async function step<T>(name: string, fn: () => Promise<{ ok: boolean; code?: string; note?: string; data?: T }>): Promise<T | undefined> {
+async function step<T>(
+  name: string,
+  fn: () => Promise<{ ok: boolean; code?: string; note?: string; data?: T }>,
+): Promise<T | undefined> {
   const t0 = Date.now();
   n += 1;
   try {
     const r = await fn();
     steps.push({ n, name, ms: Date.now() - t0, ...r });
-    console.error(`${r.ok ? 'ok  ' : 'FAIL'} ${n}. ${name} (${Date.now() - t0} ms) ${r.note ?? ''}`);
+    console.error(
+      `${r.ok ? 'ok  ' : 'FAIL'} ${n}. ${name} (${Date.now() - t0} ms) ${r.note ?? ''}`,
+    );
     return r.data;
   } catch (e) {
     const note = e instanceof Error ? e.message.split('\n')[0] : String(e);
@@ -55,17 +68,26 @@ const server = await startServer(
     EMBEDDED_MCP_ALLOW_MASS_ERASE: '1',
   }),
 );
-const call = (name: string, args: Any = {}, timeoutMs = 120_000) => server.call<Any>(name, args, { timeoutMs });
+const call = (name: string, args: Any = {}, timeoutMs = 120_000) =>
+  server.call<Any>(name, args, { timeoutMs });
 
 try {
   // ---- PlatformIO ------------------------------------------------------------
   const pioDir = path.join(dir, 'pio-xiao');
   await step('pio_boards finds the XIAO ESP32-C3', async () => {
     const r = await call('pio_boards', { query: 'xiao esp32c3' }, 180_000);
-    return { ok: r.ok && /seeed_xiao_esp32c3/.test(r.text), code: r.error?.code, note: head(r.text) };
+    return {
+      ok: r.ok && /seeed_xiao_esp32c3/.test(r.text),
+      code: r.error?.code,
+      note: head(r.text),
+    };
   });
   await step('pio_init creates a project for seeed_xiao_esp32c3', async () => {
-    const r = await call('pio_init', { board: 'seeed_xiao_esp32c3', dir: pioDir, confirm: true }, 300_000);
+    const r = await call(
+      'pio_init',
+      { board: 'seeed_xiao_esp32c3', dir: pioDir, confirm: true },
+      300_000,
+    );
     return { ok: r.ok, code: r.error?.code, note: head(r.text) };
   });
   await fs.mkdir(path.join(pioDir, 'src'), { recursive: true });
@@ -94,7 +116,11 @@ try {
     const r = await call('serial_open', { port: PORT, baud: 115_200 });
     const sid = ((r.data?.session as Any)?.sessionId as string) ?? '';
     if (!sid) return { ok: false, code: r.error?.code, note: head(r.text) };
-    const rd = await call('serial_read', { sessionId: sid, waitMs: 5000, until: 'pio-xiao-c3 alive' });
+    const rd = await call('serial_read', {
+      sessionId: sid,
+      waitMs: 5000,
+      until: 'pio-xiao-c3 alive',
+    });
     await call('serial_close', { sessionId: sid });
     return { ok: !!rd.data?.matched, note: JSON.stringify(rd.data?.matched) };
   });
@@ -105,14 +131,27 @@ try {
     return { ok: r.ok, code: r.error?.code, note: head(r.text, 300), data: r.data };
   });
   const probeList = ((probes as Any | undefined)?.probes as Any[]) ?? [];
-  const sel = probeList[0] ? `${probeList[0].vendorId}:${probeList[0].productId}:${probeList[0].serial ?? ''}`.replace(/:$/, '') : undefined;
-  const probeArg = probeList[0]?.serial ? { probe: String(probeList[0].serial) } : sel ? { probe: sel } : {};
+  const sel = probeList[0]
+    ? `${probeList[0].vendorId}:${probeList[0].productId}:${probeList[0].serial ?? ''}`.replace(
+        /:$/,
+        '',
+      )
+    : undefined;
+  const probeArg = probeList[0]?.serial
+    ? { probe: String(probeList[0].serial) }
+    : sel
+      ? { probe: sel }
+      : {};
   await step('probe_info reads the chip over JTAG', async () => {
     const r = await call('probe_info', { ...probeArg, chip: 'esp32c3', protocol: 'jtag' }, 120_000);
     return { ok: r.ok, code: r.error?.code, note: head(r.text, 300), data: r.data };
   });
   await step('probe_reset (core) restarts the firmware', async () => {
-    const r = await call('probe_reset', { ...probeArg, chip: 'esp32c3', protocol: 'jtag', method: 'core' }, 120_000);
+    const r = await call(
+      'probe_reset',
+      { ...probeArg, chip: 'esp32c3', protocol: 'jtag', method: 'core' },
+      120_000,
+    );
     return { ok: r.ok, code: r.error?.code, note: head(r.text, 300) };
   });
 
@@ -143,7 +182,11 @@ try {
   await fs.mkdir(path.dirname(mpyInRoot), { recursive: true });
   await fs.copyFile(MPY_BIN, mpyInRoot);
   await step('esp_flash MicroPython at 0x0 (real)', async () => {
-    const r = await call('esp_flash', { port: PORT, images: [{ offset: '0x0', path: mpyInRoot }], confirm: true, baud: 460_800 }, 600_000);
+    const r = await call(
+      'esp_flash',
+      { port: PORT, images: [{ offset: '0x0', path: mpyInRoot }], confirm: true, baud: 460_800 },
+      600_000,
+    );
     return { ok: r.ok, code: r.error?.code, note: head(r.text, 300) };
   });
   await sleep(3000);
@@ -165,17 +208,32 @@ try {
       '    time.sleep_ms(100)',
     ].join('\n');
     const r = await call('mpy_run', { port: PORT, code, timeoutSeconds: 15 }, 60_000);
-    return { ok: r.ok && /a0:\d+ up:\d+/.test(r.text), code: r.error?.code, note: head(r.text.replace(/\n/g, ' | '), 300) };
+    return {
+      ok: r.ok && /a0:\d+ up:\d+/.test(r.text),
+      code: r.error?.code,
+      note: head(r.text.replace(/\n/g, ' | '), 300),
+    };
   });
   const py = path.join(dir, 'main.py');
-  await fs.writeFile(py, 'import time\nn=0\nwhile True:\n    print("mpy main.py tick", n)\n    n+=1\n    time.sleep(1)\n');
+  await fs.writeFile(
+    py,
+    'import time\nn=0\nwhile True:\n    print("mpy main.py tick", n)\n    n+=1\n    time.sleep(1)\n',
+  );
   await step('mpy_put main.py with reset, then serial shows it running', async () => {
-    const r = await call('mpy_put', { port: PORT, source: py, destination: '/main.py', reset: true, confirm: true }, 60_000);
+    const r = await call(
+      'mpy_put',
+      { port: PORT, source: py, destination: '/main.py', reset: true, confirm: true },
+      60_000,
+    );
     if (!r.ok) return { ok: false, code: r.error?.code, note: head(r.text) };
     await sleep(1500);
     const o = await call('serial_open', { port: PORT, baud: 115_200, dtr: false, rts: false });
     const sid = ((o.data?.session as Any)?.sessionId as string) ?? '';
-    const rd = await call('serial_read', { sessionId: sid, waitMs: 5000, until: 'mpy main.py tick' });
+    const rd = await call('serial_read', {
+      sessionId: sid,
+      waitMs: 5000,
+      until: 'mpy main.py tick',
+    });
     await call('serial_close', { sessionId: sid });
     return { ok: !!rd.data?.matched, note: JSON.stringify(rd.data?.matched) };
   });
@@ -208,7 +266,11 @@ try {
     const r = await call('serial_open', { port: PORT, baud: 115_200 });
     const sid = ((r.data?.session as Any)?.sessionId as string) ?? '';
     if (!sid) return { ok: false, code: r.error?.code, note: head(r.text) };
-    const rd = await call('serial_read', { sessionId: sid, waitMs: 6000, until: 'a0:\\d+ a1:\\d+ up:' });
+    const rd = await call('serial_read', {
+      sessionId: sid,
+      waitMs: 6000,
+      until: 'a0:\\d+ a1:\\d+ up:',
+    });
     await call('serial_close', { sessionId: sid });
     return { ok: !!rd.data?.matched, note: JSON.stringify(rd.data?.matched) };
   });
