@@ -204,6 +204,16 @@ describe('the dashboard over a real TelemetryHub', () => {
     expect(snapshot.dropped).toBe(0);
   });
 
+  it('tells a connected page the units the board prints', async () => {
+    const { hub, server, sessionId, emit } = await rig();
+    hub.start(sessionId, { parser: 'labelled' });
+    const { url } = await server.start(sessionId);
+    const page = listen(`${url}events?since=0&lineSince=0`);
+
+    emit('temp:21.5C\ntemp:21.6C\n');
+    await until(() => page.states.some((s) => s.units?.temp === 'C'));
+  });
+
   it('ends the stream when the serial session closes', async () => {
     const { hub, server, sessions, sessionId } = await rig();
     captureWith(hub)(sessionId);

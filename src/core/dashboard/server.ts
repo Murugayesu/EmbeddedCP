@@ -400,7 +400,10 @@ export class DashboardServer implements DashboardControl {
     let lineCursor =
       resume?.lineCursor ?? parseCursor(url.searchParams.get('lineSince') ?? undefined) ?? 0;
     let lastState = '';
-    let known: Pick<TelemetryReadResult, 'channels' | 'parser'> = { channels: [], parser: 'csv' };
+    let known: Pick<TelemetryReadResult, 'channels' | 'parser' | 'units'> = {
+      channels: [],
+      parser: 'csv',
+    };
     let closed = false;
     let running = false;
     let rerun = false;
@@ -428,9 +431,9 @@ export class DashboardServer implements DashboardControl {
     };
 
     const emitState = (
-      r: Pick<TelemetryReadResult, 'state' | 'channels' | 'parser' | 'sampleRateHz'>,
+      r: Pick<TelemetryReadResult, 'state' | 'channels' | 'parser' | 'sampleRateHz' | 'units'>,
     ) => {
-      const signature = JSON.stringify([r.state, r.parser, r.sampleRateHz, r.channels]);
+      const signature = JSON.stringify([r.state, r.parser, r.sampleRateHz, r.channels, r.units]);
       if (signature === lastState) return;
       lastState = signature;
       const change: DashboardEvents['state'] = {
@@ -439,6 +442,7 @@ export class DashboardServer implements DashboardControl {
         parser: r.parser,
       };
       if (r.sampleRateHz !== undefined) change.sampleRateHz = r.sampleRateHz;
+      if (r.units) change.units = r.units;
       send('state', change);
     };
 
@@ -468,7 +472,7 @@ export class DashboardServer implements DashboardControl {
       for (let i = 0; i < MAX_READS_PER_PUMP; i++) {
         if (res.writableNeedDrain) return undefined;
         const r = source.read(sessionId, cursor, READ_BATCH);
-        known = { channels: r.channels, parser: r.parser };
+        known = { channels: r.channels, parser: r.parser, units: r.units };
         const terminal = r.state === 'closed' || r.state === 'error';
         if (!terminal) emitState(r);
         const advanced = r.cursor > (cursor ?? 0);
@@ -510,7 +514,7 @@ export class DashboardServer implements DashboardControl {
       } catch (err) {
         this.logger.debug('dashboard pump failed', { error: String(err) });
         if (!closed) {
-          emitState({ state: 'closed', channels: known.channels, parser: known.parser });
+          emitState({ ...known, state: 'closed' });
           cleanup();
         }
       } finally {

@@ -57,6 +57,8 @@ export interface DashboardStateChange {
   /** Meaningless while `channels` is empty, because it reads `csv` until detection locks. */
   parser: TelemetryParserKind;
   sampleRateHz?: number;
+  /** Channel name to the unit the board printed. Absent when none did. */
+  units?: Record<string, string>;
 }
 
 export interface DashboardEvents {
