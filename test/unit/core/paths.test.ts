@@ -122,7 +122,7 @@ describe('createInsideRoots', () => {
     expect(await fs.readdir(outside)).toEqual([]);
   });
 
-  it('refuses when a parent is swapped at the last moment, and removes what escaped', async () => {
+  it('refuses when a parent is swapped at the last moment, and writes nothing', async () => {
     let opened: FileHandle | undefined;
     const io: CreateIo = {
       ...fs,
@@ -136,9 +136,11 @@ describe('createInsideRoots', () => {
       createInsideRoots(path.join(root, 'sub', 'out.csv'), [root], { label }, io),
     );
     expect(code(err)).toBe('PATH_NOT_ALLOWED');
-    // The open really did land outside; that is the case being proved.
+    // The open really did land outside; that is the case being proved. An empty
+    // trace stays, because unlinking outside the roots by path could be aimed.
     expect(opened).toBeDefined();
-    expect(await fs.readdir(outside)).toEqual([]);
+    expect(await fs.readdir(outside)).toEqual(['out.csv']);
+    expect((await fs.stat(path.join(outside, 'out.csv'))).size).toBe(0);
     expect(opened?.fd).toBe(-1);
   });
 
@@ -155,7 +157,7 @@ describe('createInsideRoots', () => {
     };
     const err = await failure(createInsideRoots(target, [root], { label }, io));
     expect(code(err)).toBe('PATH_NOT_ALLOWED');
-    // Another writer's file stays: only a file proved to be ours is ever removed.
+    // Nothing is ever unlinked, so another writer's file stays.
     expect(await fs.readFile(target, 'utf8')).toBe('someone else');
   });
 
