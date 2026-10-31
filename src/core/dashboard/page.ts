@@ -15,6 +15,9 @@
  * The wire shapes this client speaks are in `./types.ts`.
  */
 
+/** Rows the page holds. The server sizes a snapshot by it, so it lives on this side once. */
+export const MAX_ROWS = 200_000;
+
 /** Pure chart functions. No DOM access: tests run these with `new Function`. */
 export const CHART_LIB = String.raw`
 var NO_VALUE = '—';
@@ -388,7 +391,7 @@ const CLIENT = String.raw`
   // everything past ingest works in milliseconds.
   var MS_PER_T = 1;
 
-  var MAX_ROWS = 200000;
+  var MAX_ROWS = ${MAX_ROWS};
   // Trimming in one step: a splice per row would be O(n) on every sample once full.
   var TRIM_ROWS = MAX_ROWS / 10;
   var MAX_LOG_LINES = 2000;

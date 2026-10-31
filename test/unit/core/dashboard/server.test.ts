@@ -12,6 +12,7 @@ import * as http from 'node:http';
 import * as net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MAX_ROWS } from '../../../../src/core/dashboard/page.js';
 import {
   DashboardServer,
   type DashboardServerDeps,
@@ -418,12 +419,12 @@ describe('page and snapshot', () => {
     expect(snap.samples[0]?.values).toEqual({ a: 7 });
   });
 
-  it('answers 410 with the error message when the session is gone', async () => {
+  it('answers 410 with a fixed message that says nothing about the failure', async () => {
     const { base, source } = await started();
     source.sessions.delete('session-1');
     const reply = await request(`${base}snapshot`);
     expect(reply.status).toBe(410);
-    expect(JSON.parse(reply.body)).toEqual({ error: 'There is no serial session session-1.' });
+    expect(JSON.parse(reply.body)).toEqual({ error: 'session unavailable' });
   });
 
   it('includes lines that arrived before the server started and while no page was connected', async () => {
@@ -763,5 +764,43 @@ describe('the stream cap', () => {
     await until(() => server.status().clients === 15);
     stream(`${base}events`);
     await until(() => server.status().clients === 16);
+  });
+});
+
+describe('the snapshot cap', () => {
+  it('asks the source for no more than the page can hold', async () => {
+    const { source, base } = await started();
+    const read = source.read.bind(source);
+    const asked: Array<number | undefined> = [];
+    source.read = (id, since, max) => {
+      asked.push(max);
+      return read(id, since, max);
+    };
+    await request(`${base}snapshot`);
+    expect(asked).toEqual([MAX_ROWS]);
+  });
+
+  it('delivers everything past the cap through the stream, with nothing lost or repeated', async () => {
+    const { source, server, base } = await started({ snapshotMax: 5 });
+    for (let i = 0; i < 12; i++) source.sample('session-1', i);
+
+    const snapshot = JSON.parse((await request(`${base}snapshot`)).body) as DashboardSnapshot;
+    expect(snapshot.samples).toHaveLength(5);
+    expect(snapshot.cursor).toBe(5);
+
+    const page = stream(`${base}events?since=${snapshot.cursor}&lineSince=${snapshot.lineCursor}`);
+    await until(() => page.batches().flatMap((b) => b.samples).length >= 7);
+    const values = [...snapshot.samples, ...page.batches().flatMap((b) => b.samples)].map(
+      (s) => s.values.a,
+    );
+    expect(values).toEqual(Array.from({ length: 12 }, (_, i) => i));
+    expect(server.status().clients).toBe(1);
+  });
+});
+
+describe('the page limit', () => {
+  it('is the one the server sizes snapshots by', async () => {
+    const { base } = await started();
+    expect((await request(base)).body).toContain(`MAX_ROWS = ${MAX_ROWS};`);
   });
 });

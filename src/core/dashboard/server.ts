@@ -26,7 +26,7 @@ import {
 import { EmbeddedError } from '../errors.js';
 import type { Logger } from '../logging.js';
 import type { TelemetryReadResult, TelemetrySource, TelemetryUpdate } from '../telemetry/index.js';
-import { renderPage } from './page.js';
+import { MAX_ROWS, renderPage } from './page.js';
 import type {
   DashboardControl,
   DashboardEvents,
@@ -62,6 +62,7 @@ export interface DashboardServerDeps {
   heartbeatMs?: number;
   pollMs?: number;
   launchTtlMs?: number;
+  snapshotMax?: number;
 }
 
 interface Launch {
@@ -76,6 +77,7 @@ export class DashboardServer implements DashboardControl {
   private readonly heartbeatMs: number;
   private readonly pollMs: number;
   private readonly launchTtlMs: number;
+  private readonly snapshotMax: number;
 
   private server: Server | undefined;
   private listening: Promise<void> | undefined;
@@ -94,6 +96,7 @@ export class DashboardServer implements DashboardControl {
     this.heartbeatMs = deps.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
     this.pollMs = deps.pollMs ?? DEFAULT_POLL_MS;
     this.launchTtlMs = deps.launchTtlMs ?? DEFAULT_LAUNCH_TTL_MS;
+    this.snapshotMax = deps.snapshotMax ?? MAX_ROWS;
   }
 
   async start(sessionId: string): Promise<DashboardSessionLink> {
@@ -365,11 +368,14 @@ export class DashboardServer implements DashboardControl {
     let snapshot: DashboardSnapshot;
     try {
       // One synchronous tick, so the samples and the lines describe the same moment.
-      const { lines: _ignored, ...read } = source.read(sessionId);
+      // Capped at what a page can hold. The cursor stops where this read did, so
+      // anything past the cap reaches the page through the stream, not a loss.
+      const { lines: _ignored, ...read } = source.read(sessionId, undefined, this.snapshotMax);
       snapshot = { ...read, lines: [...feed.ring], lineCursor: feed.lineCursor };
     } catch (err) {
+      this.logger.debug('dashboard snapshot failed', { error: String(err) });
       respond(res, 410, {
-        body: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+        body: JSON.stringify({ error: 'session unavailable' }),
         type: 'application/json',
       });
       return;
