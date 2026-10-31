@@ -181,7 +181,7 @@ Steps skip, with the reason, when something optional is missing:
 
 | Variable | What it enables |
 | --- | --- |
-| `EMBEDDED_MCP_HIL_PORT2`, `EMBEDDED_MCP_HIL_FQBN2` | The two-board steps of `uno-r3.hil.ts`. The second board gets one sketch upload, and has to be a XIAO ESP32-C3 or an UNO. |
+| `EMBEDDED_MCP_HIL_PORT2`, `EMBEDDED_MCP_HIL_FQBN2` | The two-board steps of `uno-r3.hil.ts`. The second board gets one sketch upload, and has to be a XIAO ESP32-C3 or an UNO. A XIAO must already be running Arduino firmware, not MicroPython. |
 | `EMBEDDED_MCP_HIL_MPY_FIRMWARE` | The MicroPython steps. Point it at a `.bin` for the board. |
 | `EMBEDDED_MCP_HIL_BOOT_APP0` | Overrides where `boot_app0.bin` is found. Normally it comes from the installed esp32 core. |
 

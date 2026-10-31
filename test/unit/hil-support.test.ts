@@ -315,6 +315,18 @@ describe('the suites themselves', () => {
     expect(source).toMatch(/if \(!secondVerified\) skip\(/);
   });
 
+  it('restores through the ROM loader, and only ever expects the erase to be refused', () => {
+    const source = readFileSync(path.join(hilDir, 'xiao-c3-adapters.hil.ts'), 'utf8');
+    const restore = source.slice(source.indexOf("describe('restore'"));
+    expect(restore).toContain("noStub: true, before: 'usb-reset'");
+    expect(restore.match(/'esp_erase_flash'/g)).toHaveLength(1);
+    expect(restore).toMatch(/if \(!mpyFlashed\) skip\(/);
+    // A failed expectation must not be able to stop the restore that follows it.
+    const refusal = restore.indexOf("'esp_erase_flash'");
+    const restored = restore.indexOf("'esp_flash'");
+    expect(restore.slice(refusal, restored)).toMatch(/\n\s*it\(/);
+  });
+
   it('checks the board in the echo suite, which has no gate of its own', () => {
     const body = beforeAllOf(readFileSync(path.join(hilDir, 'arduino-serial-echo.hil.ts'), 'utf8'));
     expect(body).toContain('echoBoardIdentity(FQBN)');

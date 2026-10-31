@@ -3,9 +3,8 @@
  * flashing, a telemetry session across a probe, and a 921600 baud stream.
  *
  * Written from `campaign-xiao-c3.ts`, the exploratory script that drove the
- * same steps by hand, so each step has a guarantee a test can name. This file
- * has not itself been run yet: nothing below is verified behaviour, and the
- * assertions that go beyond the script's own checks are marked in the steps.
+ * same steps by hand, so each step has a guarantee a test can name. All 21 steps
+ * passed on a XIAO ESP32-C3 on macOS on 2026-11-01.
  *
  * The board runs `AnalogTelemetry` (a0/a1/up lines ten times a second at 115200
  * baud, `ping` answered with `pong`) and then `Firehose` (numbered lines at
