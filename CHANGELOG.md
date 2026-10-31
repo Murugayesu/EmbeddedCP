@@ -46,6 +46,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Pico: `pico_flash` could overwrite a host file. A mounted ext4, NTFS, HFS+ or network volume
+  carrying `INFO_UF2.TXT` and a symlink `NEW.UF2` was accepted as a UF2 drive and the symlink
+  followed. The UF2 file is now opened with `O_NOFOLLOW`, symlinked volume roots are skipped,
+  only vfat, msdos and exfat mounts are candidates (FAT on macOS, read from `mount`), and bare
+  children of `/media`, `/mnt` and drive `C:` are no longer listed.
 - `arduino_upload` now checks the board on the port it was given. With an UNO and an ESP32-C3
   attached, `fqbn: arduino:avr:uno` aimed at the C3's port was accepted, even in a dry run. A
   port that `board list` identifies as a different platform than the FQBN is refused with

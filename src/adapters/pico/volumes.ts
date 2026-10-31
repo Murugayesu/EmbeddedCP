@@ -35,9 +35,15 @@ const SCAN_DEADLINE_MS = 6000;
 /** One fewer than libuv's default pool of four, so the server's other I/O keeps moving. */
 const PROBE_WORKERS = 3;
 
-const WINDOWS_DRIVE_LETTERS = 'CDEFGHIJKLMNOPQRSTUVWXYZAB';
-/** FAT filesystems a bootloader presents. `fuseblk` is exFAT through FUSE. */
-const REMOVABLE_FILESYSTEMS = new Set(['vfat', 'msdos', 'exfat', 'fuseblk', 'hfs', 'hfsplus']);
+/** Not C: the system drive is never a bootloader, and a file on it would be written to. */
+const WINDOWS_DRIVE_LETTERS = 'DEFGHIJKLMNOPQRSTUVWXYZAB';
+/**
+ * The only filesystems a UF2 bootloader presents. Anything else (ext4, hfs+, NTFS,
+ * a network mount) can hold an `INFO_UF2.TXT` and a symlink named `NEW.UF2`, and the
+ * flash would then overwrite whatever the link points at. `fuseblk` is left out
+ * because NTFS uses it too.
+ */
+const REMOVABLE_FILESYSTEMS = new Set(['vfat', 'msdos', 'exfat']);
 
 const RP_USB_VENDOR = '2e8a';
 /** From picotool's `picoboot_connection.h`: the boot ROM's own USB ids. */
@@ -54,12 +60,17 @@ export interface VolumeFs {
   /** The first `maxBytes` of the file, as text. */
   readText(path: string, maxBytes: number): Promise<string>;
   readdir(path: string): Promise<string[]>;
+  /** Without it, symlinked roots cannot be told apart; the real one always has it. */
+  isSymlink?(path: string): Promise<boolean>;
 }
+
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 
 export const realVolumeFs: VolumeFs = {
   access: (path) => fs.access(path, constants.R_OK),
   async readText(path, maxBytes) {
-    const handle = await fs.open(path, 'r');
+    // A symlinked INFO_UF2.TXT would turn this into a read of any host file.
+    const handle = await fs.open(path, constants.O_RDONLY | NO_FOLLOW);
     try {
       const buffer = Buffer.alloc(maxBytes);
       const { bytesRead } = await handle.read(buffer, 0, maxBytes, 0);
@@ -69,6 +80,7 @@ export const realVolumeFs: VolumeFs = {
     }
   },
   readdir: (path) => fs.readdir(path),
+  isSymlink: async (path) => (await fs.lstat(path)).isSymbolicLink(),
 };
 
 export interface Uf2Volume {
@@ -104,6 +116,11 @@ export interface VolumeScannerOptions {
   now?: () => number;
   probeTimeoutMs?: number;
   deadlineMs?: number;
+  /**
+   * macOS only: mount point to filesystem type, as `mount` prints it. Without it no
+   * macOS volume can be shown to be FAT, so none is accepted.
+   */
+  mountTypes?: () => Promise<ReadonlyMap<string, string> | undefined>;
 }
 
 class ProbeTimeout extends Error {}
@@ -124,6 +141,7 @@ export class VolumeScanner {
   private readonly now: () => number;
   private readonly probeTimeoutMs: number;
   private readonly deadlineMs: number;
+  private readonly mountTypes: VolumeScannerOptions['mountTypes'];
   /** Probes that timed out and have not returned. Each one still occupies a pool thread. */
   private readonly stuck = new Map<string, Promise<unknown>>();
 
@@ -133,6 +151,7 @@ export class VolumeScanner {
     this.now = options.now ?? Date.now;
     this.probeTimeoutMs = options.probeTimeoutMs ?? PROBE_TIMEOUT_MS;
     this.deadlineMs = options.deadlineMs ?? SCAN_DEADLINE_MS;
+    this.mountTypes = options.mountTypes;
   }
 
   async scan(extraRoots: readonly string[] = []): Promise<VolumeScan> {
@@ -230,6 +249,8 @@ export class VolumeScanner {
    * on POSIX, and the specification names both spellings.
    */
   private async readInfo(root: string): Promise<string | undefined> {
+    // A symlinked root is a way to make the flash's fixed file name land elsewhere.
+    if (await this.fs.isSymlink?.(root).catch(() => false)) return undefined;
     const names = this.os.platform === 'win32' ? [INFO_FILE] : [INFO_FILE, INFO_FILE.toLowerCase()];
     for (const name of names) {
       try {
@@ -246,13 +267,17 @@ export class VolumeScanner {
     if (os.platform === 'win32') {
       return [...WINDOWS_DRIVE_LETTERS].map((letter) => `${letter}:\\`);
     }
-    if (os.platform === 'darwin') return this.childrenOf('/Volumes');
+    if (os.platform === 'darwin') return this.fatVolumesOnMac();
+    // Only mounts the kernel says are FAT. Bare children of /media and /mnt are not
+    // listed: they are whatever happens to be mounted there, including ext4.
+    return this.mountsFromProc();
+  }
 
-    // A GUI-launched host may have no USER; the home directory's name is the same.
-    const user = os.env.USER ?? os.env.LOGNAME ?? os.path.basename(os.homeDir);
-    const parents = [`/media/${user}`, `/run/media/${user}`, '/media', '/mnt'];
-    const listed = await Promise.all(parents.map((dir) => this.childrenOf(dir)));
-    return unique([...listed.flat(), ...(await this.mountsFromProc())]);
+  private async fatVolumesOnMac(): Promise<string[]> {
+    const types = await this.mountTypes?.().catch(() => undefined);
+    if (!types) return [];
+    const children = await this.childrenOf('/Volumes');
+    return children.filter((dir) => REMOVABLE_FILESYSTEMS.has(types.get(dir) ?? ''));
   }
 
   private async childrenOf(dir: string): Promise<string[]> {

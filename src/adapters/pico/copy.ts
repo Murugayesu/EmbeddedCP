@@ -23,6 +23,7 @@
  * being matched by name.
  */
 
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import { EmbeddedError } from '../../core/errors.js';
 import { UF2_BLOCK_SIZE } from './uf2.js';
@@ -54,7 +55,14 @@ export interface CopyFs {
 
 export const realCopyFs: CopyFs = {
   openRead: (path) => fs.open(path, 'r'),
-  openWrite: (path) => fs.open(path, 'w'),
+  // O_NOFOLLOW: a symlink named NEW.UF2 on a volume that is not the bootloader's
+  // would otherwise be followed, and the firmware written over the file it points to.
+  openWrite: (path) =>
+    fs.open(
+      path,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0),
+      0o644,
+    ),
 };
 
 export type CopyStage = 'write' | 'flush' | 'close';
