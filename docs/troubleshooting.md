@@ -209,6 +209,10 @@ sudo usermod -a -G dialout $USER
 **Log out and back in**, because a running client keeps its old groups. Confirm with `id`. See
 [Join the serial group](platforms/linux.md#join-the-serial-group).
 
+`[R]` With no device plugged in, the doctor has no port to read the group from, so it names
+`dialout` if that group exists, even on an Arch system where the ports belong to `uucp`. With
+a device attached it uses the port's own group, so plug the board in and trust `ls -l`.
+
 ### "Device or resource busy" on Linux
 
 If it happens just after plugging in or resetting, ModemManager is the usual cause. See
@@ -283,6 +287,10 @@ delete the driver, and replug it.
 | In `lsusb`, no `/dev/ttyUSB0` | Run `wsl --update`, then `sudo modprobe cp210x`, using your chip's module |
 | udev rules have no effect | udev is not running. See [WSL2](platforms/linux.md#wsl2) |
 | Windows lost the board | It stays with WSL until `usbipd detach --busid <busid>` |
+
+`[R]` A custom WSL2 kernel can carry any release name. If it contains `microsoft` but neither
+`WSL2` nor `-standard`, the doctor reports WSL1 and gives WSL1 advice. Run `wsl --list --verbose`
+on Windows to see the real version, and follow the table above if it says 2.
 
 ## Snaps
 

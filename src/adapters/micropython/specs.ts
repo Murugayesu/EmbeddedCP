@@ -12,7 +12,10 @@
  * documentation. Only `<venv>\Scripts\mpremote.exe` has been run.
  */
 
+import fs from 'node:fs/promises';
 import type { OsInfo } from '../../core/os/platform.js';
+import type { ProcessRunner } from '../../core/process/runner.js';
+import { markResolved } from '../../core/process/runner.js';
 import { pythonFrameworkBinDirs } from '../../core/toolchain/install-roots.js';
 import type { ToolSpec, VersionedLocation } from '../../core/toolchain/locator.js';
 
@@ -107,17 +110,116 @@ function pythonCandidates(os: OsInfo): string[] {
       ),
     ];
   }
+  if (os.platform === 'darwin') {
+    return [
+      '/opt/homebrew/bin/python3',
+      '/usr/local/bin/python3',
+      ...pythonFrameworkBinDirs(os).map((dir) => j(dir, 'python3')),
+      // Last, so a real interpreter is chosen before this one is ever considered.
+      MAC_SYSTEM_PYTHON,
+    ];
+  }
   return ['/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3'];
 }
 
-/** Has no `overrideEnv`: `MPREMOTE_PATH` names one binary and must stay the only answer. */
-export const MPREMOTE_MODULE: ToolSpec = {
-  id: 'mpremote-python-module',
-  binaryNames: ['python3', 'python'],
-  candidates: pythonCandidates,
-  versionArgs: ['-m', 'mpremote', 'version'],
-  parseVersion: parseMpremoteVersion,
-};
+/**
+ * Without the Command Line Tools this path is a stub: running it opens a GUI
+ * dialog offering to install them and does not fail, and discovery would run it
+ * as a version probe. With full Xcode but no Command Line Tools it is a working
+ * interpreter, which is why `xcode-select -p` is asked as well as the file. [R] The
+ * dialog behaviour is as reported for macOS; it has not been provoked here.
+ */
+const MAC_SYSTEM_PYTHON = '/usr/bin/python3';
+const MAC_STUBS = [MAC_SYSTEM_PYTHON, '/usr/bin/python'];
+const COMMAND_LINE_TOOLS_PYTHON = '/Library/Developer/CommandLineTools/usr/bin/python3';
+const XCODE_SELECT = '/usr/bin/xcode-select';
+
+export interface PythonGuardDeps {
+  os: OsInfo;
+  runner: ProcessRunner;
+  /** Replaceable so a test can name a stub it is able to create. */
+  stubPaths?: string[];
+  exists?: (file: string) => Promise<boolean>;
+  realpath?: (file: string) => Promise<string>;
+}
+
+async function fileExists(file: string): Promise<boolean> {
+  try {
+    return (await fs.stat(file)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function developerToolsInstalled(deps: PythonGuardDeps): Promise<boolean> {
+  if (await (deps.exists ?? fileExists)(COMMAND_LINE_TOOLS_PYTHON)) return true;
+  try {
+    const result = await deps.runner.run(markResolved(XCODE_SELECT), ['-p'], {
+      timeoutMs: 5_000,
+      maxOutputBytes: 4 * 1024,
+    });
+    return result.code === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Also follows symlinks: a PATH entry can point at the stub under another name. */
+async function isSystemStub(candidate: string, deps: PythonGuardDeps): Promise<boolean> {
+  const { path } = deps.os;
+  const stubs = (deps.stubPaths ?? MAC_STUBS).map((p) => path.normalize(p));
+  if (stubs.includes(path.normalize(candidate))) return true;
+  try {
+    return stubs.includes(path.normalize(await (deps.realpath ?? fs.realpath)(candidate)));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The interpreter spec, which on macOS refuses the system `python3` unless the
+ * Command Line Tools are installed.
+ *
+ * The guard sits in `probeVersion` because the locator calls it for every
+ * candidate, whether it came from PATH or from the well-known list. A GUI host's
+ * PATH commonly contains /usr/bin, so guarding only the list would leave the
+ * stub reachable by the PATH scan. The check runs at most once per spec, and the
+ * runtime builds a spec per discovery. Other platforms get the default probe.
+ */
+export function mpremoteModuleSpec(deps: PythonGuardDeps): ToolSpec {
+  const spec: ToolSpec = {
+    id: 'mpremote-python-module',
+    binaryNames: ['python3', 'python'],
+    candidates: pythonCandidates,
+    versionArgs: MODULE_VERSION_ARGS,
+    parseVersion: parseMpremoteVersion,
+  };
+  if (deps.os.platform !== 'darwin') return spec;
+
+  let toolsInstalled: Promise<boolean> | undefined;
+  return {
+    ...spec,
+    probeVersion: async (candidate) => {
+      if (await isSystemStub(candidate, deps)) {
+        toolsInstalled ??= developerToolsInstalled(deps);
+        if (!(await toolsInstalled)) {
+          throw new Error(
+            'not run: the Command Line Tools are not installed, and macOS would open an install dialog',
+          );
+        }
+      }
+      // The candidate came from the locator, which is what markResolved vouches for.
+      const result = await deps.runner.run(markResolved(candidate), spec.versionArgs, {
+        timeoutMs: 10_000,
+        maxOutputBytes: 64 * 1024,
+      });
+      if (result.code !== 0) throw new Error(`exit ${result.code}`);
+      return parseMpremoteVersion(result.stdout, result.stderr);
+    },
+  };
+}
+
+const MODULE_VERSION_ARGS = ['-m', 'mpremote', 'version'];
 
 /** The argv prefix that turns the located interpreter into mpremote. */
 export const MODULE_PREFIX = ['-m', 'mpremote'];

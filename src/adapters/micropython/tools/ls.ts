@@ -68,7 +68,12 @@ export function registerLsTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
           target: volume.path,
           path,
           entries: await listVolume(deps.ctx.os, volume.path, path, deps.drive),
-          notes: [],
+          // Said aloud because the caller named nothing: a second board that mounts
+          // later as `CIRCUITPY 1` must not be mistaken for the one listed here.
+          notes:
+            args.drive === undefined
+              ? [`Listed the only CircuitPython drive mounted, ${volume.path}.`]
+              : [],
         };
       }
 

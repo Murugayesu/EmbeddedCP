@@ -567,3 +567,80 @@ describe('with a monitor open on the port', () => {
     await sessions.closeAll();
   });
 });
+
+describe('two CircuitPython drives mounted at once (macOS naming)', () => {
+  const first = '/Volumes/CIRCUITPY';
+  const second = '/Volumes/CIRCUITPY 1';
+
+  function twoBoards(only?: string) {
+    const copies: string[] = [];
+    const mounts = only ? [only] : [first, second];
+    const h = createHarness({
+      projectRoots: [root],
+      drive: driveOptions({
+        readdir: async (dir) => {
+          if (dir === '/Volumes') {
+            return mounts.map((m) => ({ name: path.posix.basename(m) })) as never;
+          }
+          return [{ name: 'code.py', isDirectory: () => false }] as never;
+        },
+        readFile: async (file) => {
+          const board = file.startsWith(second) ? 'feather' : 'pico';
+          if (mounts.some((m) => file === `${m}/boot_out.txt`)) {
+            return `Adafruit CircuitPython 9.2.1 on 2025-01-01; x\nBoard ID:${board}\n`;
+          }
+          throw new Error('missing');
+        },
+        stat: async (file) => {
+          if (!mounts.some((m) => file.startsWith(m))) throw new Error('missing');
+          return { isDirectory: () => true };
+        },
+        mkdir: async () => undefined,
+        copyFile: async (_from, to) => {
+          copies.push(to);
+        },
+        flush: async () => undefined,
+      }),
+    });
+    h.ctx.os = buildOsInfo('darwin', { env: { PATH: '' } });
+    return { h, copies };
+  }
+
+  it('refuses to list either board unasked, and names both with their board ids', async () => {
+    const { h } = twoBoards();
+    const { envelope } = await call(h, 'mpy_ls', {});
+    expect(envelope.error?.code).toBe('PORT_AMBIGUOUS');
+    const text = JSON.stringify(envelope.error?.remediation);
+    expect(text).toContain(first);
+    expect(text).toContain(second);
+    expect(text).toContain('feather');
+  });
+
+  it('writes nothing when no drive is named, so the wrong board is never chosen', async () => {
+    const { h, copies } = twoBoards();
+    const { envelope } = await call(h, 'mpy_put', { source: script });
+    expect(envelope.ok).toBe(false);
+    expect(copies).toEqual([]);
+  });
+
+  it('writes only to the second board when it is named, and says which drive it used', async () => {
+    const { h, copies } = twoBoards();
+    const { envelope } = await call(h, 'mpy_put', { source: script, drive: second });
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data?.drive).toBe(second);
+    expect(copies.every((c) => c.startsWith(`${second}/`))).toBe(true);
+  });
+
+  it('tells the caller which drive a listing took when it was left to choose', async () => {
+    const { h } = twoBoards(second);
+    const { envelope, summary } = await call(h, 'mpy_ls', {});
+    expect(envelope.data?.target).toBe(second);
+    expect(summary).toContain(second);
+  });
+
+  it('adds no note when the caller named the drive', async () => {
+    const { h } = twoBoards();
+    const { envelope } = await call(h, 'mpy_ls', { drive: first });
+    expect(envelope.data?.notes).toEqual([]);
+  });
+});

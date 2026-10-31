@@ -33,25 +33,28 @@ afterwards and confirm that the history check passes.
 git update-index --chmod=+x bin/embedded-mcp.js
 ```
 
-**Fill in the owner.** Replace `<owner>` with the real GitHub user or organisation
-in all of these. They are left out rather than guessed, because a wrong URL would
-ship in the package and fail provenance.
+**Fill in the owner.** Replace `OWNER` with the real GitHub user or organisation
+in all of these. `server.json` already holds that placeholder, and the rest are left
+out rather than guessed, because a wrong URL would ship in the package and fail
+provenance. Paste them spelled exactly `OWNER`, in capitals: that is the word
+preflight refuses in `server.json` and in the `package.json` repository URL, so a
+leftover is caught.
 
 `package.json`:
 
 ```json
-"repository": { "type": "git", "url": "git+https://github.com/<owner>/embedded-mcp.git" },
-"homepage": "https://github.com/<owner>/embedded-mcp#readme",
-"bugs": { "url": "https://github.com/<owner>/embedded-mcp/issues" },
-"mcpName": "io.github.<owner>/embedded-mcp",
+"repository": { "type": "git", "url": "git+https://github.com/OWNER/embedded-mcp.git" },
+"homepage": "https://github.com/OWNER/embedded-mcp#readme",
+"bugs": { "url": "https://github.com/OWNER/embedded-mcp/issues" },
+"mcpName": "io.github.OWNER/embedded-mcp",
 ```
 
-`server.json`: change `"name"` to the same `io.github.<owner>/embedded-mcp`, and
-add `"repository": { "url": "https://github.com/<owner>/embedded-mcp", "source": "github" }`.
+`server.json`: `"name"` must stay equal to that `mcpName`, so fill in its `OWNER`,
+and add `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "source": "github" }`.
 
 `packaging/mcpb/manifest.json`: add
-`"repository": { "type": "git", "url": "https://github.com/<owner>/embedded-mcp.git" }`
-and `"support": "https://github.com/<owner>/embedded-mcp/issues"`.
+`"repository": { "type": "git", "url": "https://github.com/OWNER/embedded-mcp.git" }`
+and `"support": "https://github.com/OWNER/embedded-mcp/issues"`.
 
 Also finish `CHANGELOG.md`: remove the `TODO(integrator)` marker and turn
 `[Unreleased]` into a dated `[0.1.0]` entry.
@@ -80,8 +83,15 @@ settings page that configures it belongs to a package that already exists. So:
    ```
 
    This one version has no provenance, which is the only way to start. If you
-   would rather keep `0.1.0` for the automated run, publish a prerelease such as
-   `0.1.0-rc.0` here instead.
+   would rather keep `0.1.0` for the automated run, publish a prerelease here
+   instead. Follow steps 1 to 3 of [Every release](#every-release) for a version
+   such as `0.1.0-rc.0`, because preflight wants the same version everywhere and
+   a changelog entry for it. Then add `--tag next`, because npm 11 refuses to
+   publish a prerelease without a tag:
+
+   ```bash
+   npm publish --access public --tag next
+   ```
 
 3. On npmjs.com, open the package's settings and add a trusted publisher:
    GitHub Actions, your owner, repository `embedded-mcp`, workflow `release.yml`,
@@ -92,7 +102,7 @@ settings page that configures it belongs to a package that already exists. So:
 5. Complete a publish through it within 2 days, or the configuration expires.
 
 **MCP Registry** `[R]`: nothing to set up. The workflow logs in with GitHub OIDC,
-which works for the `io.github.<owner>` namespace of the repository it runs in.
+which works for the `io.github.OWNER` namespace of the repository it runs in.
 
 ## Every release
 
@@ -115,10 +125,13 @@ which works for the `io.github.<owner>` namespace of the repository it runs in.
    git push origin main v1.2.3
    ```
 
+   The tag has to point at a commit on `main`, or the `check-tag` job stops the
+   run before anything publishes.
+
 6. Approve the `release` environment when GitHub asks.
 
-A version with a hyphen, such as `1.2.3-rc.1`, publishes to the `next` dist-tag
-and is marked as a prerelease on GitHub.
+A version with a hyphen, such as `1.2.3-rc.1`, publishes to the `next` dist-tag,
+is marked as a prerelease on GitHub and is left out of the MCP Registry.
 
 ## When a release fails
 
@@ -126,15 +139,21 @@ Re-run the failed jobs. The npm and GitHub Release steps both notice work that i
 already done, so a re-run is safe. A version that reached npm cannot be published
 again with different content: fix forward with a new patch version.
 
+If `check-tag` refused the tag, nothing was published, and its error says what to
+do. When `main` just had not caught up, push `main` and re-run the failed jobs. When
+`main` will never hold that commit, as after a squash or rebase merge, delete the
+tag, then tag the commit on `main` and push that tag.
+
 ## What a tag does
 
 | Job | Permissions | Does |
 | --- | --- | --- |
+| `check-tag` | `contents: read` | Refuses a tag not on `main`, and decides whether it is a prerelease |
 | `gates` | `contents: read` | Runs all of `ci.yml` |
 | `package` | `contents: read` | `npm pack`, preflight, installs the tarball, builds the MCPB |
 | `publish-npm` | `id-token: write` | Publishes that exact tarball with provenance |
 | `github-release` | `contents: write` | Creates the release and attaches the `.mcpb` |
-| `mcp-registry` | `id-token: write` | Publishes `server.json` |
+| `mcp-registry` | `id-token: write` | Publishes `server.json`, except for a prerelease |
 
 ## The MCPB bundle in the registry
 

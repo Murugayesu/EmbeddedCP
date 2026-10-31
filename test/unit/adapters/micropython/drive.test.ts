@@ -93,6 +93,124 @@ describe('detectVolumes', () => {
   });
 });
 
+describe('detectVolumes with several boards', () => {
+  const names = (list: string[]) => list.map((name) => ({ name })) as unknown as Dirent[];
+  const bootOut = (board: string) =>
+    `Adafruit CircuitPython 9.2.1 on 2025-01-01; ${board}\nBoard ID:${board}\n`;
+
+  function mounted(parents: Record<string, string[]>, boards: Record<string, string>) {
+    return {
+      readdir: async (dir: string) => {
+        const list = parents[dir];
+        if (!list) throw new Error('missing');
+        return names(list);
+      },
+      readFile: async (file: string) => {
+        const board = boards[file];
+        if (!board) throw new Error('missing');
+        return bootOut(board);
+      },
+    };
+  }
+
+  it('finds the second macOS board at /Volumes/CIRCUITPY 1, after the first', async () => {
+    const io = mounted(
+      { '/Volumes': ['Macintosh HD', 'CIRCUITPY 1', 'CIRCUITPY'] },
+      {
+        '/Volumes/CIRCUITPY/boot_out.txt': 'pico',
+        '/Volumes/CIRCUITPY 1/boot_out.txt': 'feather',
+      },
+    );
+    const found = await detectVolumes(mac, driveOptions(io));
+    expect(found.map((v) => [v.path, v.boardId])).toEqual([
+      ['/Volumes/CIRCUITPY', 'pico'],
+      ['/Volumes/CIRCUITPY 1', 'feather'],
+    ]);
+  });
+
+  it('finds a lone macOS board that took the name CIRCUITPY 1', async () => {
+    const io = mounted(
+      { '/Volumes': ['CIRCUITPY 1'] },
+      { '/Volumes/CIRCUITPY 1/boot_out.txt': 'x' },
+    );
+    expect((await detectVolumes(mac, driveOptions(io))).map((v) => v.path)).toEqual([
+      '/Volumes/CIRCUITPY 1',
+    ]);
+  });
+
+  it('finds Linux CIRCUITPY1 under /media and /run/media, plain label first', async () => {
+    const io = mounted(
+      {
+        '/media/ada': ['CIRCUITPY1', 'CIRCUITPY', 'backup'],
+        '/run/media/ada': ['CIRCUITPY2'],
+      },
+      {
+        '/media/ada/CIRCUITPY/boot_out.txt': 'a',
+        '/media/ada/CIRCUITPY1/boot_out.txt': 'b',
+        '/run/media/ada/CIRCUITPY2/boot_out.txt': 'c',
+      },
+    );
+    expect((await detectVolumes(linux, driveOptions(io))).map((v) => v.path)).toEqual([
+      '/media/ada/CIRCUITPY',
+      '/media/ada/CIRCUITPY1',
+      '/run/media/ada/CIRCUITPY2',
+    ]);
+  });
+
+  it('returns the same order whatever order the directory listing arrives in', async () => {
+    const boards = {
+      '/Volumes/CIRCUITPY/boot_out.txt': 'a',
+      '/Volumes/CIRCUITPY 1/boot_out.txt': 'b',
+      '/Volumes/CIRCUITPY 2/boot_out.txt': 'c',
+    };
+    const one = await detectVolumes(
+      mac,
+      driveOptions(mounted({ '/Volumes': ['CIRCUITPY 2', 'CIRCUITPY', 'CIRCUITPY 1'] }, boards)),
+    );
+    const two = await detectVolumes(
+      mac,
+      driveOptions(mounted({ '/Volumes': ['CIRCUITPY 1', 'CIRCUITPY 2', 'CIRCUITPY'] }, boards)),
+    );
+    expect(one.map((v) => v.path)).toEqual(two.map((v) => v.path));
+    expect(one).toHaveLength(3);
+  });
+
+  it('ignores volumes whose names only resemble the label', async () => {
+    const io = mounted({ '/Volumes': ['CIRCUITPY-BACKUP', 'MY CIRCUITPY', 'CIRCUITPY x'] }, {});
+    expect(await detectVolumes(mac, driveOptions(io))).toEqual([]);
+  });
+
+  it('still finds the plain label when the parent cannot be listed', async () => {
+    const io = {
+      readdir: async () => {
+        throw new Error('denied');
+      },
+      readFile: async (file: string) => {
+        if (file === '/Volumes/CIRCUITPY/boot_out.txt') return bootOut('pico');
+        throw new Error('missing');
+      },
+    };
+    expect((await detectVolumes(mac, driveOptions(io))).map((v) => v.path)).toEqual([
+      '/Volumes/CIRCUITPY',
+    ]);
+  });
+
+  it('finds two Windows boards that share the label CIRCUITPY, at different letters, in letter order', async () => {
+    const io = {
+      readFile: async (file: string) => {
+        if (file === 'H:\\boot_out.txt') return bootOut('b');
+        if (file === 'E:\\boot_out.txt') return bootOut('a');
+        throw new Error('missing');
+      },
+    };
+    const found = await detectVolumes(windows, driveOptions(io));
+    expect(found.map((v) => [v.path, v.boardId])).toEqual([
+      ['E:\\', 'a'],
+      ['H:\\', 'b'],
+    ]);
+  });
+});
+
 describe('listVolume', () => {
   it('lists names without touching the board’s serial port', async () => {
     const io = {

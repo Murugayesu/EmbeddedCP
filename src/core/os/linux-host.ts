@@ -139,7 +139,11 @@ export interface SnapFinding {
   path: string;
 }
 
-const SNAP_PATH = /^\/snap\/(?:bin\/([^/.]+)|([^/]+)\/)/;
+/**
+ * Fedora and Arch keep snaps in `/var/lib/snapd/snap`, and `/snap` only exists
+ * there if someone adds the symlink, so both roots are accepted. [R]
+ */
+const SNAP_PATH = /^(?:\/var\/lib\/snapd)?\/snap\/(?:bin\/([^/.]+)|([^/]+)\/)/;
 
 /**
  * Programs that came from a snap. The `node` snap is classic and fine, but this
