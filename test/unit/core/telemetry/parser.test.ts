@@ -88,10 +88,11 @@ describe('fixtures', () => {
     const r = runFixture('esp32c3-boot-then-csv.txt');
     expect(r.samples).toHaveLength(3);
     expect(r.samples[0]?.values).toEqual({ adc: 512, volts: 3.3 });
-    expect(r.logs).toContain('rst:0x1 (POWERON),boot:0xd (SPI_FAST_FLASH_BOOT)');
-    expect(r.logs).toContain('load:0x3fcd5810,len:0x438');
+    expect(r.logs).toContain('rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)');
+    expect(r.logs).toContain('load:0x3fcd5820,len:0x1058');
     expect(r.logs).toContain('Free heap: 12345');
-    expect(r.logs).toHaveLength(10);
+    // The ten banner lines, the Free heap line and the header line.
+    expect(r.logs).toHaveLength(12);
   });
 
   it('does not lock the labelled shape on the banner Free heap line', () => {
@@ -103,6 +104,90 @@ describe('fixtures', () => {
     const r = runFixture('mixed-log.txt');
     expect(r.samples).toHaveLength(5);
     expect(r.logs).toEqual(['WiFi connected', 'Sensor warm-up complete']);
+  });
+
+  describe('the real ESP32-C3 boot capture', () => {
+    const BANNER = [
+      'ESP-ROM:esp32c3-api1-20210207',
+      'Build:Feb  7 2021',
+      'rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)',
+      'Saved PC:0x420002d4',
+      'SPIWP:0xee',
+      'mode:DIO, clock div:1',
+      'load:0x3fcd5820,len:0x1058',
+      'load:0x403cc710,len:0x8a8',
+      'load:0x403ce710,len:0x2fac',
+      'entry 0x403cc710',
+    ];
+
+    it('holds exactly the lines that were captured, in order', () => {
+      const r = runFixture('esp32c3-boot-analog-telemetry.txt');
+      expect(r.logs).toEqual(BANNER);
+    });
+
+    it.each(BANNER)('emits %j as a log line at once', (line) => {
+      expect(new TelemetryLineParser().feed(line, 5)).toEqual([{ kind: 'log', t: 5, line }]);
+    });
+
+    it('holds the first telemetry line as a candidate, then confirms both', () => {
+      const p = new TelemetryLineParser();
+      feedAll(p, BANNER);
+      expect(p.parser).toBeUndefined();
+      expect(p.feed('a0:861 a1:491 up:0.1', 100)).toEqual([]);
+      expect(p.feed('a0:855 a1:535 up:0.2', 200)).toEqual([
+        { kind: 'sample', t: 100, values: { a0: 861, a1: 491, up: 0.1 } },
+        { kind: 'sample', t: 200, values: { a0: 855, a1: 535, up: 0.2 } },
+      ]);
+      expect(p.parser).toBe('labelled');
+    });
+
+    it('reads the capture the same however USB splits it', () => {
+      const whole = runFixture('esp32c3-boot-analog-telemetry.txt');
+      const split = runFixture('esp32c3-boot-analog-telemetry.txt', undefined, 7);
+      expect(split.logs).toEqual(whole.logs);
+      expect(split.samples.map((s) => s.values)).toEqual(whole.samples.map((s) => s.values));
+    });
+
+    it('keeps the banner out of a parser forced to labelled', () => {
+      const r = runFixture('esp32c3-boot-analog-telemetry.txt', { parser: 'labelled' });
+      expect(r.logs).toEqual(BANNER);
+      expect(r.samples).toHaveLength(2);
+    });
+
+    it('treats the power-on form of the reset line as a log too', () => {
+      const p = new TelemetryLineParser();
+      expect(logsOf(p.feed('rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)', 0))).toHaveLength(1);
+    });
+  });
+
+  describe('noise from an UNO after a reset', () => {
+    it('loses only the line the noise ran into, and locks on the lines after it', () => {
+      const r = runFixture('uno-reset-noise.txt');
+      expect(r.logs).toHaveLength(1);
+      expect(r.logs[0]?.endsWith('a0:382 a1:327 up:0.1')).toBe(true);
+      expect(r.samples.map((s) => s.values)).toEqual([
+        { a0: 380, a1: 329, up: 0.2 },
+        { a0: 384, a1: 326, up: 0.3 },
+      ]);
+    });
+
+    it('keeps every reading when the noise has a terminator of its own', () => {
+      const p = new TelemetryLineParser();
+      const out = feedAll(p, [
+        '\ufffd\ufffd\ufffd\ufffd',
+        'a0:382 a1:327 up:0.1',
+        'a0:380 a1:329 up:0.2',
+      ]);
+      expect(logsOf(out)).toHaveLength(1);
+      expect(samplesOf(out)).toHaveLength(2);
+    });
+
+    it('holds only bytes that cannot end a line, so the noise is one line', () => {
+      const bytes = readFileSync(
+        fileURLToPath(new URL('../../../fixtures/telemetry/uno-reset-noise.txt', import.meta.url)),
+      );
+      expect(bytes.subarray(0, 60).every((b) => b >= 0x80)).toBe(true);
+    });
   });
 
   it('maps nan, inf, ovf and empty fields to null', () => {

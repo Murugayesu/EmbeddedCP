@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
 import { renderReport } from '../core/dashboard/report.js';
-import { EmbeddedError } from '../core/errors.js';
+import { EmbeddedError, isEmbeddedError } from '../core/errors.js';
 import { createInsideRoots, resolveInsideRoots } from '../core/paths.js';
 import type { SerialSessionManager } from '../core/serial/types.js';
 import type {
@@ -21,7 +21,13 @@ import type {
   TelemetryStatus,
   TelemetryWaitOptions,
 } from '../core/telemetry/index.js';
-import { reportFromBuffer, samplesToCsv, type TelemetryHub } from '../core/telemetry/index.js';
+import {
+  csvHeader,
+  csvRows,
+  MAX_RECORD_CAPACITY,
+  ReportAccumulator,
+  type TelemetryHub,
+} from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 import { captureWith } from './dashboard.js';
 import {
@@ -50,11 +56,20 @@ interface ExportData {
   channels: string[];
   bytes: number;
   dropped: number;
+  /** The session went away part way, so the file holds only what was read until then. */
+  truncated?: boolean;
+}
+
+interface StopData extends TelemetryStatus {
+  released: boolean;
+  recording?: RecordingStatus;
 }
 
 type StartData = TelemetryStatus & { recording?: RecordingStatus };
-type StopData = TelemetryStatus & { recording?: RecordingStatus };
 type ReadData = TelemetryReadResult & { warnings?: string[] };
+
+const CAPACITY = z.number().int().min(1).max(MAX_RECORD_CAPACITY);
+const EXPORT_PAGE_RECORDS = 4096;
 
 const PARSER = z.enum(['csv', 'labelled', 'json']);
 
@@ -69,10 +84,10 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       'are needed to confirm a shape, so the first sample can appear a line late. A sketch that ' +
       'prints one label per line in a repeating order is confirmed once the order repeats, and ' +
       'each pass becomes one sample. Pass parser to force one, or channelNames to name CSV ' +
-      'columns. serial_read is unaffected. Read ' +
-      'samples with telemetry_read. Trailing units such as 21.5C or 12.5 ms are read and kept ' +
-      'per channel. Pass recordTo to also save everything to disk as it arrives, which is not ' +
-      `limited by the read buffer. ${SECRETS_WARNING}`,
+      'columns, and capacity to retain more than the default 10000 records (up to 1000000). ' +
+      'serial_read is unaffected. Read samples with telemetry_read. Trailing units such as 21.5C ' +
+      'or 12.5 ms are read and kept per channel. Pass recordTo to also save everything to disk ' +
+      `as it arrives, which is not limited by the read buffer. ${SECRETS_WARNING}`,
     // Parsing bytes already arriving needs no prompt. `local` exists so recordTo, which
     // writes files, can be gated; the annotations stay honest because nothing is destroyed.
     destructive: 'local',
@@ -88,11 +103,15 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         .optional()
         .describe('Names CSV columns by position, overriding any header line.'),
       recordTo: RECORD_TO,
+      capacity: CAPACITY.optional().describe(
+        'Most records to retain, counting samples and text lines. Omit to keep what the ' +
+          'session has, or the default of 10000.',
+      ),
     }),
     summarize: (data: StartData) => {
       const parser = data.parser ?? 'detecting';
       return [
-        `Telemetry for ${data.sessionId} is ${data.running ? 'running' : 'stopped'}, parser: ${parser}.`,
+        `Telemetry for ${data.sessionId} is ${data.running ? 'running' : 'stopped'}, parser: ${parser}, capacity ${data.capacity} records.`,
         `Read samples with telemetry_read using sessionId ${data.sessionId}.`,
         ...(data.recording ? [recordingSentence(data.recording)] : []),
       ].join('\n');
@@ -101,6 +120,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       const options: Parameters<TelemetryHub['start']>[1] = {};
       if (args.parser !== undefined) options.parser = args.parser;
       if (args.channelNames !== undefined) options.channelNames = args.channelNames;
+      if (args.capacity !== undefined) options.capacity = args.capacity;
       if (args.recordTo === undefined) return deps.telemetry.start(args.sessionId, options);
 
       const recorders = requireRecorders(deps.recorders);
@@ -108,7 +128,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       // Before touching the parser, so a refusal changes nothing.
       recorders.check(args.sessionId, dir);
       // Default options would reset a parser the user forced, so they are only applied when given.
-      if (options.parser !== undefined || options.channelNames !== undefined) {
+      if (Object.keys(options).length > 0) {
         deps.telemetry.start(args.sessionId, options);
       } else {
         captureWith(deps.telemetry)(args.sessionId);
@@ -182,37 +202,41 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
     title: 'Stop parsing telemetry',
     description:
       "Stops parsing a session's lines into samples. The samples already captured stay " +
-      'readable with telemetry_read and exportable with telemetry_export. The serial session ' +
-      'itself stays open; close it with serial_close. If the session was recording (recordTo), ' +
-      'this finishes the recording and returns the CSV and report paths.',
+      'readable with telemetry_read and exportable with telemetry_export, unless release is ' +
+      'true, which frees them. The serial session itself stays open; close it with serial_close. ' +
+      'If the session was recording (recordTo), this finishes the recording and returns the CSV ' +
+      'and report paths.',
     annotations: { readOnlyHint: false, idempotentHint: true },
-    input: z.object({ sessionId: z.string() }),
+    input: z.object({
+      sessionId: z.string(),
+      release: z
+        .boolean()
+        .optional()
+        .describe('Free the retained records. They cannot be read or exported afterwards.'),
+    }),
     summarize: (data: StopData) =>
       [
         `Telemetry for ${data.sessionId} is stopped at record cursor ${data.cursor}.`,
         `Channels: ${data.channels.length > 0 ? data.channels.join(', ') : 'none detected'}. ` +
           `${data.logLines} line(s) were not numeric.`,
-        'The buffer stays readable with telemetry_read and exportable with telemetry_export.',
+        data.released
+          ? 'The retained records were freed.'
+          : 'The buffer stays readable with telemetry_read and exportable with telemetry_export.',
         ...recordingLines(data.recording),
       ].join('\n'),
     handler: async (args): Promise<StopData> => {
+      const released = args.release === true;
       let status: TelemetryStatus | undefined;
       let failure: unknown;
       try {
-        status = deps.telemetry.stop(args.sessionId);
+        status = deps.telemetry.stop(args.sessionId, { release: released });
       } catch (err) {
         failure = err;
       }
       const recording = await deps.recorders?.stop(args.sessionId);
-      if (status) return recording ? { ...status, recording } : status;
+      if (status) return { ...status, released, ...(recording ? { recording } : {}) };
       // A session that has ended is unknown to the hub, but its recording still has paths to give.
-      if (
-        !recording ||
-        !(failure instanceof EmbeddedError) ||
-        failure.code !== 'SESSION_NOT_FOUND'
-      ) {
-        throw failure;
-      }
+      if (!recording || !isEmbeddedError(failure, 'SESSION_NOT_FOUND')) throw failure;
       return {
         sessionId: args.sessionId,
         running: false,
@@ -222,6 +246,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         dropped: 0,
         logLines: 0,
         capacity: 0,
+        released: false,
         recording,
       };
     },
@@ -262,7 +287,8 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
     summarize: (data: ExportData) =>
       `Wrote ${data.format === 'html' ? 'an HTML report of ' : ''}${data.samples} sample(s) of ` +
       `${data.channels.length} channel(s) to ${data.path} (${data.bytes} bytes).` +
-      (data.dropped > 0 ? ` ${data.dropped} earlier record(s) had been overwritten.` : ''),
+      (data.dropped > 0 ? ` ${data.dropped} earlier record(s) had been overwritten.` : '') +
+      (data.truncated ? ' The session closed part way, so the file stops early.' : ''),
     handler: async (args): Promise<ExportData> => {
       const format = args.format ?? 'csv';
       const extension = format === 'html' ? '.html' : '.csv';
@@ -282,46 +308,59 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         label: 'export file',
         mustExist: false,
       });
-      const { samples, channels, dropped, units } = deps.telemetry.retained(
-        args.sessionId,
-        args.sinceSample,
-      );
-      // Same tick as `retained`, so the lines cover the same records as the samples.
-      const window = deps.telemetry.read(
-        args.sessionId,
-        args.sinceSample,
-        deps.telemetry.status(args.sessionId).capacity,
-      );
-      const lines = window.lines ?? [];
-      if (samples.length === 0 && (format === 'csv' || lines.length === 0)) {
+      if (format === 'html') return exportReport(deps, args.sessionId, args.sinceSample, file);
+
+      // Paged, because a full buffer built into one string would cost far more than
+      // the buffer itself. The end is fixed now, so a running board cannot extend the
+      // export for ever, and every channel in that range is already known.
+      const end = deps.telemetry.status(args.sessionId).cursor;
+      let page = deps.telemetry.retained(args.sessionId, args.sinceSample, EXPORT_PAGE_RECORDS);
+      const { channels, units } = page;
+      let dropped = page.dropped;
+      while (page.samples.length === 0 && page.cursor < end) {
+        page = deps.telemetry.retained(args.sessionId, page.cursor, EXPORT_PAGE_RECORDS);
+        dropped += page.dropped;
+      }
+      if (page.samples.length === 0) {
         throw new EmbeddedError('INVALID_ARGUMENT', 'There are no samples to export yet.', {
           remediation: [
             'Wait for the board to print numeric lines, check with telemetry_read, then export again.',
           ],
         });
       }
-      const content =
-        format === 'html'
-          ? renderReport(
-              reportFromBuffer({
-                facts: {
-                  sessionId: args.sessionId,
-                  parser: window.parser,
-                  ...sessionFacts(deps, args.sessionId),
-                },
-                channels,
-                units: units ?? {},
-                dropped,
-                samples,
-                lines,
-              }),
-            )
-          : samplesToCsv(samples, channels, units);
+
       const created = await createInsideRoots(file, deps.config.projectRoots, {
         label: 'export file',
       });
+      let samples = 0;
+      let bytes = 0;
+      let truncated = false;
+      const write = async (text: string) => {
+        await created.handle.appendFile(text, 'utf8');
+        bytes += Buffer.byteLength(text);
+      };
       try {
-        await created.handle.writeFile(content, 'utf8');
+        await write(csvHeader(channels, units));
+        for (;;) {
+          await write(csvRows(page.samples, channels));
+          samples += page.samples.length;
+          if (page.cursor >= end) break;
+          const left = end - page.cursor;
+          try {
+            page = deps.telemetry.retained(
+              args.sessionId,
+              page.cursor,
+              Math.min(left, EXPORT_PAGE_RECORDS),
+            );
+          } catch (err) {
+            // The session can be swept between pages. What was read is good data,
+            // and nothing can safely unlink the file, so it is finished and flagged.
+            if (!isEmbeddedError(err, 'SESSION_NOT_FOUND')) throw err;
+            truncated = true;
+            break;
+          }
+          dropped += page.dropped;
+        }
       } finally {
         await created.handle.close();
       }
@@ -329,13 +368,74 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         sessionId: args.sessionId,
         format,
         path: created.path,
-        samples: samples.length,
+        samples,
         channels,
-        bytes: Buffer.byteLength(content),
+        bytes,
         dropped,
+        ...(truncated ? { truncated } : {}),
       };
     },
   });
+}
+
+/**
+ * Paged like the CSV, and the accumulator keeps what it holds bounded, so a full
+ * buffer at the largest capacity costs no more than a small one. There is no await
+ * until the file is written, so the session cannot be swept part way.
+ */
+async function exportReport(
+  deps: TelemetryToolDeps,
+  sessionId: string,
+  since: number | undefined,
+  file: string,
+): Promise<ExportData> {
+  const { channels, units } = deps.telemetry.retained(sessionId, since, 1);
+  const end = deps.telemetry.status(sessionId).cursor;
+  const report = new ReportAccumulator();
+  let cursor = since;
+  let dropped = 0;
+  let parser: TelemetryReadResult['parser'] = 'csv';
+  for (;;) {
+    const page = deps.telemetry.read(sessionId, cursor, EXPORT_PAGE_RECORDS);
+    parser = page.parser;
+    dropped += page.dropped;
+    for (const sample of page.samples) report.addSample(sample.t, sample.values);
+    for (const line of page.lines ?? []) report.addLine(line);
+    if (page.cursor >= end || page.cursor === cursor) break;
+    cursor = page.cursor;
+  }
+  if (report.samples === 0 && report.lineCount === 0) {
+    throw new EmbeddedError('INVALID_ARGUMENT', 'There are no samples to export yet.', {
+      remediation: [
+        'Wait for the board to print numeric lines, check with telemetry_read, then export again.',
+      ],
+    });
+  }
+  const html = renderReport(
+    report.build({
+      facts: { sessionId, parser, ...sessionFacts(deps, sessionId) },
+      channels,
+      units: units ?? {},
+      dropped,
+    }),
+  );
+  const created = await createInsideRoots(file, deps.config.projectRoots, {
+    label: 'export file',
+  });
+  try {
+    await created.handle.writeFile(html, 'utf8');
+  } finally {
+    await created.handle.close();
+  }
+  return {
+    sessionId,
+    format: 'html',
+    path: created.path,
+    samples: report.samples,
+    channels,
+    bytes: Buffer.byteLength(html),
+    dropped,
+  };
 }
 
 /** Absent once the session has been swept: the report then says "unknown". */

@@ -32,21 +32,29 @@ export function channelLabel(channel: string, units?: Record<string, string>): s
     : channel;
 }
 
-export function samplesToCsv(
-  samples: readonly TelemetrySample[],
-  channels: readonly string[],
-  units?: Record<string, string>,
-): string {
+export function csvHeader(channels: readonly string[], units?: Record<string, string>): string {
   const labelled = channels.map((channel) => channelLabel(channel, units));
-  const rows = [['t_ms', ...labelled].map(headerCell).join(',')];
+  return `${['t_ms', ...labelled].map(headerCell).join(',')}\n`;
+}
+
+export function csvRows(samples: readonly TelemetrySample[], channels: readonly string[]): string {
+  const rows: string[] = [];
   for (const sample of samples) {
     const cells = channels.map((channel) => {
       const value = Object.hasOwn(sample.values, channel) ? sample.values[channel] : undefined;
       return typeof value === 'number' ? String(value) : '';
     });
-    rows.push([String(sample.t), ...cells].join(','));
+    rows.push(`${[String(sample.t), ...cells].join(',')}\n`);
   }
-  return `${rows.join('\n')}\n`;
+  return rows.join('');
+}
+
+export function samplesToCsv(
+  samples: readonly TelemetrySample[],
+  channels: readonly string[],
+  units?: Record<string, string>,
+): string {
+  return csvHeader(channels, units) + csvRows(samples, channels);
 }
 
 /**
@@ -61,10 +69,11 @@ export function estimateRateHz(buffer: RecordBuffer): number | undefined {
   let oldestT: number | undefined;
   const floor = Math.max(buffer.oldest, buffer.cursor - RATE_SCAN_RECORDS);
   for (let c = buffer.cursor - 1; c >= floor && count < RATE_WINDOW; c--) {
-    const record = buffer.at(c);
-    if (record?.kind !== 'sample') continue;
-    if (newestT === undefined) newestT = record.sample.t;
-    oldestT = record.sample.t;
+    if (!buffer.isSampleAt(c)) continue;
+    const t = buffer.timeAt(c);
+    if (t === undefined) continue;
+    newestT ??= t;
+    oldestT = t;
     count += 1;
   }
   if (count < 2 || newestT === undefined || oldestT === undefined) return undefined;

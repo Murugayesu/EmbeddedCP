@@ -21,7 +21,12 @@ import type {
   SessionInfo,
 } from '../core/serial/types.js';
 import { type UsbLink, usbLink } from '../core/serial/usb-ids.js';
-import type { RecordingStatus, TelemetryHub, TelemetryRecorders } from '../core/telemetry/index.js';
+import {
+  MAX_RECORD_CAPACITY,
+  type RecordingStatus,
+  type TelemetryHub,
+  type TelemetryRecorders,
+} from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 import {
   RECORD_TO,
@@ -57,6 +62,7 @@ interface OpenData {
     telemetry?: boolean;
     /** The folder a recording would go to. Nothing is created by a dry run. */
     recordTo?: string;
+    telemetryCapacity?: number;
     resetLikely: boolean | 'unknown';
     resetReason: string;
   };
@@ -125,6 +131,15 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
             'missed. Use telemetry_start to force a parser or name channels.',
         ),
       recordTo: RECORD_TO,
+      telemetryCapacity: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_RECORD_CAPACITY)
+        .optional()
+        .describe(
+          'With telemetry: true, the most records to retain. Defaults to 10000, at most 1000000.',
+        ),
     }),
     summarize: (data: OpenData) => {
       if (data.dryRun) {
@@ -165,6 +180,15 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           ],
         });
       }
+      if (args.telemetryCapacity !== undefined && args.telemetry !== true) {
+        throw new EmbeddedError(
+          'INVALID_ARGUMENT',
+          '`telemetryCapacity` needs `telemetry: true`.',
+          {
+            remediation: ['Pass telemetry: true as well, or leave telemetryCapacity out.'],
+          },
+        );
+      }
       if (args.recordTo !== undefined && args.telemetry !== true) {
         throw new EmbeddedError('INVALID_ARGUMENT', 'recordTo needs telemetry: true.', {
           remediation: [
@@ -193,6 +217,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         if (args.rts !== undefined) plan.rts = args.rts;
         if (args.telemetry === true) plan.telemetry = true;
         if (recordDir !== undefined) plan.recordTo = recordDir;
+        if (args.telemetryCapacity !== undefined) plan.telemetryCapacity = args.telemetryCapacity;
         return { dryRun: plan };
       }
 
@@ -205,7 +230,12 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       const session = await deps.sessions.open(port, options);
       // No await may sit between open, start and the recording, or a data event could land
       // before the parser is attached and the first line would be lost.
-      if (args.telemetry === true && deps.telemetry) deps.telemetry.start(session.sessionId);
+      if (args.telemetry === true && deps.telemetry) {
+        deps.telemetry.start(
+          session.sessionId,
+          args.telemetryCapacity === undefined ? {} : { capacity: args.telemetryCapacity },
+        );
+      }
       const result: OpenData = {
         session,
         ...(args.telemetry === true ? { telemetry: true } : {}),

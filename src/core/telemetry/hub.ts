@@ -18,10 +18,10 @@ import type { SerialSessionManager } from '../serial/manager.js';
 import { MAX_WAIT_MS } from '../serial/session.js';
 import type { SessionEvent, SessionState, SessionTapHandle } from '../serial/types.js';
 import { estimateRateHz } from './csv.js';
-import { downsample } from './downsample.js';
+import { downsample, downsampleRange } from './downsample.js';
 import { BoundedLineSplitter } from './line-splitter.js';
 import { MAX_CHANNELS, TelemetryLineParser, validateTelemetryOptions } from './parser.js';
-import type { RecordSlice } from './record-buffer.js';
+import type { RecordRange } from './record-buffer.js';
 import { DEFAULT_RECORD_CAPACITY, RecordBuffer } from './record-buffer.js';
 import type {
   ParsedLine,
@@ -60,7 +60,7 @@ interface Shared {
 }
 
 class Pipeline {
-  readonly records: RecordBuffer;
+  records: RecordBuffer;
   readonly channels = new Set<string>();
   readonly subscribers = new Set<Subscriber>();
   readonly waiters = new Set<() => void>();
@@ -89,6 +89,18 @@ class Pipeline {
 
   state(): SessionState {
     return this.handle.info().state;
+  }
+
+  /** Keeps the cursor and the newest records that fit, so a reader carries on. */
+  resize(capacity: number): void {
+    if (capacity !== this.records.capacity) this.records = this.records.resized(capacity);
+  }
+
+  /** Frees what is retained. The cursor stays, so a reader is told what it lost. */
+  release(): void {
+    this.records.clear();
+    this.channels.clear();
+    this.unitOf.clear();
   }
 
   begin(options: TelemetryOptions): void {
@@ -188,7 +200,7 @@ class Pipeline {
 
   private apply(parsed: ParsedLine, batch: TelemetrySample[], lines: string[]): void {
     if (parsed.kind === 'log') {
-      this.records.pushLine(parsed.line);
+      this.records.pushLine(parsed.line, parsed.t);
       this.logLines++;
       lines.push(parsed.line);
       return;
@@ -296,21 +308,24 @@ export class TelemetryHub implements TelemetrySource {
   start(sessionId: string, options: TelemetryOptions = {}): TelemetryStatus {
     validateTelemetryOptions(options);
     const pipeline = this.ensure(sessionId);
-    const normalized = JSON.parse(JSON.stringify(options)) as TelemetryOptions;
-    if (pipeline.running && isDeepStrictEqual(pipeline.options, normalized)) {
+    const { capacity, ...parsing } = JSON.parse(JSON.stringify(options)) as TelemetryOptions;
+    if (capacity !== undefined) pipeline.resize(capacity);
+    if (pipeline.running && isDeepStrictEqual(pipeline.options, parsing)) {
       return this.statusOf(pipeline);
     }
-    pipeline.begin(normalized);
+    pipeline.begin(parsing);
     return this.statusOf(pipeline);
   }
 
-  stop(sessionId: string): TelemetryStatus {
+  /** The buffer stays readable and exportable unless `release` asks for it to be freed. */
+  stop(sessionId: string, options: { release?: boolean } = {}): TelemetryStatus {
     const pipeline = this.pipelines.get(sessionId);
     if (!pipeline) {
       this.requireKnown(sessionId);
       return this.idleStatus(sessionId);
     }
     pipeline.halt();
+    if (options.release === true) pipeline.release();
     return this.statusOf(pipeline);
   }
 
@@ -361,42 +376,46 @@ export class TelemetryHub implements TelemetrySource {
     pipeline.handle.touch();
 
     const downsampling = options.downsampleTo !== undefined;
-    const window = Math.max(
-      1,
-      options.maxSamples ?? (downsampling ? pipeline.records.capacity : DEFAULT_WAIT_WINDOW),
-    );
+    const windowFor = () =>
+      Math.max(
+        1,
+        options.maxSamples ?? (downsampling ? pipeline.records.capacity : DEFAULT_WAIT_WINDOW),
+      );
     const waitMs = Math.min(Math.max(options.waitMs ?? 0, 0), MAX_WAIT_MS);
     const deadline = this.now() + waitMs;
 
-    let slice = pipeline.records.read(options.sinceSample, window);
+    // Asks only what a read would cover: building it for every wake would make a
+    // long poll cost as much as the window, however little it ended up returning.
+    let range = pipeline.records.range(options.sinceSample, windowFor());
     while (
-      slice.samples.length === 0 &&
-      slice.lines.length === 0 &&
-      slice.dropped === 0 &&
+      range.cursor === range.from &&
+      range.dropped === 0 &&
       pipeline.running &&
       pipeline.state() === 'open'
     ) {
       const remaining = deadline - this.now();
       if (remaining <= 0) break;
       const changed = await pipeline.waitForChange(remaining);
-      slice = pipeline.records.read(options.sinceSample, window);
+      range = pipeline.records.range(options.sinceSample, windowFor());
       if (!changed) break;
     }
 
     const budget = recordBudget(pipeline, options.maxChars);
     if (options.downsampleTo !== undefined) {
-      return this.downsampled(pipeline, slice, options.downsampleTo, budget);
+      return this.downsampled(pipeline, range, options.downsampleTo, budget);
     }
-    return this.paged(pipeline, slice, budget);
+    return this.paged(pipeline, range, budget);
   }
 
   touch(sessionId: string): void {
     this.sessions.touch(sessionId);
   }
 
+  /** Up to `max` records, every retained one by default. An export pages with this. */
   retained(
     sessionId: string,
     sinceSample?: number,
+    max?: number,
   ): {
     samples: TelemetrySample[];
     channels: string[];
@@ -409,7 +428,7 @@ export class TelemetryHub implements TelemetrySource {
       this.requireKnown(sessionId);
       throw notStarted(sessionId);
     }
-    const slice = pipeline.records.read(sinceSample, pipeline.records.capacity);
+    const slice = pipeline.records.read(sinceSample, max ?? pipeline.records.capacity);
     const result: ReturnType<TelemetryHub['retained']> = {
       samples: slice.samples,
       channels: [...pipeline.channels],
@@ -423,17 +442,14 @@ export class TelemetryHub implements TelemetrySource {
 
   private paged(
     pipeline: Pipeline,
-    slice: RecordSlice,
+    range: RecordRange,
     maxChars: number | undefined,
   ): TelemetryReadResult {
-    if (maxChars === undefined) {
-      return this.build(pipeline, slice, slice.samples, slice.cursor, slice.lines);
-    }
     const samples: TelemetrySample[] = [];
     const lines: string[] = [];
     let used = 0;
-    let cursor = slice.from;
-    while (cursor < slice.cursor) {
+    let cursor = range.from;
+    while (cursor < range.cursor) {
       const record = pipeline.records.at(cursor);
       if (!record) break;
       const cost =
@@ -441,47 +457,52 @@ export class TelemetryHub implements TelemetrySource {
           ? JSON.stringify(record.sample).length + 1
           : record.line.length + 1;
       // A poll that returned nothing could never advance past an oversized record.
-      if (cursor > slice.from && used + cost > maxChars) break;
+      if (maxChars !== undefined && cursor > range.from && used + cost > maxChars) break;
       used += cost;
       if (record.kind === 'sample') samples.push(record.sample);
       else lines.push(record.line);
       cursor++;
     }
-    return this.build(pipeline, slice, samples, cursor, lines);
+    return this.build(pipeline, range, samples, cursor, lines);
   }
 
   private downsampled(
     pipeline: Pipeline,
-    slice: RecordSlice,
+    range: RecordRange,
     target: number,
     maxChars: number | undefined,
   ): TelemetryReadResult {
-    let points = downsample(slice.samples, target);
+    const { records } = pipeline;
+    let points = downsampleRange(range.cursor - range.from, target, (i) => {
+      const record = records.at(range.from + i);
+      return record?.kind === 'sample' ? record.sample : undefined;
+    });
     let size = serializedSize(points);
     if (maxChars !== undefined && size > maxChars) {
-      const scaled = Math.max(MIN_DOWNSAMPLE_TARGET, Math.floor((target * maxChars) / size));
-      points = downsample(slice.samples, scaled);
+      // From the points, not the window: they still hold every extreme, and walking
+      // a full buffer a second time costs as much as the read did.
+      points = downsample(
+        points,
+        Math.max(MIN_DOWNSAMPLE_TARGET, Math.floor((target * maxChars) / size)),
+      );
       size = serializedSize(points);
     }
-    const all = slice.lines;
-    let lines = all;
-    if (maxChars !== undefined) {
-      let remaining = maxChars - size;
-      const newest: string[] = [];
-      for (let i = all.length - 1; i >= 0; i--) {
-        const line = all[i];
-        if (line === undefined || line.length + 1 > remaining) break;
-        remaining -= line.length + 1;
-        newest.push(line);
-      }
-      lines = newest.reverse();
+    // Newest first, so a line budget keeps the end of the log, not its start.
+    const newest: string[] = [];
+    let remaining = maxChars === undefined ? Number.POSITIVE_INFINITY : maxChars - size;
+    for (let c = range.cursor - 1; c >= range.from; c--) {
+      const line = records.lineAt(c);
+      if (line === undefined) continue;
+      if (line.length + 1 > remaining) break;
+      remaining -= line.length + 1;
+      newest.push(line);
     }
-    return this.build(pipeline, slice, points, slice.cursor, lines);
+    return this.build(pipeline, range, points, range.cursor, newest.reverse());
   }
 
   private build(
     pipeline: Pipeline,
-    slice: RecordSlice,
+    range: RecordRange,
     samples: TelemetrySample[],
     cursor: number,
     lines: string[],
@@ -491,10 +512,14 @@ export class TelemetryHub implements TelemetrySource {
       cursor,
       channels: [...pipeline.channels],
       samples,
-      dropped: slice.dropped,
+      dropped: range.dropped,
       parser: pipeline.kind,
       state: pipeline.state(),
+      capacity: pipeline.records.capacity,
     };
+    const { oldestT, newestT } = pipeline.records;
+    if (oldestT !== undefined) result.windowStartT = oldestT;
+    if (newestT !== undefined) result.windowEndT = newestT;
     const rate = estimateRateHz(pipeline.records);
     if (rate !== undefined) result.sampleRateHz = rate;
     if (lines.length > 0) result.lines = lines;

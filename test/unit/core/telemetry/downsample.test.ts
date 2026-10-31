@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downsample } from '../../../../src/core/telemetry/downsample.js';
+import { downsample, downsampleRange } from '../../../../src/core/telemetry/downsample.js';
 import type { TelemetrySample } from '../../../../src/core/telemetry/types.js';
 
 const mk = (n: number, f: (i: number) => Record<string, number | null>): TelemetrySample[] =>
@@ -120,5 +120,40 @@ describe('downsample', () => {
     expect(Object.getOwnPropertyDescriptor(out[1]?.values ?? {}, '__proto__')?.value).toBe(9);
     expect(first.constructor).toBe(10);
     expect(Object.getPrototypeOf(first)).toBe(Object.prototype);
+  });
+});
+
+describe('downsampleRange', () => {
+  const series = Array.from({ length: 500 }, (_, i) => ({
+    t: i,
+    values: { a: i === 250 ? 1000 : i % 3 },
+  }));
+
+  it('matches downsample over an array', () => {
+    expect(downsampleRange(series.length, 20, (i) => series[i])).toEqual(downsample(series, 20));
+  });
+
+  it('keeps extremes when some positions hold text rather than samples', () => {
+    const points = downsampleRange(1000, 20, (i) => (i % 2 === 0 ? series[i / 2] : undefined));
+    expect(points.length).toBeLessThanOrEqual(20);
+    expect(Math.max(...points.map((p) => p.values.a ?? 0))).toBe(1000);
+  });
+
+  it('returns nothing for a range of only text', () => {
+    expect(downsampleRange(100, 10, () => undefined)).toEqual([]);
+  });
+
+  it('keeps a lone sample in a bucket as it is', () => {
+    const points = downsampleRange(100, 10, (i) => (i === 50 ? series[0] : undefined));
+    expect(points).toEqual([series[0]]);
+  });
+
+  it('holds no more than one sample at a time, however long the range', () => {
+    let reads = 0;
+    downsampleRange(100_000, 10, (i) => {
+      reads++;
+      return { t: i, values: { a: i } };
+    });
+    expect(reads).toBe(100_000);
   });
 });

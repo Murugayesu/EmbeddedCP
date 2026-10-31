@@ -47,6 +47,12 @@ export interface TelemetryReadResult {
   lines?: string[];
   /** Channel name to the unit the board printed after its values. Absent when none did. */
   units?: Record<string, string>;
+  /** Most records this session retains. Absent until telemetry has been started. */
+  capacity?: number;
+  /** Arrival time of the oldest retained record, in epoch ms. Absent when none is retained. */
+  windowStartT?: number;
+  /** Arrival time of the newest retained record, in epoch ms. Absent when none is retained. */
+  windowEndT?: number;
 }
 
 /** One delivery to a subscriber, sent after its samples are already readable. */
@@ -86,6 +92,8 @@ export interface TelemetryOptions {
   parser?: TelemetryParserKind;
   /** Names CSV columns by position, overriding any header line. */
   channelNames?: string[];
+  /** Most records to retain. Omitted keeps what the session has, or the default. */
+  capacity?: number;
 }
 
 export interface TelemetryStatus {

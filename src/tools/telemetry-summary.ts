@@ -20,6 +20,11 @@ export function summarizeRead(data: TelemetryReadResult & { warnings?: string[] 
     `Session ${data.sessionId} (${data.state}), parser ${data.parser}, next cursor ${data.cursor}${rate}.`,
     ...(data.warnings ?? []).map((w) => `WARNING: ${w}`),
   ];
+  if (data.windowStartT !== undefined && data.windowEndT !== undefined) {
+    const from = new Date(data.windowStartT).toISOString();
+    const to = new Date(data.windowEndT).toISOString();
+    out.push(`Retained from ${from} to ${to}, capacity ${data.capacity} records.`);
+  }
   if (data.dropped > 0) {
     out.push(`${data.dropped} records were overwritten before this read: the buffer wrapped.`);
   }

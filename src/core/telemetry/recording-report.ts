@@ -151,6 +151,14 @@ export class ReportAccumulator {
     this.bucketAdd(ordinal, t, values);
   }
 
+  get samples(): number {
+    return this.total;
+  }
+
+  get lineCount(): number {
+    return this.linesTotal;
+  }
+
   /** A line's time is optional: the retained buffer does not keep one. */
   addLine(text: string, t?: number): void {
     if (t !== undefined) this.span(t);
@@ -228,17 +236,4 @@ export class ReportAccumulator {
     this.names.push(name);
     return this.names.length - 1;
   }
-}
-
-export interface BufferReportInput extends ReportMeta {
-  samples: readonly TelemetrySample[];
-  lines: readonly string[];
-}
-
-/** For `telemetry_export`: the retained window is small, but the same limits apply. */
-export function reportFromBuffer(input: BufferReportInput): ReportData {
-  const acc = new ReportAccumulator();
-  for (const sample of input.samples) acc.addSample(sample.t, sample.values);
-  for (const line of input.lines) acc.addLine(line);
-  return acc.build(input);
 }
