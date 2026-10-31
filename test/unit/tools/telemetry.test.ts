@@ -10,8 +10,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigSchema } from '../../../src/core/config/schema.js';
+import { EmbeddedError } from '../../../src/core/errors.js';
 import { silentLogger } from '../../../src/core/logging.js';
 import { FakeSerialBackend } from '../../../src/core/serial/backends/fake.js';
 import { SerialSessionManager } from '../../../src/core/serial/manager.js';
@@ -123,7 +124,7 @@ describe('telemetry_start and telemetry_read', () => {
     backend.latest().emit(CSV);
 
     const read = data<TelemetryReadResult>(await call('telemetry_read', { sessionId }));
-    const optional = new Set(['sampleRateHz', 'lines']);
+    const optional = new Set(['sampleRateHz', 'lines', 'capacity', 'windowStartT', 'windowEndT']);
     const required = ['sessionId', 'cursor', 'channels', 'samples', 'dropped', 'parser', 'state'];
     for (const key of required) expect(Object.keys(read)).toContain(key);
     for (const key of Object.keys(read)) {
@@ -301,7 +302,212 @@ describe('units in tool output', () => {
   });
 });
 
+describe('capacity', () => {
+  it('sets it on telemetry_start and reports it with the retained window', async () => {
+    const { backend, call, data, open, text } = setup();
+    const sessionId = await open();
+    const started = await call('telemetry_start', { sessionId, capacity: 50_000 });
+    expect(text(started)).toContain('capacity 50000 records');
+    backend.latest().emit(CSV);
+
+    const result = await call('telemetry_read', { sessionId });
+    const read = data<TelemetryReadResult>(result);
+    expect(read.capacity).toBe(50_000);
+    expect(read.windowStartT).toBeGreaterThan(0);
+    expect(read.windowEndT).toBeGreaterThanOrEqual(read.windowStartT ?? 0);
+    expect(text(result)).toContain('capacity 50000 records');
+    expect(text(result)).toContain(new Date(read.windowEndT ?? 0).toISOString());
+  });
+
+  it('defaults to 10000 records', async () => {
+    const { call, data, open } = setup();
+    const sessionId = await open();
+    expect(data<{ capacity: number }>(await call('telemetry_start', { sessionId })).capacity).toBe(
+      10_000,
+    );
+  });
+
+  it.each([0, -1, 1.5, 1_000_001])('refuses a capacity of %d', async (capacity) => {
+    const { call, errorCode, open } = setup();
+    const sessionId = await open();
+    const result = await call('telemetry_start', { sessionId, capacity }).catch(() => undefined);
+    // Rejected by the schema or by the hub; either way it is not applied.
+    if (result) expect(errorCode(result) ?? 'INVALID_ARGUMENT').toBe('INVALID_ARGUMENT');
+    const status = await call('telemetry_start', { sessionId });
+    expect((status.structuredContent as { data?: { capacity?: number } }).data?.capacity).toBe(
+      10_000,
+    );
+  });
+
+  it('sets it from serial_open, from the first line', async () => {
+    const { backend, call, data } = setup();
+    const opened = await call('serial_open', {
+      port: PORT,
+      telemetry: true,
+      telemetryCapacity: 2,
+    });
+    const sessionId = data<{ session: { sessionId: string } }>(opened).session.sessionId;
+    backend.latest().emit('1,2\n3,4\n5,6\n7,8\n');
+    const read = data<TelemetryReadResult>(await call('telemetry_read', { sessionId }));
+    expect(read.capacity).toBe(2);
+    expect(read.samples.map((s) => s.values.ch0)).toEqual([5, 7]);
+  });
+
+  it('refuses telemetryCapacity without telemetry, before opening anything', async () => {
+    const { backend, call, errorCode } = setup();
+    const result = await call('serial_open', { port: PORT, telemetryCapacity: 100 });
+    expect(errorCode(result)).toBe('INVALID_ARGUMENT');
+    expect(backend.connections).toHaveLength(0);
+  });
+
+  it('shows it in a dry run, and opens nothing', async () => {
+    const { backend, call, data } = setup();
+    const plan = data<{ dryRun: { telemetryCapacity?: number } }>(
+      await call('serial_open', {
+        port: PORT,
+        telemetry: true,
+        telemetryCapacity: 100,
+        dryRun: true,
+      }),
+    );
+    expect(plan.dryRun.telemetryCapacity).toBe(100);
+    expect(backend.connections).toHaveLength(0);
+  });
+});
+
+describe('telemetry_stop', () => {
+  it('keeps the buffer readable unless asked to free it', async () => {
+    const { backend, call, data, open, text } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId });
+    backend.latest().emit(CSV);
+    const stopped = await call('telemetry_stop', { sessionId });
+    expect(text(stopped)).toContain('stays readable');
+    expect(
+      data<TelemetryReadResult>(await call('telemetry_read', { sessionId })).samples,
+    ).toHaveLength(4);
+  });
+
+  it('frees the buffer on release, and says what a reader lost', async () => {
+    const { backend, call, data, open, text } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId });
+    backend.latest().emit(CSV);
+    const cursor = data<TelemetryReadResult>(await call('telemetry_read', { sessionId })).cursor;
+
+    const stopped = await call('telemetry_stop', { sessionId, release: true });
+    expect(text(stopped)).toContain('freed');
+    const read = data<TelemetryReadResult>(
+      await call('telemetry_read', { sessionId, sinceSample: 0 }),
+    );
+    expect(read.samples).toEqual([]);
+    expect(read.channels).toEqual([]);
+    expect(read.dropped).toBe(cursor);
+    expect(read.cursor).toBe(cursor);
+    expect(read.windowStartT).toBeUndefined();
+  });
+});
+
 describe('telemetry_export', () => {
+  it('writes a run longer than one page, once each and in order', async () => {
+    const { backend, call, data, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    const total = 10_000;
+    const lines: string[] = [];
+    for (let i = 0; i < total; i++) lines.push(i === 5000 ? 'a note\n' : `${i}\n`);
+    backend.latest().emit(lines.join(''));
+
+    const file = path.join(root, 'long.csv');
+    const out = data<{ samples: number; bytes: number }>(
+      await call('telemetry_export', { sessionId, path: file, confirm: true }),
+    );
+    const csv = await fs.readFile(file, 'utf8');
+    const rows = csv.trimEnd().split('\n');
+    expect(rows[0]).toBe('t_ms,n');
+    expect(rows.filter((r) => r.startsWith('t_ms'))).toHaveLength(1);
+    const values = rows.slice(1).map((r) => Number(r.split(',')[1]));
+    const expected = Array.from({ length: total }, (_, i) => i).filter((i) => i !== 5000);
+    expect(values).toEqual(expected);
+    expect(out.samples).toBe(total - 1);
+    expect(out.bytes).toBe(Buffer.byteLength(csv));
+  });
+
+  it('finishes the file and says so when the session goes away part way', async () => {
+    const { backend, call, data, open, telemetry, text } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    backend.latest().emit(`${Array.from({ length: 6000 }, (_, i) => `${i}\n`).join('')}`);
+
+    const real = telemetry.retained.bind(telemetry);
+    let pages = 0;
+    const retained = vi.spyOn(telemetry, 'retained').mockImplementation((...args) => {
+      if (++pages === 2) {
+        throw new EmbeddedError('SESSION_NOT_FOUND', 'gone');
+      }
+      return real(...args);
+    });
+
+    const file = path.join(root, 'cut.csv');
+    const result = await call('telemetry_export', { sessionId, path: file, confirm: true });
+    retained.mockRestore();
+
+    const out = data<{ samples: number; truncated?: boolean }>(result);
+    expect(out.truncated).toBe(true);
+    expect(out.samples).toBe(4096);
+    expect(text(result)).toContain('stops early');
+    const rows = (await fs.readFile(file, 'utf8')).trimEnd().split('\n');
+    expect(rows).toHaveLength(4097);
+  });
+
+  it('reports a failure that is not the session going away', async () => {
+    const { backend, call, errorCode, open, telemetry } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    backend.latest().emit(`${Array.from({ length: 6000 }, (_, i) => `${i}\n`).join('')}`);
+    const real = telemetry.retained.bind(telemetry);
+    let pages = 0;
+    const retained = vi.spyOn(telemetry, 'retained').mockImplementation((...args) => {
+      if (++pages === 2) throw new EmbeddedError('INVALID_ARGUMENT', 'something else');
+      return real(...args);
+    });
+    const result = await call('telemetry_export', {
+      sessionId,
+      path: path.join(root, 'bad.csv'),
+      confirm: true,
+    });
+    retained.mockRestore();
+    expect(errorCode(result)).toBe('INVALID_ARGUMENT');
+  });
+
+  it('carries on past a whole page of text in the middle of a run', async () => {
+    const { backend, call, data, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    backend.latest().emit(`1\n${'note\n'.repeat(9000)}2\n`);
+    const file = path.join(root, 'gap.csv');
+    const out = data<{ samples: number }>(
+      await call('telemetry_export', { sessionId, path: file, confirm: true }),
+    );
+    expect(out.samples).toBe(2);
+    expect((await fs.readFile(file, 'utf8')).trimEnd().split('\n')).toHaveLength(3);
+  });
+
+  it('finds samples behind a first page of nothing but text', async () => {
+    const { backend, call, data, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    backend.latest().emit(`${'note\n'.repeat(5000)}7\n`);
+    const out = data<{ samples: number }>(
+      await call('telemetry_export', {
+        sessionId,
+        path: path.join(root, 'late.csv'),
+        confirm: true,
+      }),
+    );
+    expect(out.samples).toBe(1);
+  });
+
   async function withSamples() {
     const ctx = setup();
     const sessionId = await ctx.open();

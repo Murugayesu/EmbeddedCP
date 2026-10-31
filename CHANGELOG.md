@@ -24,6 +24,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Telemetry reads trailing units such as `temp:21.5C`, `v=3.3V` and `12.5 ms`, and reports them
   per channel in `units`. Units come from a fixed list, so `12345 bytes` stays a log line.
 
+- `telemetry_start` takes `capacity`, and `serial_open` takes `telemetryCapacity`, up to 1,000,000
+  records. `telemetry_read` reports the capacity and the times of the retained window, and
+  `telemetry_stop` frees the buffer with `release: true`. Records are held in typed columns, so a
+  full buffer of three channels keeps the process under 200 MB.
+
 ### Changed
 
 - The allowed-root check moved from the Arduino adapter to `src/core/paths.ts`.

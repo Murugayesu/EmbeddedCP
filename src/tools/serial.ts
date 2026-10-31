@@ -21,7 +21,7 @@ import type {
   SessionInfo,
 } from '../core/serial/types.js';
 import { type UsbLink, usbLink } from '../core/serial/usb-ids.js';
-import type { TelemetryHub } from '../core/telemetry/index.js';
+import { MAX_RECORD_CAPACITY, type TelemetryHub } from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 
 export interface SerialToolDeps {
@@ -47,6 +47,7 @@ interface OpenData {
     dtr?: boolean;
     rts?: boolean;
     telemetry?: boolean;
+    telemetryCapacity?: number;
     resetLikely: boolean | 'unknown';
     resetReason: string;
   };
@@ -106,6 +107,15 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           'Start parsing numeric telemetry from the first line, so boot-time samples are not ' +
             'missed. Use telemetry_start to force a parser or name channels.',
         ),
+      telemetryCapacity: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_RECORD_CAPACITY)
+        .optional()
+        .describe(
+          'With telemetry: true, the most records to retain. Defaults to 10000, at most 1000000.',
+        ),
     }),
     summarize: (data: OpenData) => {
       if (data.dryRun) {
@@ -143,6 +153,15 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           ],
         });
       }
+      if (args.telemetryCapacity !== undefined && args.telemetry !== true) {
+        throw new EmbeddedError(
+          'INVALID_ARGUMENT',
+          '`telemetryCapacity` needs `telemetry: true`.',
+          {
+            remediation: ['Pass telemetry: true as well, or leave telemetryCapacity out.'],
+          },
+        );
+      }
       const baud = args.baud ?? deps.config.defaults.baud;
       // Before the open: a native USB board can leave the bus when it resets, and
       // a lookup afterwards would then miss it.
@@ -157,6 +176,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         if (args.dtr !== undefined) plan.dtr = args.dtr;
         if (args.rts !== undefined) plan.rts = args.rts;
         if (args.telemetry === true) plan.telemetry = true;
+        if (args.telemetryCapacity !== undefined) plan.telemetryCapacity = args.telemetryCapacity;
         return { dryRun: plan };
       }
 
@@ -169,7 +189,12 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       const session = await deps.sessions.open(port, options);
       // No await may sit between open and start, or a data event could land
       // before the parser is attached and the first line would be lost.
-      if (args.telemetry === true && deps.telemetry) deps.telemetry.start(session.sessionId);
+      if (args.telemetry === true && deps.telemetry) {
+        deps.telemetry.start(
+          session.sessionId,
+          args.telemetryCapacity === undefined ? {} : { capacity: args.telemetryCapacity },
+        );
+      }
       return {
         session,
         ...(args.telemetry === true ? { telemetry: true } : {}),
