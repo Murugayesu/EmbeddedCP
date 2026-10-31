@@ -88,18 +88,25 @@ export async function createUnique(
 /**
  * The padding is a final empty header cell, after a comma, so no real channel
  * name carries trailing spaces and `df['name']` keeps working. Data rows do not
- * have that cell. Undefined when the names do not fit, and the caller keeps the
- * old header: a name is never worth losing data over.
+ * have that cell.
+ *
+ * Names that do not fit are left out rather than giving up on the header: columns
+ * are positional, so the leading names stay right, and with no header at all the
+ * file would begin with a hole of NUL bytes. `named` says how many fitted.
  */
 export function reservedHeader(
   channels: readonly string[],
   units?: Record<string, string>,
-): string | undefined {
-  const cells = ['t_ms', 'text', ...channels.map((channel) => channelLabel(channel, units))];
-  const body = `${cells.map(headerCell).join(',')},`;
-  const used = Buffer.byteLength(body) + 1;
-  if (used > HEADER_BYTES) return undefined;
-  return `${body}${' '.repeat(HEADER_BYTES - used)}\n`;
+): { text: string; named: number } {
+  let body = `${['t_ms', 'text'].map(headerCell).join(',')},`;
+  let named = 0;
+  for (const channel of channels) {
+    const next = `${body}${headerCell(channelLabel(channel, units))},`;
+    if (Buffer.byteLength(next) + 1 > HEADER_BYTES) break;
+    body = next;
+    named += 1;
+  }
+  return { text: `${body}${' '.repeat(HEADER_BYTES - Buffer.byteLength(body) - 1)}\n`, named };
 }
 
 /** A missing or null reading is an empty cell, and a number is written plain. */

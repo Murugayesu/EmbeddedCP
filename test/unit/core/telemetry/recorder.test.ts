@@ -310,7 +310,11 @@ describe('the reserved header', () => {
     const done = await recorders.stop('fake');
 
     const { names, body } = await parts(started.csv);
-    expect(names).toEqual(['t_ms', 'text', 'a']);
+    // Columns are positional, so the leading names that fit stay right.
+    expect(names.slice(0, 3)).toEqual(['t_ms', 'text', 'a']);
+    expect(names.length).toBeGreaterThan(3);
+    expect(names.length).toBeLessThan(2 + huge.length);
+    expect(names[3]).toBe(huge[1]);
     expect(parseCsv(body)).toHaveLength(2);
     expect(parseCsv(body)[1]).toHaveLength(2 + huge.length);
     expect(done?.warnings.join(' ')).toContain('did not fit');
@@ -321,8 +325,32 @@ describe('the reserved header', () => {
   it('has room for the most channels of the longest names, with units', () => {
     const names = Array.from({ length: 64 }, (_, i) => `${i}`.padStart(2, '0').padEnd(64, 'n'));
     const units = Object.fromEntries(names.map((n) => [n, 'u'.repeat(12)]));
-    expect(reservedHeader(names, units)).toBeDefined();
-    expect(Buffer.byteLength(reservedHeader(names, units) ?? '')).toBe(HEADER_BYTES);
+    const header = reservedHeader(names, units);
+    expect(header.named).toBe(64);
+    expect(Buffer.byteLength(header.text)).toBe(HEADER_BYTES);
+  });
+
+  it('still writes a header when even the first names do not fit', async () => {
+    const huge = Array.from({ length: 64 }, (_, i) => `c${i}`.padEnd(200, 'x'));
+    const telemetry = {
+      subscribe: () => () => undefined,
+      status: () => ({ channels: huge }),
+    } as unknown as RecorderDeps['telemetry'];
+    const recorders = new TelemetryRecorders({
+      telemetry,
+      sessions: { list: () => [] } as unknown as RecorderDeps['sessions'],
+      roots: [tmp],
+      logger: silentLogger(),
+      render: () => '<html></html>',
+    });
+    const started = await recorders.start('fake', dir);
+    const done = await recorders.stop('fake');
+    const file = await fs.readFile(started.csv);
+
+    expect(file.subarray(0, 10).toString()).toBe('t_ms,text,');
+    expect(file.includes(0)).toBe(false);
+    expect(file.length).toBe(HEADER_BYTES);
+    expect(done?.warnings.join(' ')).toContain('did not fit');
   });
 });
 
@@ -684,6 +712,38 @@ describe('a long run', () => {
     const mean = (total - 2 + 9999 - 9999) / total;
     expect(report?.summary[0]?.mean).toBeCloseTo(mean, 9);
   }, 60_000);
+});
+
+describe('a recording that failed before its session ended', () => {
+  it('still finishes when the session closes, with no stop call', async () => {
+    const r = await rig();
+    const real = fs.open.bind(fs);
+    vi.spyOn(fs, 'open').mockImplementation((async (...args: Parameters<typeof fs.open>) => {
+      const handle = await real(...args);
+      const write = handle.write.bind(handle);
+      let calls = 0;
+      (handle as { write: unknown }).write = async (...rest: unknown[]) => {
+        calls += 1;
+        // The header goes through; the first row hits a full disk.
+        if (calls > 1) throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+        return (write as (...a: unknown[]) => unknown)(...rest);
+      };
+      return handle;
+    }) as typeof fs.open);
+    r.hub.start(r.id);
+    await r.recorders.start(r.id, dir);
+    r.emit('1,2\n3,4\n5,6\n');
+    await vi.waitFor(() => expect(r.recorders.status(r.id)?.state).toBe('failed'));
+
+    await r.sessions.close(r.id);
+    await vi.waitFor(() =>
+      expect(r.recorders.warnings(r.id).join(' ')).toContain('No report was written'),
+    );
+    const held = (r.recorders as unknown as { all: Array<{ report?: unknown; done?: boolean }> })
+      .all;
+    expect(held[0]?.report).toBeUndefined();
+    expect(held[0]?.done).toBe(true);
+  });
 });
 
 describe('what a finished recording leaves behind', () => {

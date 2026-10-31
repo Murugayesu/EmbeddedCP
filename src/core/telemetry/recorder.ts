@@ -155,7 +155,9 @@ export class Recording {
     this.done = true;
     this.unsubscribe();
     this.queue = [];
+    this.report = undefined;
     this.release();
+    void this.closeHandle();
   }
 
   get recording(): boolean {
@@ -223,7 +225,13 @@ export class Recording {
   }
 
   private onUpdate(update: TelemetryUpdate): void {
-    if (this.ended) return;
+    if (!this.ended) this.accept(update);
+    // The update that reports a close arrives before the hub drops its subscribers.
+    // Checked whatever state this is in: a failed recording still has to finish.
+    if (update.state === 'closed' || update.state === 'error') void this.finish();
+  }
+
+  private accept(update: TelemetryUpdate): void {
     try {
       this.parser = update.parser;
       // New channels take the next column to the right, so earlier rows stay valid.
@@ -249,8 +257,6 @@ export class Recording {
     } catch (err) {
       this.fail(err);
     }
-    // The update that reports a close arrives before the hub drops its subscribers.
-    if (update.state === 'closed' || update.state === 'error') void this.finish();
   }
 
   private enqueue(row: string): boolean {
@@ -308,12 +314,9 @@ export class Recording {
   }
 
   private async writeHeader(): Promise<void> {
-    const text = reservedHeader(this.channels, Object.fromEntries(this.units));
-    // Never lose data over a name: keep the old header and record into the unnamed column.
-    if (text === undefined) {
-      this.headerOverflow = true;
-      return;
-    }
+    const { text, named } = reservedHeader(this.channels, Object.fromEntries(this.units));
+    // Never lose data over a name: the columns past `named` are recorded, unnamed.
+    if (named < this.channels.length) this.headerOverflow = true;
     if (text === this.headerText) return;
     this.headerText = text;
     await this.writeAt(Buffer.from(text, 'utf8'), 0);
@@ -336,10 +339,11 @@ export class Recording {
     if (this.failure) return;
     this.failure = describe(err);
     this.ended = true;
-    this.unsubscribe();
+    // Still subscribed: the session ending is what finishes a failed recording.
     this.queue = [];
     this.head = 0;
     this.queuedBytes = 0;
+    this.report = undefined;
     this.deps.logger.warn('a telemetry recording failed; the session keeps running', {
       sessionId: this.sessionId,
       csv: this.csv,
