@@ -19,8 +19,11 @@ import type { OsInfo } from '../os/platform.js';
  * sandboxed one: `/snap/bin` is last among the fixed paths because a strictly
  * confined tool may not be able to reach `/dev`.
  *
- * Seen on a real machine: none of these; this code has only run on Windows. The
- * locations are from each package manager's documentation. [R]
+ * Seen on an Apple-silicon Mac: `/opt/homebrew/bin` holds a Homebrew
+ * arduino-cli that was found and run from here with PATH unset, and `/usr/local/bin`
+ * and `~/.local/bin` exist. `/opt/local/bin`, `~/bin` and `~/.nix-profile` do not
+ * exist there, so MacPorts and Nix are unseen. Nothing has been seen on Linux. The
+ * rest comes from each package manager's documentation. [R]
  */
 export function unixBinDirs(os: OsInfo): string[] {
   const j = (...parts: string[]) => os.path.join(...parts);
@@ -53,6 +56,21 @@ export function unixBinDirs(os: OsInfo): string[] {
 }
 
 /**
+ * Where python.org's macOS installer keeps console scripts.
+ *
+ * Its installer links only `python3`, `pip3`, `idle3` and `pydoc3` into
+ * `/usr/local/bin`; a script that `pip install` writes (mpremote, esptool, pio)
+ * stays in the framework's own `bin`, which only a shell profile puts on PATH.
+ * Seen on an Apple-silicon Mac: `Versions/Current/bin` holds pip-installed
+ * scripts that are absent from `/usr/local/bin`. No mpremote, esptool or pio was
+ * among them, so that these tools land there is inferred. [R]
+ */
+export function pythonFrameworkBinDirs(os: OsInfo): string[] {
+  if (os.platform !== 'darwin') return [];
+  return [os.path.join('/Library', 'Frameworks', 'Python.framework', 'Versions', 'Current', 'bin')];
+}
+
+/**
  * Arduino's data directory, holding `packages/<vendor>/tools/...`.
  *
  * `ARDUINO_DIRECTORIES_DATA` is arduino-cli's own override and wins when set;
@@ -66,7 +84,8 @@ export function arduinoDataDirs(os: OsInfo): string[] {
     os.platform === 'win32'
       ? j(os.env.LOCALAPPDATA ?? j(home, 'AppData', 'Local'), 'Arduino15')
       : os.platform === 'darwin'
-        ? j(home, 'Library', 'Arduino15')
+        ? // Seen on a Mac: ~/Library/Arduino15/packages/<vendor>/tools.
+          j(home, 'Library', 'Arduino15')
         : j(home, '.arduino15');
   // A snap's home is remapped, so its board packages are not in the real one. [R]
   const snaps =

@@ -19,8 +19,10 @@
  * the IDE's, not ours, and a missing or half-written one is normal.
  *
  * File layouts were read from Arduino IDE 2.3.10 on Windows 11; see
- * test/fixtures/arduino-ide/2.3.10/win32. The macOS and Linux locations are the same
- * relative to the home directory per Theia's default config dir [R]. Paths compare
+ * test/fixtures/arduino-ide/2.3.10/win32. On a Mac, `~/.arduinoIDE` was seen to hold
+ * `recentworkspace.json` and `settings.json` (listed, not read); `recent-sketches.json`
+ * was absent there. The Linux location is the same relative to the home directory
+ * per Theia's default config dir [R]. Paths compare
  * case-sensitively only on Linux, matching the default filesystems.
  */
 

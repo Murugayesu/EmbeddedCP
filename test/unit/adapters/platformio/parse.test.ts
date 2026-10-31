@@ -281,6 +281,16 @@ describe('discovery', () => {
     expect(found.every((p) => p.startsWith('C:\\') && p.endsWith('.exe'))).toBe(true);
   });
 
+  it('finds pio in the python.org framework on macOS only', () => {
+    const framework = '/Library/Frameworks/Python.framework/Versions/Current/bin/pio';
+    expect(PIO.candidates(buildOsInfo('darwin', { homeDir: '/Users/dev', env: {} }))).toContain(
+      framework,
+    );
+    expect(PIO.candidates(buildOsInfo('linux', { homeDir: '/home/dev', env: {} }))).not.toContain(
+      framework,
+    );
+  });
+
   it('searches penv, pipx, uv, Homebrew and the system on macOS and Linux', () => {
     for (const platform of ['darwin', 'linux'] as const) {
       const found = PIO.candidates(buildOsInfo(platform, { homeDir: '/home/dev', env: {} }));

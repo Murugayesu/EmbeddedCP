@@ -12,6 +12,7 @@ import {
   arduinoDataDirs,
   espIdfPythonEnvDirs,
   espIdfToolsDirs,
+  pythonFrameworkBinDirs,
   unixBinDirs,
   venvScriptsDir,
 } from './install-roots.js';
@@ -195,6 +196,8 @@ function openocdVersionedCandidates(os: OsInfo): VersionedLocation[] {
       binaryNames: [openocd],
     })),
     // Verified: Arduino15\packages\esp32\tools\openocd-esp32\v0.12.0-esp32-20250422\bin
+    // Seen on a Mac by listing, not by running it: the same
+    // `openocd-esp32/v0.12.0-esp32-20240821/bin/openocd` shape under ~/Library/Arduino15.
     ...arduinoDataDirs(os).map((data) => ({
       root: j(data, 'packages', 'esp32', 'tools', 'openocd-esp32'),
       subdir: ['bin'],
@@ -235,12 +238,16 @@ function openocdVersionedCandidates(os: OsInfo): VersionedLocation[] {
     });
   }
   if (os.platform === 'darwin') {
-    locations.push({
-      root: '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
-      prefix: 'com.st.stm32cube.ide.mcu.externaltools.openocd.macos64_',
-      subdir: ['tools', 'bin'],
-      binaryNames: [openocd],
-    });
+    // [R] Two tags, because ST ships separate Intel and Apple-silicon plugins; the
+    // programmer spec in the STM32 adapter already lists both.
+    for (const tag of ['macosaarch64_', 'macos64_']) {
+      locations.push({
+        root: '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+        prefix: `com.st.stm32cube.ide.mcu.externaltools.openocd.${tag}`,
+        subdir: ['tools', 'bin'],
+        binaryNames: [openocd],
+      });
+    }
   }
   return locations;
 }
@@ -263,7 +270,7 @@ function esptoolCandidates(os: OsInfo): string[] {
   if (os.platform === 'win32') return [os.path.join(os.homeDir, '.local', 'bin', 'esptool.exe')];
   // esptool 5 installs `esptool`; distribution packages of 4.x also keep the
   // `.py` name, which is the only one some of them install. [R]
-  return unixBinDirs(os).flatMap((dir) => [
+  return [...unixBinDirs(os), ...pythonFrameworkBinDirs(os)].flatMap((dir) => [
     os.path.join(dir, 'esptool'),
     os.path.join(dir, 'esptool.py'),
   ]);
@@ -278,7 +285,9 @@ function esptoolVersionedCandidates(os: OsInfo): VersionedLocation[] {
   // esptool 5 installs `esptool`; 4.x and earlier installed `esptool.py`.
   const names = os.platform === 'win32' ? ['esptool.exe'] : ['esptool', 'esptool.py'];
   const scripts = venvScriptsDir(os);
-  // `pip install --user` on a framework Python: ~/Library/Python/3.11/bin. [R]
+  // `pip install --user` on a framework Python: ~/Library/Python/3.11/bin. The
+  // directory ~/Library/Python/3.13/bin was seen on a Mac, holding pip-installed
+  // scripts but no esptool, so that esptool lands there is still [R].
   const macUserPython: VersionedLocation[] =
     os.platform === 'darwin'
       ? [{ root: j(os.homeDir, 'Library', 'Python'), subdir: ['bin'], binaryNames: names }]
@@ -287,6 +296,8 @@ function esptoolVersionedCandidates(os: OsInfo): VersionedLocation[] {
     ...macUserPython,
     // Verified: Arduino15\packages\esp32\tools\esptool_py\5.0.0\esptool.exe
     // (ESP32 core 3.3.0 bundles esptool 5.0.0, not 4.x).
+    // Seen on a Mac by listing: esptool_py/4.5.1/esptool and esptool_py/4.6/esptool,
+    // executable files directly under the version directory (not run).
     ...arduinoDataDirs(os).map((data) => ({
       root: j(data, 'packages', 'esp32', 'tools', 'esptool_py'),
       binaryNames: names,
