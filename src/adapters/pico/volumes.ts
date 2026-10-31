@@ -121,7 +121,15 @@ export interface VolumeScannerOptions {
    * macOS volume can be shown to be FAT, so none is accepted.
    */
   mountTypes?: () => Promise<ReadonlyMap<string, string> | undefined>;
+  /**
+   * Windows only: the filesystem name of a drive root, asked once a drive has shown an
+   * `INFO_UF2.TXT`. Without it no drive is accepted, since a drive letter says nothing
+   * about what is on it (NTFS and network shares have symlinks too).
+   */
+  volumeFileSystem?: (root: string) => Promise<string | undefined>;
 }
+
+const WINDOWS_FAT = new Set(['FAT', 'FAT32', 'EXFAT']);
 
 class ProbeTimeout extends Error {}
 
@@ -142,6 +150,7 @@ export class VolumeScanner {
   private readonly probeTimeoutMs: number;
   private readonly deadlineMs: number;
   private readonly mountTypes: VolumeScannerOptions['mountTypes'];
+  private readonly volumeFileSystem: VolumeScannerOptions['volumeFileSystem'];
   /** Probes that timed out and have not returned. Each one still occupies a pool thread. */
   private readonly stuck = new Map<string, Promise<unknown>>();
 
@@ -152,6 +161,7 @@ export class VolumeScanner {
     this.probeTimeoutMs = options.probeTimeoutMs ?? PROBE_TIMEOUT_MS;
     this.deadlineMs = options.deadlineMs ?? SCAN_DEADLINE_MS;
     this.mountTypes = options.mountTypes;
+    this.volumeFileSystem = options.volumeFileSystem;
   }
 
   async scan(extraRoots: readonly string[] = []): Promise<VolumeScan> {
@@ -235,7 +245,9 @@ export class VolumeScanner {
     const work = this.readInfo(root);
     try {
       const text = await withTimeout(work, this.probeTimeoutMs);
-      return text === undefined ? undefined : toVolume(root, text, this.os);
+      if (text === undefined) return undefined;
+      if (this.os.platform === 'win32' && !(await this.isFatDrive(root))) return undefined;
+      return toVolume(root, text, this.os);
     } catch (err) {
       if (!(err instanceof ProbeTimeout)) return undefined;
       const release = () => this.stuck.delete(root);
@@ -278,6 +290,18 @@ export class VolumeScanner {
     if (!types) return [];
     const children = await this.childrenOf('/Volumes');
     return children.filter((dir) => REMOVABLE_FILESYSTEMS.has(types.get(dir) ?? ''));
+  }
+
+  private async isFatDrive(root: string): Promise<boolean> {
+    try {
+      const name = await withTimeout(
+        this.volumeFileSystem?.(root) ?? Promise.resolve(undefined),
+        this.probeTimeoutMs,
+      );
+      return name !== undefined && WINDOWS_FAT.has(name.toUpperCase());
+    } catch {
+      return false;
+    }
   }
 
   private async childrenOf(dir: string): Promise<string[]> {

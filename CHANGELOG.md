@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Pico on Windows: `O_NOFOLLOW` does not exist there, so the symlink guard on `NEW.UF2` did
+  nothing. The destination is now `lstat`ed and a symlink refused on every platform, and a
+  Windows drive only counts as a UF2 volume if `fsutil fsinfo volumeinfo` reports FAT, FAT32
+  or exFAT (not run on a real drive).
 - Raspberry Pi: `rpi_deploy` passed file names with control characters to scp, whose
   non-SFTP fallback hands them to a remote shell. Such names are refused before any command is
   built.

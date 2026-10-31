@@ -74,6 +74,7 @@ export class PicoRuntime {
       fs: platform.volumeFs,
       now: platform.now,
       mountTypes: () => this.macMountTypes(),
+      volumeFileSystem: (root) => this.windowsFileSystem(root),
     });
   }
 
@@ -98,6 +99,25 @@ export class PicoRuntime {
       .run(markResolved('/sbin/mount'), [], { timeoutMs: 5000 })
       .catch(() => undefined);
     return result?.code === 0 ? parseMountOutput(result.stdout) : undefined;
+  }
+
+  /**
+   * `fsutil fsinfo volumeinfo D:` prints `File System Name : FAT32`. A constant system
+   * path, never an input. [R] The output shape is from Microsoft's documentation and
+   * memory of the tool; it has not been run here, and it may need no elevation.
+   */
+  private async windowsFileSystem(root: string): Promise<string | undefined> {
+    const drive = /^([A-Za-z]):/.exec(root)?.[1];
+    if (this.ctx.os.platform !== 'win32' || !drive) return undefined;
+    const system = this.ctx.os.env.SystemRoot ?? this.ctx.os.env.windir ?? 'C:\\Windows';
+    const result = await this.ctx.runner
+      .run(
+        markResolved(this.ctx.os.path.join(system, 'System32', 'fsutil.exe')),
+        ['fsinfo', 'volumeinfo', `${drive.toUpperCase()}:`],
+        { timeoutMs: 5000 },
+      )
+      .catch(() => undefined);
+    return result?.code === 0 ? parseFsutilFileSystem(result.stdout) : undefined;
   }
 
   scanVolumes(): Promise<VolumeScan> {
@@ -231,4 +251,8 @@ export function parseMountOutput(text: string): Map<string, string> {
     if (m?.[1] && m[2]) types.set(m[1], m[2]);
   }
   return types;
+}
+
+export function parseFsutilFileSystem(text: string): string | undefined {
+  return /^\s*File System Name\s*:\s*(\S+)\s*$/im.exec(text)?.[1];
 }

@@ -5,8 +5,9 @@
  * also lets a drive hang on cue.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseMountOutput } from '../../../../src/adapters/pico/runtime.js';
+import { parseFsutilFileSystem, parseMountOutput } from '../../../../src/adapters/pico/runtime.js';
 import type { VolumeFs, VolumeScannerOptions } from '../../../../src/adapters/pico/volumes.js';
 import {
   mountRemediation,
@@ -69,6 +70,7 @@ function scanner(
     os: buildOsInfo(platform, { env }),
     fs,
     mountTypes: async () => new Map([['/Volumes/RPI-RP2', 'msdos']]),
+    volumeFileSystem: async () => 'FAT32',
     ...options,
   });
 }
@@ -87,6 +89,39 @@ describe('Windows', () => {
     expect(searched).not.toContain('C:\\');
     expect(searched[0]).toBe('D:\\');
     expect(searched.at(-1)).toBe('B:\\');
+  });
+
+  it.each(['NTFS', 'ReFS', 'CSVFS'])(
+    'ignores a drive holding %s, even with INFO_UF2.TXT',
+    async (type) => {
+      const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+      const scan = await scanner('win32', fs, {}, { volumeFileSystem: async () => type }).scan();
+      expect(scan.volumes).toEqual([]);
+    },
+  );
+
+  it.each(['FAT', 'FAT32', 'exFAT'])('accepts a %s drive', async (type) => {
+    const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+    const scan = await scanner('win32', fs, {}, { volumeFileSystem: async () => type }).scan();
+    expect(scan.volumes.map((v) => v.path)).toEqual(['H:\\']);
+  });
+
+  it('accepts no drive when the filesystem cannot be read', async () => {
+    const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+    for (const volumeFileSystem of [
+      async () => undefined,
+      async () => Promise.reject(new Error('x')),
+    ]) {
+      expect((await scanner('win32', fs, {}, { volumeFileSystem }).scan()).volumes).toEqual([]);
+    }
+  });
+
+  it('parses fsutil output', () => {
+    const read = (name: string) =>
+      readFileSync(new URL(`../../../fixtures/fsutil/${name}`, import.meta.url), 'utf8');
+    expect(parseFsutilFileSystem(read('volumeinfo-fat.synthetic.txt'))).toBe('FAT');
+    expect(parseFsutilFileSystem(read('volumeinfo-ntfs.synthetic.txt'))).toBe('NTFS');
+    expect(parseFsutilFileSystem('')).toBeUndefined();
   });
 
   it('does not hang on a drive that never answers, and still finds the board', async () => {
