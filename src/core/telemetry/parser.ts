@@ -24,12 +24,16 @@
  * again. No two neighbours match, so repetition alone would never trust it, yet
  * an event log of distinct labels has to stay a log. What separates them is that
  * the sketch cycles, so a run of labelled lines that repeats its own pattern of
- * up to MAX_CYCLE_LINES locks as labelled, and each pass of the cycle becomes one
- * sample holding the values seen in that pass and null for the rest. Nothing is
- * held while that is decided, because an event log must not wait behind a test it
- * will never pass: the lines go out as logs, and once the cycle has repeated the
- * two passes that proved it also become samples, keeping their arrival time. Those
- * lines therefore appear twice, as the logs they looked like and as samples.
+ * up to MAX_CYCLE_LINES distinct label sets locks as labelled, and each pass of the
+ * cycle becomes one sample holding the values seen in that pass and null for the
+ * rest. A two-line pattern needs a third pass, because two lines of an event log
+ * can alternate twice by chance. Nothing is held while that is decided, because an
+ * event log must not wait behind a test it will never pass: the lines go out as
+ * logs, and the passes that proved the cycle also become samples, keeping their
+ * arrival time. A line that had already gone out as a log therefore appears twice.
+ * Once locked, a label the cycle has not seen joins it, while there is room, so a
+ * battery reading printed every so often or a channel added by a re-flash is
+ * charted rather than logged for ever.
  *
  * Scanning is by hand with indexOf rather than regex backtracking, so a hostile
  * 4 KiB line costs linear time.
@@ -51,6 +55,7 @@ const MAX_CYCLE_LINES = 8;
 // Evidence for a cycle goes stale like a held line does. Twice MAX_HOLD_LINES
 // leaves room for two passes of the longest cycle with a text line after each reading.
 const CYCLE_WINDOW_LINES = 2 * MAX_HOLD_LINES;
+const MAX_RECENT_READINGS = 2 * MAX_CYCLE_LINES;
 
 type Value = number | null;
 type Unit = string | undefined;
@@ -350,14 +355,21 @@ function labelsKey(reading: Reading): string {
   return reading.kind === 'labelled' ? [...reading.names].sort().join('\0') : '';
 }
 
-/** The shortest period, of two or more lines, that the tail of `keys` has just repeated. */
+/** Passes a pattern must show to be believed. */
+function passesFor(period: number): number {
+  return period === 2 ? 3 : 2;
+}
+
+/** The shortest period of distinct keys that the tail of `keys` has just repeated. */
 function repeatedPeriod(keys: readonly string[]): number | undefined {
   for (let period = 2; period <= MAX_CYCLE_LINES; period++) {
-    const start = keys.length - 2 * period;
-    if (start < 0) return undefined;
-    // A single key cannot reach here: it locks by the ordinary rule within three lines.
-    const pass = keys.slice(start + period);
-    if (pass.every((key, i) => key === keys[start + i])) return period;
+    const start = keys.length - passesFor(period) * period;
+    if (start < 0) continue;
+    const pass = keys.slice(-period);
+    // A repeated key is not a pattern. One key on its own reaches here when held
+    // lines expire, and a cycle of it would keep only every other reading.
+    if (new Set(pass).size !== pass.length) continue;
+    if (keys.slice(start).every((key, i) => key === pass[i % period])) return period;
   }
   return undefined;
 }
@@ -459,7 +471,7 @@ export class TelemetryLineParser {
       return out;
     }
 
-    if (this.cycle?.keys.includes(labelsKey(reading))) {
+    if (this.cycle && this.fitsCycle(this.cycle, reading)) {
       return this.feedCycle(this.cycle, reading, t);
     }
     if (!this.cycle && this.active && sameShape(this.active, shapeOf(reading))) {
@@ -541,13 +553,12 @@ export class TelemetryLineParser {
     this.recent.push(entry);
     this.recent = this.recent
       .filter((e) => this.lineNo - e.lineNo < CYCLE_WINDOW_LINES)
-      .slice(-2 * MAX_CYCLE_LINES);
+      .slice(-MAX_RECENT_READINGS);
     const period = repeatedPeriod(this.recent.map((e) => labelsKey(e.reading)));
     if (period === undefined) return undefined;
 
-    const proof = this.recent.slice(-2 * period);
+    const proof = this.recent.slice(-passesFor(period) * period);
     const first = proof.slice(0, period);
-    const second = proof.slice(period);
     // Every line before the held one has already gone out as a log.
     const out = [
       ...this.leaveCycle(),
@@ -568,11 +579,23 @@ export class TelemetryLineParser {
       lastT: entry.t,
     };
     this.cycle = cycle;
-    for (const pass of [first, second]) {
-      for (const line of pass) collect(cycle, line.reading, line.t);
+    for (let at = 0; at < proof.length; at += period) {
+      for (const line of proof.slice(at, at + period)) collect(cycle, line.reading, line.t);
       out.push(...flushPass(cycle));
     }
     return out;
+  }
+
+  /** Whether a line belongs to the cycle, adding its label set if there is room for it. */
+  private fitsCycle(cycle: Cycle, reading: Reading): boolean {
+    if (reading.kind !== 'labelled') return false;
+    const key = labelsKey(reading);
+    if (cycle.keys.includes(key)) return true;
+    if (cycle.keys.length >= MAX_CYCLE_LINES) return false;
+    // Placed where it arrived, so the next line is still the one expected next.
+    cycle.keys.splice(cycle.next, 0, key);
+    for (const name of reading.names) if (!cycle.names.includes(name)) cycle.names.push(name);
+    return true;
   }
 
   private feedCycle(cycle: Cycle, reading: Reading, t: number): ParsedLine[] {

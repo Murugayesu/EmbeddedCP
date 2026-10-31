@@ -523,7 +523,7 @@ describe('a repeating cycle of labelled lines', () => {
     hub.start(id);
     const updates: TelemetryUpdate[] = [];
     hub.subscribe(id, (u) => updates.push(u));
-    emit('temp:21\nhum:40\ntemp:22\nhum:41\ntemp:23\nhum:42\n');
+    emit('temp:21\nhum:40\ntemp:22\nhum:41\ntemp:23\nhum:42\ntemp:24\nhum:43\n');
 
     const read = hub.read(id);
     expect(read.parser).toBe('labelled');
@@ -532,19 +532,20 @@ describe('a repeating cycle of labelled lines', () => {
       { temp: 21, hum: 40 },
       { temp: 22, hum: 41 },
       { temp: 23, hum: 42 },
+      { temp: 24, hum: 43 },
     ]);
     expect(updates.at(-1)?.channels).toEqual(['temp', 'hum']);
   });
 
   it('builds no samples from a cycle already in the buffer when telemetry starts', async () => {
     const { hub, id, emit } = await setup();
-    emit('temp:21\nhum:40\ntemp:22\nhum:41\ntemp:23\n');
+    emit('temp:21\nhum:40\ntemp:22\nhum:41\ntemp:23\nhum:42\ntemp:24\n');
     hub.start(id);
     expect(hub.read(id).samples).toEqual([]);
-    emit('hum:42\ntemp:24\nhum:43\n');
+    emit('hum:43\ntemp:25\nhum:44\n');
     expect(hub.read(id).samples.map((s) => s.values)).toEqual([
-      { temp: null, hum: 42 },
-      { temp: 24, hum: 43 },
+      { temp: null, hum: 43 },
+      { temp: 25, hum: 44 },
     ]);
   });
 });
