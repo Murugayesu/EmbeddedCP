@@ -56,8 +56,8 @@ export const UNO_BOARD: BoardIdentity = {
 };
 export const AVR_BOARD: BoardIdentity = { ...UNO_BOARD, label: 'an AVR Arduino or clone' };
 
-/** The identity a second board must prove. Only boards a suite knows how to check qualify. */
-export function secondBoardIdentity(fqbn: string): BoardIdentity | undefined {
+/** The identity a board must prove. Only boards the suites know how to check qualify. */
+export function identityForFqbn(fqbn: string): BoardIdentity | undefined {
   if (fqbn === XIAO_FQBN) return XIAO_BOARD;
   if (fqbn === UNO_FQBN) return UNO_BOARD;
   return undefined;
@@ -90,11 +90,13 @@ export function readHilEnv(env: NodeJS.ProcessEnv = process.env): HilEnv {
   };
 }
 
-/** Why a suite for `fqbn` must not run, or undefined when it may. */
-export function boardGate(env: HilEnv, fqbn: string): string | undefined {
+/** Why a suite for these boards must not run, or undefined when it may. */
+export function boardGate(env: HilEnv, fqbn: string | readonly string[]): string | undefined {
   if (!env.port) return 'EMBEDDED_MCP_HIL_PORT is not set.';
-  if (env.fqbn !== fqbn) {
-    return `this suite is for ${fqbn}, and EMBEDDED_MCP_HIL_FQBN is ${env.fqbn || 'not set'}.`;
+  const wanted = typeof fqbn === 'string' ? [fqbn] : fqbn;
+  if (!wanted.includes(env.fqbn)) {
+    const names = wanted.join(' or ');
+    return `this suite is for ${names}, and EMBEDDED_MCP_HIL_FQBN is ${env.fqbn || 'not set'}.`;
   }
   return undefined;
 }
@@ -186,6 +188,36 @@ export async function requireBoard(
   const listed = await server.callOk<{ boards: DetectedBoard[] }>('arduino_list_boards');
   const bridge = bridgeProblem(listed.boards, port);
   if (bridge) throw new Error(bridge);
+}
+
+/** Seen as arduino-cli's "uploading error: exit status 2", which names neither cause nor cure. */
+export const SECOND_XIAO_HINT =
+  'A XIAO left on MicroPython cannot take this upload. Run the restore in ' +
+  'xiao-c3-adapters.hil.ts, or call esp_flash with the Arduino images, noStub: true and ' +
+  "before: 'usb-reset', then run this suite again.";
+
+/**
+ * Throws unless the second board is present and proves to be what FQBN2 says.
+ *
+ * A suite flashes this board, so one it cannot recognise must stop the suite: only
+ * a board with a known identity can be told from whatever else is plugged in.
+ */
+export async function requireSecondBoard(server: ServerHarness, env: HilEnv): Promise<void> {
+  const data = await server.callOk<{ ports: PortRow[] }>('port_list', { refresh: true });
+  if (!findPort(data.ports, env.port2)) {
+    throw new Error(
+      `EMBEDDED_MCP_HIL_PORT2 ${env.port2} is not in the port list: ` +
+        `${data.ports.map((p) => p.path).join(', ')}. Nothing was written.`,
+    );
+  }
+  const identity = identityForFqbn(env.fqbn2);
+  if (!identity) {
+    throw new Error(
+      `EMBEDDED_MCP_HIL_FQBN2 is ${env.fqbn2}, which this suite cannot verify. ` +
+        `Use ${XIAO_FQBN} or ${UNO_FQBN}. Nothing was written.`,
+    );
+  }
+  await requireBoard(server, env.port2, identity);
 }
 
 /** What is wrong with the chip esptool reported, or undefined when it is the wanted one. */
@@ -492,6 +524,18 @@ export async function sampleFirehose(
     if (read.lines.length === 0) await pause(20);
   }
   return { stats, cursor };
+}
+
+/**
+ * The sample rows of a recording's CSV.
+ *
+ * Not its line count: the first row is a header block padded to a fixed size, and
+ * text lines are rows too, in the same `t_ms,text,...` columns. A sample leaves the
+ * text cell empty, which tells it from a line even when the text holds a comma, and
+ * the header starts with a name rather than a time.
+ */
+export function recordingSampleRows(csv: string): string[] {
+  return csv.split('\n').filter((row) => /^\d+,,/.test(row));
 }
 
 function arduinoDataRoots(env: NodeJS.ProcessEnv): string[] {

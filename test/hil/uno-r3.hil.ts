@@ -65,9 +65,10 @@ import {
   readHilEnv,
   readUntil,
   requireBoard,
+  requireSecondBoard,
+  SECOND_XIAO_HINT,
   sampleFirehose,
   secondBoardGate,
-  secondBoardIdentity,
   sessionIdOf,
   toolchainGap,
   UNO_BOARD,
@@ -101,12 +102,6 @@ const SERVO_SKETCH =
 const PIO_PROGRAM =
   '#include <Arduino.h>\nvoid setup() { Serial.begin(115200); }\n' +
   'void loop() { Serial.println("pio-uno alive"); delay(500); }\n';
-
-/** Seen as arduino-cli's "uploading error: exit status 2", which names neither cause nor cure. */
-const SECOND_XIAO_HINT =
-  'A XIAO left on MicroPython cannot take this upload. Run the restore in ' +
-  'xiao-c3-adapters.hil.ts, or call esp_flash with the Arduino images, noStub: true and ' +
-  "before: 'usb-reset', then run this suite again.";
 
 /** Why a dry run or a refusal is still an acceptable answer to an upload with no port. */
 const NO_PORT_CODES = ['INVALID_ARGUMENT', 'PORT_NOT_FOUND', 'PORT_AMBIGUOUS'];
@@ -193,25 +188,7 @@ describe.skipIf(gate)(
       bench = await openBench();
       await requireBoard(bench.server, env.port, UNO_BOARD);
       if (!secondGate) {
-        const data = await bench.server.callOk<{ ports: PortRow[] }>('port_list', {
-          refresh: true,
-        });
-        if (!findPort(data.ports, env.port2)) {
-          throw new Error(
-            `EMBEDDED_MCP_HIL_PORT2 ${env.port2} is not in the port list: ` +
-              `${data.ports.map((p) => p.path).join(', ')}. Nothing was written.`,
-          );
-        }
-        // Step 11 writes to this board, so it has to prove what it is, which only
-        // works for a board this suite knows how to recognise.
-        const identity = secondBoardIdentity(env.fqbn2);
-        if (!identity) {
-          throw new Error(
-            `EMBEDDED_MCP_HIL_FQBN2 is ${env.fqbn2}, which this suite cannot verify. ` +
-              `Use ${XIAO_FQBN} or ${UNO_FQBN}. Nothing was written.`,
-          );
-        }
-        await requireBoard(bench.server, env.port2, identity);
+        await requireSecondBoard(bench.server, env);
         secondVerified = true;
       }
       arduinoGap = await toolchainGap(bench.server, 'arduino-cli');
