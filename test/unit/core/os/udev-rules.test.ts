@@ -21,6 +21,16 @@ beforeAll(async () => {
 
 const matching = (needle: string) => lines.filter((l) => l.includes(needle));
 
+const rulesFor = (vid: string) => lines.filter((l) => l.includes(`ID_VENDOR_ID}=="${vid}"`));
+const productIds = (rule: string) => (/ID_MODEL_ID\}=="([^"]*)"/.exec(rule)?.[1] ?? '').split('|');
+
+// The hidraw table sits between its own label and the shared decision label.
+const hidrawRules = () => {
+  const from = lines.findIndex((l) => l.includes('LABEL="embedded_mcp_hidraw"'));
+  const to = lines.findIndex((l) => l.includes('LABEL="embedded_mcp_decided"'));
+  return lines.slice(from + 1, to);
+};
+
 describe('99-embedded-mcp.rules', () => {
   it('jumps only to a label that exists', () => {
     const labels = new Set(lines.flatMap((l) => /LABEL="([^"]+)"/.exec(l)?.[1] ?? []));
@@ -41,29 +51,81 @@ describe('99-embedded-mcp.rules', () => {
     ['ST-Link V2-1', '0483', '374b'],
     ['STLINK-V3', '0483', '374e'],
     ['STM32 DFU', '0483', 'df11'],
+    ['J-Link', '1366', '0101'],
+    ['J-Link OB on an nRF52 DK', '1366', '1015'],
     ['DAPLink', '0d28', '0204'],
-  ])('covers %s by exact id', (_name, vid, pid) => {
-    expect(lines.some((l) => l.includes(`idVendor}=="${vid}"`) && new RegExp(pid).test(l))).toBe(
-      true,
-    );
+    ['Pico BOOTSEL (RP2040)', '2e8a', '0003'],
+    ['Pico BOOTSEL (RP2350)', '2e8a', '000f'],
+    ['Raspberry Pi Debug Probe', '2e8a', '000c'],
+    ['Espressif USB-Serial-JTAG', '303a', '1001'],
+    ['nRF52840 Dongle bootloader', '1915', '521f'],
+    ['Teensy HalfKay', '16c0', '0478'],
+  ])('covers %s by exact vendor and product id', (_name, vid, pid) => {
+    expect(rulesFor(vid).some((r) => productIds(r).includes(pid))).toBe(true);
+  });
+
+  it('matches every device by vendor and product together, never by vendor alone', () => {
+    const vendorRules = lines.filter((l) => l.includes('ID_VENDOR_ID}=='));
+    expect(vendorRules.length).toBeGreaterThan(0);
+    for (const rule of vendorRules) expect(rule).toContain('ENV{ID_MODEL_ID}==');
+  });
+
+  it('uses no wildcard in any vendor or product match', () => {
+    for (const rule of lines.filter((l) => /ID_(VENDOR|MODEL)_ID\}==/.test(l))) {
+      for (const value of [...rule.matchAll(/ID_(?:VENDOR|MODEL)_ID\}=="([^"]*)"/g)]) {
+        expect(value[1]).toMatch(/^[0-9a-f]{4}(\|[0-9a-f]{4})*$/);
+      }
+    }
+  });
+
+  it('never matches on a product string, so a lookalike probe name gains nothing', () => {
+    expect(lines.filter((l) => /ATTRS?\{product\}|CMSIS-DAP/.test(l))).toEqual([]);
+  });
+
+  it('never reads ids from ATTRS, which would match a hub the device sits behind', () => {
+    expect(lines.filter((l) => /ATTRS\{(idVendor|idProduct)\}/.test(l))).toEqual([]);
+  });
+
+  it('gives hidraw only to the named debug probes, each with vendor and product', () => {
+    const hidraw = hidrawRules();
+    expect(hidraw.length).toBeGreaterThan(0);
+    for (const rule of hidraw) {
+      expect(rule).toMatch(/ENV\{ID_VENDOR_ID\}=="[0-9a-f]{4}"/);
+      expect(rule).toMatch(/ENV\{ID_MODEL_ID\}=="[0-9a-f|]+"/);
+    }
+    const vendors = hidraw.map((r) => /ID_VENDOR_ID\}=="([0-9a-f]{4})"/.exec(r)?.[1]);
+    expect(vendors.sort()).toEqual(['0483', '0d28', '1366']);
   });
 
   it.each([
-    ['J-Link', '1366'],
-    ['Raspberry Pi Debug Probe and Pico BOOTSEL', '2e8a'],
-    ['ESP USB-JTAG', '303a'],
+    ['ST-Link', '0483', '3748'],
+    ['J-Link', '1366', '0101'],
+    ['DAPLink', '0d28', '0204'],
+  ])('keeps hidraw for %s', (_name, vid, pid) => {
+    const rule = hidrawRules().find((r) => r.includes(`ID_VENDOR_ID}=="${vid}"`));
+    expect(rule && productIds(rule)).toContain(pid);
+  });
+
+  it.each([
+    ['Pico', '2e8a'],
+    ['Espressif', '303a'],
     ['Nordic', '1915'],
-  ])('covers %s by vendor', (_name, vid) => {
-    expect(matching(`idVendor}=="${vid}"`).length).toBeGreaterThan(0);
+    ['Teensy', '16c0'],
+  ])('gives %s no hidraw access, since its HID devices may be a keyboard', (_name, vid) => {
+    expect(hidrawRules().filter((r) => r.includes(`ID_VENDOR_ID}=="${vid}"`))).toEqual([]);
   });
 
-  it('limits Teensy to PJRC products, because 16c0 is a shared vendor id', () => {
-    const [teensy] = matching('idVendor}=="16c0"');
-    expect(teensy).toContain('idProduct}=="04[789ab]?"');
+  it('limits Teensy to serial and bootloader modes of PJRC, because 16c0 is a shared vendor id', () => {
+    const [teensy] = rulesFor('16c0');
+    const ids = teensy ? productIds(teensy) : [];
+    expect(ids).toContain('0478');
+    expect(ids).not.toContain('04d0');
+    expect(ids).not.toContain('0482');
   });
 
-  it('finds generic CMSIS-DAP probes by product string', () => {
-    expect(matching('*CMSIS-DAP*')).toHaveLength(1);
+  it('reads ids with the usb_id builtin and only on a usb_device, not on interfaces', () => {
+    expect(matching('IMPORT{builtin}="usb_id"')).toHaveLength(1);
+    expect(matching('DEVTYPE}!="usb_device"')).toHaveLength(1);
   });
 
   it('acts on uaccess itself, since a 99- file runs after 73-seat-late.rules', () => {
