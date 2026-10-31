@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanGitEnv, runGit } from '../helpers/git-env.js';
 
 interface Finding {
@@ -23,6 +23,7 @@ interface Finding {
   detail: string;
 }
 interface FileFinding {
+  commit?: string;
   file: string;
   kind: string;
   detail: string;
@@ -388,6 +389,39 @@ describe('failing closed when a scan cannot run', () => {
     expect(attempt({ status: null, signal: 'SIGKILL' })).toThrow('killed by SIGKILL');
     expect(attempt({ status: null, error: failure('ENOBUFS') })).toThrow('maxBuffer');
     expect(attempt({ status: null, error: failure('EACCES') })).toThrow('could not start (EACCES)');
+  });
+
+  it('names the commit that added a line, and the one whose message holds it', () => {
+    const secret = ['glpat', 'a1b2c3d4e5f6g7h8i9j0k1l2'].join('-');
+    fs.writeFileSync(path.join(repo, 'leak.txt'), `${secret}\n`);
+    commitAll(repo, 'Adds a file');
+    const added = git(repo, 'rev-parse', '--short', 'HEAD');
+    fs.writeFileSync(path.join(repo, 'other.txt'), 'other\n');
+    commitAll(repo, `Mentions ${secret}`);
+    const mentioned = git(repo, 'rev-parse', '--short', 'HEAD');
+
+    const found = scanHistory(repo);
+    expect(found.find((finding) => finding.file === 'leak.txt')?.commit).toBe(added);
+    expect(found.find((finding) => finding.file === '(commit message)')?.commit).toBe(mentioned);
+  });
+
+  it('reads the repository it was pointed at, whatever GIT_DIR says', () => {
+    // A hook or `git rebase --exec` exports it, and git obeys it over the directory.
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-other-'));
+    initRepository(other);
+    fs.writeFileSync(
+      path.join(other, 'a.txt'),
+      `${['glpat', 'a1b2c3d4e5f6g7h8i9j0k1l2'].join('-')}\n`,
+    );
+    commitAll(other);
+    vi.stubEnv('GIT_DIR', path.join(other, '.git'));
+    try {
+      expect(scanHistory(repo)).toEqual([]);
+      expect(listFiles(repo)).toContain('a.txt');
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(other, { recursive: true, force: true });
+    }
   });
 
   it('reads a line that only a merge commit added', () => {
@@ -880,6 +914,56 @@ describe('refusing to release', () => {
     expect(status).toBe(1);
     expect(output).toContain('docs/notes.md:1');
     expect(output).not.toContain(person);
+  });
+
+  describe('the configured owner', () => {
+    const preflightDenying = (list: string) =>
+      spawnSync(process.execPath, [script, '--root', root], {
+        encoding: 'utf8',
+        env: cleanGitEnv({ ...process.env, EMBEDDED_MCP_PREFLIGHT_DENY: list }),
+      });
+
+    it('is not a personal name, even when an email on the deny list starts with it', () => {
+      // The email adds its local part, which is often the login in every project URL.
+      const result = preflightDenying(`${owner}@mail.example`);
+      expect(result.stdout).not.toContain('[leak]');
+      expect(result.status).toBe(0);
+    });
+
+    it('does not excuse the whole address, or anyone else', () => {
+      write('docs/notes.md', `Mail ${owner}@mail.example or ${person}.`);
+      const result = preflightDenying(`${owner}@mail.example,${person}`);
+      expect(result.status).toBe(1);
+      expect(result.stdout.match(/REFUSED \[leak\]/g)).toHaveLength(2);
+      expect(result.stdout).toContain('docs/notes.md');
+    });
+
+    it('accepts the owner noreply address GitHub gives them', () => {
+      write('docs/notes.md', `By 12345+${owner}@users.noreply.github.com.`);
+      expect(preflightDenying(`${owner}@mail.example`).status).toBe(0);
+    });
+  });
+
+  it('names every commit a history rewrite has to cover, past the cap on findings', () => {
+    initRepository(root);
+    commitAll(root);
+    for (const index of [1, 2]) {
+      write(`docs/leak-${index}.md`, `Maintained by ${person}.`);
+      commitAll(root, `Commit ${index}`);
+    }
+    write('docs/leak-1.md', 'Gone.');
+    write('docs/leak-2.md', 'Gone.');
+    commitAll(root, 'Clean the tree');
+    const hashes = git(root, 'log', '--format=%h', '--skip=1', '-2').split('\n');
+
+    const result = spawnSync(process.execPath, [script, '--root', root], {
+      encoding: 'utf8',
+      env: cleanGitEnv({ ...process.env, EMBEDDED_MCP_PREFLIGHT_DENY: person }),
+    });
+    expect(result.stdout).toContain(`docs/leak-1.md (commit ${hashes[1]})`);
+    expect(result.stdout).toContain('2 commit(s) to rewrite');
+    expect(result.stdout).toContain(hashes[0]);
+    expect(result.stdout).not.toContain(person);
   });
 
   it('refuses a name passed in the deny list, without printing it', () => {

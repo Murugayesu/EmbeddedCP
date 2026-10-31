@@ -267,7 +267,8 @@ function checkBin(root, report) {
 function reportFindings(findings, where, report, level) {
   const shown = findings.slice(0, 50);
   for (const finding of shown) {
-    const at = finding.line ? `${finding.file}:${finding.line}` : finding.file;
+    const place = finding.line ? `${finding.file}:${finding.line}` : finding.file;
+    const at = finding.commit ? `${place} (commit ${finding.commit})` : place;
     const area = finding.kind === 'unscanned' ? 'scan' : 'leak';
     report[level](area, `${where}${at}: ${finding.detail}`);
   }
@@ -282,7 +283,7 @@ function reportFindings(findings, where, report, level) {
  * not happen says nothing about leaks, so it is as fatal on --ci as a leak is.
  * History is the exception only in that --ci never asks for it.
  */
-function checkContent(root, report, ci) {
+function checkContent(root, report, ci, owner) {
   // A broken repository fails several of these steps with the same message.
   const refused = new Set();
   const attempt = (scan) =>
@@ -291,7 +292,9 @@ function checkContent(root, report, ci) {
       refused.add(message);
     });
 
-  const identity = identityPattern(attempt(() => collectIdentities(root)) ?? []);
+  const identity = identityPattern(
+    attempt(() => collectIdentities(root, process.env, undefined, owner)) ?? [],
+  );
   const files = attempt(() => listFiles(root)) ?? [];
   reportFindings(scanFiles(root, files, identity), '', report, 'fail');
 
@@ -302,6 +305,14 @@ function checkContent(root, report, ci) {
   if (ci || !attempt(() => isGitRepo(root))) return;
   const history = attempt(() => scanHistory(root, identity)) ?? [];
   reportFindings(history, 'git history: ', report, 'fail');
+  // The findings are capped, and this is the list a rewrite has to cover.
+  const commits = [...new Set(history.map((finding) => finding.commit))];
+  if (commits.length > 0) {
+    report.fail(
+      'leak',
+      `git history: ${commits.length} commit(s) to rewrite: ${commits.join(' ')}`,
+    );
+  }
   const emails = attempt(() => personalAuthorEmails(root)) ?? [];
   if (emails.length > 0) {
     report.warn(
@@ -347,7 +358,7 @@ export function preflight(options) {
   checkVersions(pkg, server, manifest, report, tag);
   const notes = checkChangelog(root, pkg.version, report);
   checkBin(root, report);
-  checkContent(root, report, ci);
+  checkContent(root, report, ci, githubOwner(repositoryUrl(pkg) ?? ''));
   return { ...lines, notes };
 }
 

@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { cleanGitEnv } from './git-env.mjs';
 
 /**
  * Home-directory names that are documented placeholders rather than people.
@@ -107,6 +108,9 @@ const QUOTED_PASSWORD = String.raw`(\\?["'\x60])(?!${PLACEHOLDER}|\+)[^\s"'\x60$
 // a path to a secrets file, and `*` and `$` are not accepted anywhere.
 const BARE_PASSWORD = String.raw`(?!${PLACEHOLDER}|[%/])(?=[a-z_-]*[0-9!@#%^+/~=])[a-z0-9_!@#%^+/~-]{8,}={0,2}(?=[\s"'\x60&;,)\]}<\\]|$)`;
 
+/** What `%x00` prints to start a commit's lines. No diff or message line can begin with it. */
+const COMMIT_MARK = '\0';
+
 export const SECRET_RULES = [
   ['AWS access key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
   ['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{36,}\b/],
@@ -160,6 +164,7 @@ const MAX_OUTPUT = constants.MAX_STRING_LENGTH - 2 ** 20;
 
 export function spawnGit(args, cwd) {
   return spawnSync('git', args, {
+    env: cleanGitEnv(),
     cwd,
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT,
@@ -312,7 +317,13 @@ function configuredIdentity(args, root, spawn) {
  * ordinary word would fail every build. A CI runner therefore knows no names,
  * which is fine because the home-directory rules need none.
  */
-export function collectIdentities(root, env = process.env, spawn = spawnGit) {
+/**
+ * `owner` is left out because it is public by design: it appears in every address
+ * set-owner writes, and an email on the deny list adds its local part as a term, so
+ * `owner@example.com` would otherwise refuse the project's own URLs. The whole
+ * address stays on the list, and a noreply address never was on it.
+ */
+export function collectIdentities(root, env = process.env, spawn = spawnGit, owner = undefined) {
   const raw = [
     configuredIdentity(['config', 'user.name'], root, spawn),
     configuredIdentity(['config', 'user.email'], root, spawn),
@@ -327,7 +338,8 @@ export function collectIdentities(root, env = process.env, spawn = spawnGit) {
     const trimmed = value.trim();
     if (trimmed.length < 4 || genericIdentity(trimmed)) continue;
     for (const term of identityTerms(trimmed)) {
-      if (term.length >= 4 && !genericIdentity(term)) terms.add(term);
+      const isOwner = term.toLowerCase() === owner?.toLowerCase();
+      if (term.length >= 4 && !genericIdentity(term) && !isOwner) terms.add(term);
     }
   }
   return [...terms];
@@ -414,26 +426,37 @@ export function scanHistory(root, identity, spawn = spawnGit) {
       '--no-color',
       '--no-ext-diff',
       '--unified=0',
-      '--format=',
+      '--format=%x00%h',
     ],
     root,
     'the git history',
   );
   const results = [];
   let file = '(unknown)';
+  let commit;
   for (const line of log.split('\n')) {
-    if (line.startsWith('+++ ')) {
+    if (line.startsWith(COMMIT_MARK)) {
+      commit = line.slice(COMMIT_MARK.length).trim();
+    } else if (line.startsWith('+++ ')) {
       file = line.slice(4).replace(/^b\//, '').trim();
     } else if (line.startsWith('+')) {
       // A line number would point at nothing: each diff line is scanned alone.
       for (const { kind, detail } of scanText(line.slice(1), identity)) {
-        results.push({ file, kind, detail });
+        results.push({ file, commit, kind, detail });
       }
     }
   }
-  const messages = readGit(spawn, ['log', '--all', '--format=%B'], root, 'the commit messages');
-  for (const { kind, detail } of scanText(messages, identity)) {
-    results.push({ file: '(commit message)', kind, detail });
+  const messages = readGit(
+    spawn,
+    ['log', '--all', '--format=%x00%h%n%B'],
+    root,
+    'the commit messages',
+  );
+  for (const record of messages.split(COMMIT_MARK).slice(1)) {
+    const [hash, ...body] = record.split('\n');
+    for (const { kind, detail } of scanText(body.join('\n'), identity)) {
+      results.push({ file: '(commit message)', commit: hash, kind, detail });
+    }
   }
   return results;
 }

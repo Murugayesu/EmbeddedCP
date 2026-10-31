@@ -23,6 +23,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanGitEnv } from './lib/git-env.mjs';
 import { OWNER_PLACEHOLDER } from './preflight-release.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -131,7 +132,7 @@ export function fillDocument(text, owner) {
 }
 
 function git(args) {
-  return spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  return spawnSync('git', args, { cwd: root, encoding: 'utf8', env: cleanGitEnv() });
 }
 
 function trackedDocuments() {

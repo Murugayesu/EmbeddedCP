@@ -288,6 +288,22 @@ describe('running it', () => {
     expect(read('server.json')).toContain('OWNER');
   });
 
+  it('works on its own tree when a hook has exported GIT_DIR for another repository', () => {
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-elsewhere-'));
+    runGit(elsewhere, ['init', '-q']);
+    const before = fs.readFileSync(path.join(elsewhere, '.git', 'config'), 'utf8');
+    const run = spawnSync(process.execPath, ['scripts/set-owner.mjs', 'acme'], {
+      cwd: tree,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_DIR: path.join(elsewhere, '.git') },
+    });
+    expect(run.stdout).toContain('Set the owner to acme');
+    expect(run.stdout).toContain('files changed');
+    expect(json('server.json').name).toBe('io.github.acme/embedded-mcp');
+    expect(fs.readFileSync(path.join(elsewhere, '.git', 'config'), 'utf8')).toBe(before);
+    fs.rmSync(elsewhere, { recursive: true, force: true });
+  });
+
   it('refuses a bad owner before touching anything', () => {
     const result = setOwner('ac_me');
     expect(result.code).toBe(1);
