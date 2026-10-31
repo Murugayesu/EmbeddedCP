@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Until the repository is public, where each pull request's CI run is free. FIRST-PUSH.md
+    open-pull-requests-limit: 0
     # A hijacked release is usually caught and pulled within days, so nothing new is
     # taken until it has stood for a week. Security updates do not wait for this.
     cooldown:
@@ -22,6 +24,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Until the repository is public, where each pull request's CI run is free. FIRST-PUSH.md
+    open-pull-requests-limit: 0
     cooldown:
       default-days: 7
     groups:
