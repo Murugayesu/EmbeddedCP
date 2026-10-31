@@ -183,6 +183,7 @@ export function createServer(ctx: ServerContext): McpServer {
     sessions: ctx.sessions,
     config: ctx.config,
     telemetry: ctx.telemetry,
+    enumerator: ctx.enumerator,
   });
   registerTelemetryTools(reg, { telemetry: ctx.telemetry, config: ctx.config });
 

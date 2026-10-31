@@ -13,6 +13,7 @@
 
 import type { DriverRef, UsbDeviceInfo } from '../boards/usb/index.js';
 import { USB_ENTRIES, VENDOR_PROFILES } from '../boards/usb/index.js';
+import { NATIVE_USB_NOTE } from '../boards/usb/types.js';
 import type { PlatformId } from '../os/platform.js';
 
 export type { DriverRef, UsbDeviceInfo } from '../boards/usb/index.js';
@@ -82,6 +83,47 @@ export function driverFor(
   productId?: string,
 ): DriverRef | undefined {
   return lookupUsb(vendorId, productId)?.drivers?.[platform];
+}
+
+/** How the host's USB connection reaches the chip. It decides what opening the port can do. */
+export type UsbLink = 'usb-serial-jtag' | 'native-usb' | 'uart-bridge' | 'unknown';
+
+/** The one id that every chip with the USB-Serial-JTAG peripheral reports. */
+const USB_SERIAL_JTAG = key('303a', '1001');
+
+/**
+ * Vendors whose every product is of one kind, so an unlisted product can still
+ * be classified. 303a only makes chips with their own USB; the others only make
+ * converters. Vendors that sell both kinds (Arduino, Raspberry Pi) stay out.
+ */
+const VENDOR_LINK = new Map<string, UsbLink>([
+  ['303a', 'native-usb'],
+  ['1a86', 'uart-bridge'],
+  ['10c4', 'uart-bridge'],
+  ['0403', 'uart-bridge'],
+  ['067b', 'uart-bridge'],
+]);
+
+/**
+ * Classifies a USB identity by what a port open can do to the board behind it.
+ *
+ * A listed row is authoritative over its vendor: 303a:1002 is a bridge firmware
+ * and must not inherit the vendor's native-USB default. Only an unlisted product
+ * falls back to the vendor.
+ */
+export function usbLink(vendorId?: string, productId?: string): UsbLink {
+  if (!vendorId) return 'unknown';
+  const vid = normalizeId(vendorId);
+  if (productId) {
+    const id = key(vid, normalizeId(productId));
+    if (id === USB_SERIAL_JTAG) return 'usb-serial-jtag';
+    const row = TABLE.get(id);
+    if (row) {
+      if (row.link) return row.link;
+      return row.macNote === NATIVE_USB_NOTE ? 'native-usb' : 'unknown';
+    }
+  }
+  return VENDOR_LINK.get(vid) ?? 'unknown';
 }
 
 /** Strips an 0x prefix and pads to four hex digits. */

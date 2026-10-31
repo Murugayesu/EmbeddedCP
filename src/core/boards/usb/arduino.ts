@@ -32,6 +32,11 @@ const board = (
   ...extra,
 });
 
+// Only rows whose USB identity is a separate converter chip: the 16U2 or 8U2
+// on the Uno and Mega, whose port survives a reset of the main MCU.
+const bridged = (name: string, commonBoards: string[]): UsbDeviceInfo =>
+  board(name, commonBoards, { link: 'uart-bridge' });
+
 const nativeUsb = (name: string, label: string): UsbDeviceInfo =>
   board(name, [label], { macNote: NATIVE_USB_NOTE });
 
@@ -56,17 +61,17 @@ const dfu = (pid: string, name: string, label: string): UsbEntry => [
 
 export const ARDUINO_ENTRIES: readonly UsbEntry[] = [
   // ATmega328P and ATmega2560 behind an ATmega16U2 bridge: the port survives a reset.
-  [VID, '0001', board('Arduino Uno', ['Uno R1', 'Uno R2'])],
-  [VID, '0043', board('Arduino Uno', ['Uno R3'])],
-  [VID, '0243', board('Arduino Uno', ['Uno R3'])],
-  [VID, '006a', board('Arduino Uno', ['Uno R3'])],
+  [VID, '0001', bridged('Arduino Uno', ['Uno R1', 'Uno R2'])],
+  [VID, '0043', bridged('Arduino Uno', ['Uno R3'])],
+  [VID, '0243', bridged('Arduino Uno', ['Uno R3'])],
+  [VID, '006a', bridged('Arduino Uno', ['Uno R3'])],
   [VID, '0062', board('Arduino Uno Mini', ['Uno Mini'])],
-  [VID, '0010', board('Arduino Mega 2560', ['Mega 2560'])],
-  [VID, '0042', board('Arduino Mega 2560 R3', ['Mega 2560'])],
-  [VID, '0210', board('Arduino Mega 2560', ['Mega 2560'])],
-  [VID, '0242', board('Arduino Mega 2560', ['Mega 2560'])],
-  [VID, '003f', board('Arduino Mega ADK', ['Mega ADK'])],
-  [VID, '0044', board('Arduino Mega ADK', ['Mega ADK'])],
+  [VID, '0010', bridged('Arduino Mega 2560', ['Mega 2560'])],
+  [VID, '0042', bridged('Arduino Mega 2560 R3', ['Mega 2560'])],
+  [VID, '0210', bridged('Arduino Mega 2560', ['Mega 2560'])],
+  [VID, '0242', bridged('Arduino Mega 2560', ['Mega 2560'])],
+  [VID, '003f', bridged('Arduino Mega ADK', ['Mega ADK'])],
+  [VID, '0044', bridged('Arduino Mega ADK', ['Mega ADK'])],
 
   // The Nano Every's SAMD11 bridge presents the same id in every mode.
   [VID, '0058', board('Arduino Nano Every', ['Nano Every'])],
@@ -136,11 +141,11 @@ export const ARDUINO_ENTRIES: readonly UsbEntry[] = [
   [VID, '0078', nativeUsb('Arduino UNO Q', 'UNO Q')],
 
   // The arduino.org vendor id, from the same boards.txt files.
-  [ORG_VID, '0043', board('Arduino Uno', ['Uno R3'])],
-  [ORG_VID, '0010', board('Arduino Mega 2560', ['Mega 2560'])],
-  [ORG_VID, '0042', board('Arduino Mega 2560 R3', ['Mega 2560'])],
-  [ORG_VID, '003f', board('Arduino Mega ADK', ['Mega ADK'])],
-  [ORG_VID, '0044', board('Arduino Mega ADK', ['Mega ADK'])],
+  [ORG_VID, '0043', bridged('Arduino Uno', ['Uno R3'])],
+  [ORG_VID, '0010', bridged('Arduino Mega 2560', ['Mega 2560'])],
+  [ORG_VID, '0042', bridged('Arduino Mega 2560 R3', ['Mega 2560'])],
+  [ORG_VID, '003f', bridged('Arduino Mega ADK', ['Mega ADK'])],
+  [ORG_VID, '0044', bridged('Arduino Mega ADK', ['Mega ADK'])],
   [ORG_VID, '003d', board('Arduino Due (Programming Port)', ['Due'])],
   [ORG_VID, '003e', nativeUsb('Arduino Due (Native USB Port)', 'Due')],
   [ORG_VID, '0057', board('Arduino Uno WiFi', ['Uno WiFi'])],

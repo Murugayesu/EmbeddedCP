@@ -396,7 +396,11 @@ describe('serial_open telemetry flag', () => {
   it('leaves serial_open output unchanged when the flag is absent', async () => {
     const { call, data } = setup();
     const result = await call('serial_open', { port: PORT });
-    expect(Object.keys(data<object>(result)).sort()).toEqual(['resetLikely', 'session']);
+    expect(Object.keys(data<object>(result)).sort()).toEqual([
+      'resetLikely',
+      'resetReason',
+      'session',
+    ]);
   });
 
   it('leaves serial_read results unchanged while telemetry runs', async () => {
