@@ -3,9 +3,9 @@ name: Release
 # One person pushes a v* tag; everything else happens here. See RELEASING.md,
 # which also covers what must be set up by hand before the first run.
 #
-# Third-party actions are pinned to full commit SHAs in this file only: these
-# jobs can publish under the project's name, so a moved tag must not be able to
-# change what runs. Dependabot keeps the pins current.
+# Third-party actions are pinned to full commit SHAs: these jobs can publish
+# under the project's name, so a moved tag must not be able to change what runs.
+# Dependabot keeps the pins current.
 
 on:
   push:
