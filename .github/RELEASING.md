@@ -37,8 +37,9 @@ git update-index --chmod=+x bin/embedded-mcp.js
 in all of these. `server.json` already holds that placeholder, and the rest are left
 out rather than guessed, because a wrong URL would ship in the package and fail
 provenance. Paste them spelled exactly `OWNER`, in capitals: that is the word
-preflight refuses in `server.json` and in the `package.json` repository URL, so a
-leftover is caught.
+preflight refuses in `server.json`, in the `package.json` repository URL and in
+`packaging/mcpb/manifest.json`, so a leftover is caught. It also refuses a manifest
+with no `repository`.
 
 `package.json`:
 

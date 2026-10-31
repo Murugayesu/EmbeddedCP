@@ -163,6 +163,26 @@ describe('refusing to release', () => {
     bugs: { url: `https://github.com/${owner}/embedded-mcp/issues` },
     mcpName: `io.github.${owner}/embedded-mcp`,
   };
+  const manifestFile = 'packaging/mcpb/manifest.json';
+  const manifest = {
+    version: '1.2.3',
+    author: { name: 'embedded-mcp contributors' },
+    repository: { type: 'git', url: `https://github.com/${owner}/embedded-mcp.git` },
+    support: `https://github.com/${owner}/embedded-mcp/issues`,
+  };
+  // One entry per field preflight reads, spelled as the MCPB schema has it.
+  const leftOverOwner: [string, Record<string, unknown>][] = [
+    ['repository', { repository: { url: 'https://github.com/OWNER/embedded-mcp.git' } }],
+    ['repository', { repository: 'https://github.com/OWNER/embedded-mcp.git' }],
+    ['homepage', { homepage: 'https://github.com/OWNER/embedded-mcp#readme' }],
+    ['documentation', { documentation: 'https://OWNER.github.io/embedded-mcp' }],
+    ['support', { support: 'https://github.com/OWNER/embedded-mcp/issues' }],
+    ['author.name', { author: { name: 'OWNER' } }],
+    ['author.email', { author: { name: 'x', email: 'OWNER@users.noreply.github.com' } }],
+    ['author.url', { author: { name: 'x', url: 'https://github.com/OWNER' } }],
+    ['privacy_policies[1]', { privacy_policies: ['https://a.example', 'https://OWNER.example'] }],
+  ];
+  const withoutRepository = { version: manifest.version, support: manifest.support };
 
   function write(file: string, content: unknown): void {
     const target = path.join(root, file);
@@ -190,7 +210,7 @@ describe('refusing to release', () => {
       version: '1.2.3',
       packages: [{ identifier: 'embedded-mcp', version: '1.2.3' }],
     });
-    write('packaging/mcpb/manifest.json', { version: '1.2.3' });
+    write(manifestFile, manifest);
     write('CHANGELOG.md', '## [1.2.3] - 2026-01-01\n\n- A change.\n');
     write('bin/embedded-mcp.js', "#!/usr/bin/env node\nimport '../dist/index.js';\n");
   });
@@ -222,6 +242,52 @@ describe('refusing to release', () => {
     const { status, output } = preflight();
     expect(status).toBe(1);
     expect(output).toContain('placeholder');
+  });
+
+  it.each(leftOverOwner)(
+    'refuses a manifest whose %s still has the owner placeholder',
+    (field, change) => {
+      write(manifestFile, { ...manifest, ...change });
+      const { status, output } = preflight();
+      expect(status).toBe(1);
+      expect(output).toContain(
+        `REFUSED [repository] ${manifestFile} "${field}" still has the OWNER placeholder`,
+      );
+    },
+  );
+
+  it.each([
+    ['no repository at all', withoutRepository],
+    ['a repository with no url', { ...withoutRepository, repository: { type: 'git' } }],
+  ])('refuses a manifest with %s', (_name, content) => {
+    write(manifestFile, content);
+    const { status, output } = preflight();
+    expect(status).toBe(1);
+    expect(output).toContain(`REFUSED [repository] ${manifestFile} has no "repository"`);
+  });
+
+  it('refuses a manifest repository that is not a GitHub URL, as it does for package.json', () => {
+    write(manifestFile, { ...manifest, repository: { type: 'git', url: 'https://example.com/x' } });
+    const { status, output } = preflight();
+    expect(status).toBe(1);
+    expect(output).toContain('is not a real GitHub URL: https://example.com/x');
+  });
+
+  it('passes a filled-in manifest without a word about it', () => {
+    const { status, output } = preflight();
+    expect(status).toBe(0);
+    expect(output).not.toContain(manifestFile);
+  });
+
+  it('matches the manifest placeholder in capitals only, exactly as it does in server.json', () => {
+    const repository = { type: 'git', url: 'https://github.com/owner-tools/embedded-mcp.git' };
+    write(manifestFile, { ...manifest, repository });
+    expect(preflight().status).toBe(0);
+  });
+
+  it('leaves prose alone: only the fields that can name the owner are read', () => {
+    write(manifestFile, { ...manifest, long_description: 'Set OWNER in your environment.' });
+    expect(preflight().status).toBe(0);
   });
 
   it('refuses when mcpName is missing', () => {
@@ -313,6 +379,25 @@ describe('refusing to release', () => {
       const { status, output } = preflight('--ci');
       expect(status).toBe(0);
       expect(output).toContain('warning [repository]');
+    });
+
+    it.each(leftOverOwner)(
+      'warns about a manifest %s placeholder, because the owner is undecided',
+      (field, change) => {
+        write(manifestFile, { ...manifest, ...change });
+        const { status, output } = preflight('--ci');
+        expect(status).toBe(0);
+        expect(output).toContain(
+          `warning [repository] ${manifestFile} "${field}" still has the OWNER placeholder`,
+        );
+      },
+    );
+
+    it('warns about a manifest with no repository, rather than failing', () => {
+      write(manifestFile, withoutRepository);
+      const { status, output } = preflight('--ci');
+      expect(status).toBe(0);
+      expect(output).toContain(`warning [repository] ${manifestFile} has no "repository"`);
     });
 
     it('still fails on a leak, a secret or version drift', () => {
