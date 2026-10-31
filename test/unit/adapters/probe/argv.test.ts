@@ -63,7 +63,7 @@ describe('values that reach an argument', () => {
     expect(code(() => assertSerial('-x'))).toBe('INVALID_ARGUMENT');
     expect(code(() => assertSerial('ABC 123'))).toBe('INVALID_ARGUMENT');
     expect(code(() => assertSerial('ABC;exit'))).toBe('INVALID_ARGUMENT');
-    expect(assertSerial('066BFF4855')).toBe('066BFF4855');
+    expect(assertSerial('0123456789')).toBe('0123456789');
     expect(code(() => assertSerial(':aa'))).toBe('INVALID_ARGUMENT');
   });
 

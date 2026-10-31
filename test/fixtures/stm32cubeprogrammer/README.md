@@ -109,3 +109,8 @@ here only because that directory was outside this change's file boundary.
 
 The STM32 adapter does not drive OpenOCD. `src/adapters/probe` does, and its
 captures of both ST's and ESP-IDF's builds have their own README there.
+
+The ST-Link serial number in the four `*.synthetic.txt` files (`list-stlink-nucleo`,
+`list-stlink-two-probes`, `connect-nucleo-f401-ob`, `flash-elf-ok`) is the placeholder
+`0123456789ABCDEF01234567`, the same length as a real one, so offsets and parsers are unaffected.
+The files were hand-written, so no real capture was altered. Real captures here contain no serial.
