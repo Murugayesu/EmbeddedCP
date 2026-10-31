@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanGitEnv, runGit } from '../helpers/git-env.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -41,11 +42,13 @@ const COPIED = [
 let tree: string;
 
 function git(...args: string[]): string {
-  const run = spawnSync(
-    'git',
-    ['-c', 'user.name=fixture', '-c', 'user.email=fixture@users.noreply.github.com', ...args],
-    { cwd: tree, encoding: 'utf8' },
-  );
+  const run = runGit(tree, [
+    '-c',
+    'user.name=fixture',
+    '-c',
+    'user.email=fixture@users.noreply.github.com',
+    ...args,
+  ]);
   if (run.status !== 0) throw new Error(`git ${args.join(' ')}: ${run.stderr}`);
   return run.stdout;
 }
@@ -54,6 +57,7 @@ function setOwner(...args: string[]) {
   const run = spawnSync(process.execPath, ['scripts/set-owner.mjs', ...args], {
     cwd: tree,
     encoding: 'utf8',
+    env: cleanGitEnv(),
   });
   return { code: run.status, out: `${run.stdout}${run.stderr}` };
 }
@@ -184,6 +188,7 @@ describe('running it', () => {
     const before = spawnSync(process.execPath, ['scripts/preflight-release.mjs'], {
       cwd: tree,
       encoding: 'utf8',
+      env: cleanGitEnv(),
     });
     expect(before.status).toBe(1);
 

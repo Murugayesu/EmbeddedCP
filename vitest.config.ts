@@ -1,4 +1,10 @@
 import { defineConfig } from 'vitest/config';
+import { GIT_LOCATION_VARIABLES } from './test/helpers/git-env.js';
+
+// Set by `git rebase --exec` and by hooks, and git obeys them over its working
+// directory. Removed here so that no test, and no script a test spawns, can reach
+// this repository through them. See test/helpers/git-env.ts.
+for (const name of GIT_LOCATION_VARIABLES) delete process.env[name];
 
 const hil = process.env.EMBEDDED_MCP_HIL === '1';
 

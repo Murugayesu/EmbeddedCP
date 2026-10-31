@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanGitEnv, runGit } from '../helpers/git-env.js';
 
 interface Finding {
   line: number;
@@ -101,7 +102,7 @@ function kinds(text: string): string[] {
 function git(cwd: string, ...args: string[]): string {
   const identity = ['user.name=tester', 'user.email=noreply@example.com', 'commit.gpgsign=false'];
   const flags = identity.flatMap((setting) => ['-c', setting]);
-  const result = spawnSync('git', [...flags, ...args], { cwd, encoding: 'utf8' });
+  const result = runGit(cwd, [...flags, ...args]);
   expect(result.status, result.stderr).toBe(0);
   return result.stdout.trim();
 }
@@ -282,10 +283,10 @@ describe('failing closed when a scan cannot run', () => {
   let repo: string;
 
   const failure = (code: string) => Object.assign(new Error(`spawnSync git ${code}`), { code });
-  const realGit: Spawn = (args, cwd) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const realGit: Spawn = (args, cwd) => runGit(cwd, args);
   /** Real git and real spawnSync, under a limit that any output overflows. */
   const overflowing: Spawn = (args, cwd) =>
-    spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 8 });
+    spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 8, env: cleanGitEnv() });
   /** Fails the one command that names `subject`, and leaves the rest real. */
   const failing =
     (subject: string, result: SpawnResult): Spawn =>
@@ -511,8 +512,7 @@ describe('failing closed when a scan cannot run', () => {
       const config = path.join(repo, 'empty.gitconfig');
       fs.writeFileSync(config, '');
       const env = { ...process.env, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: '1' };
-      const nothingSet: Spawn = (args, cwd) =>
-        spawnSync('git', args, { cwd, encoding: 'utf8', env });
+      const nothingSet: Spawn = (args, cwd) => runGit(cwd, args, env);
 
       expect(nothingSet(['config', 'user.name'], repo).status).toBe(1);
       expect(() => collectIdentities(repo, {}, nothingSet)).not.toThrow();
@@ -683,7 +683,7 @@ describe('refusing to release', () => {
   function preflight(...args: string[]): { status: number | null; output: string } {
     const result = spawnSync(process.execPath, [script, '--root', root, ...args], {
       encoding: 'utf8',
-      env: { ...process.env, EMBEDDED_MCP_PREFLIGHT_DENY: '' },
+      env: cleanGitEnv({ ...process.env, EMBEDDED_MCP_PREFLIGHT_DENY: '' }),
     });
     return { status: result.status, output: `${result.stdout}${result.stderr}` };
   }
@@ -886,7 +886,7 @@ describe('refusing to release', () => {
     write('docs/notes.md', `Maintained by ${person}.`);
     const result = spawnSync(process.execPath, [script, '--root', root], {
       encoding: 'utf8',
-      env: { ...process.env, EMBEDDED_MCP_PREFLIGHT_DENY: person },
+      env: cleanGitEnv({ ...process.env, EMBEDDED_MCP_PREFLIGHT_DENY: person }),
     });
     expect(result.status).toBe(1);
     expect(result.stdout).not.toContain(person);
