@@ -102,6 +102,30 @@ export interface SerialConnection {
   close(): Promise<void>;
 }
 
+/**
+ * An observer of a session's raw bytes and lifecycle.
+ *
+ * A tap exists because read() consumes the event log: a second consumer that
+ * called read() would steal events from serial_read. A tap sees the same bytes
+ * and events without consuming anything.
+ */
+export interface SessionTap {
+  /** `at` is the host clock when the chunk arrived, the same value as `lastDataAt`. */
+  onData(chunk: Buffer, at: number): void;
+  /** `state` is already updated when this runs. */
+  onEvent?(event: SessionEvent, state: SessionState): void;
+  /** The session left its registry; release anything held for it. Called once. */
+  onRetired?(): void;
+}
+
+export interface SessionTapHandle {
+  info(): SessionInfo;
+  /** Counts as caller activity, so the idle sweeper leaves the session open. */
+  touch(): void;
+  /** A copy of every byte the ring still retains. */
+  buffered(): Buffer;
+}
+
 export interface SerialSessionManager {
   open(port: string, options: SerialOpenOptions): Promise<SessionInfo>;
   read(sessionId: string, options?: SerialReadOptions): Promise<SerialReadResult>;
