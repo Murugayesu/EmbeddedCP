@@ -20,9 +20,9 @@ suite skips. Use `$env:EMBEDDED_MCP_HIL_PORT = 'COM5'` there instead.
 
 **Write `set` exactly as shown, one per line, with the quotes around the whole assignment.**
 `set X="a b"` keeps the quotes in the value, and `set X=COM5 && npm ...` keeps the space before
-the `&&`. The suites clean both up, but `vitest.config.ts` compares `EMBEDDED_MCP_HIL` exactly, so
-`set EMBEDDED_MCP_HIL=1 && npm run test:hil` selects no tests and **exits 0**. A real run prints
-its step count: treat "no tests" as a run that did not happen.
+the `&&`. The suites and `vitest.config.ts` clean both up, but the form shown is the one the
+guide's tests check. A real run prints its step count: treat "no tests" as a run that did not
+happen (a mistyped variable name still exits 0).
 
 **Install the tools.** Needed: Node 22, `arduino-cli` with the `arduino:avr` and `esp32:esp32`
 cores, and `npm ci` in the repository. Optional, and the steps that need them skip without them:
