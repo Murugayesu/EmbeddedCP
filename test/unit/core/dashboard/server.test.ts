@@ -74,12 +74,14 @@ class FakeSource implements TelemetrySource {
   read(sessionId: string, sinceCursor = 0, max = 1000): TelemetryReadResult {
     this.reads++;
     const s = this.need(sessionId);
-    const range = s.records.slice(sinceCursor, sinceCursor + max);
+    // A cursor past the end clamps to the end, as the real record buffer does.
+    const from = Math.min(sinceCursor, s.records.length);
+    const range = s.records.slice(from, from + max);
     const samples = range.flatMap((r) => ('sample' in r ? [r.sample] : []));
     const lines = range.flatMap((r) => ('line' in r ? [r.line] : []));
     return {
       sessionId,
-      cursor: sinceCursor + range.length,
+      cursor: from + range.length,
       channels: ['a'],
       samples,
       dropped: 0,
@@ -777,24 +779,45 @@ describe('the snapshot cap', () => {
       return read(id, since, max);
     };
     await request(`${base}snapshot`);
-    expect(asked).toEqual([MAX_ROWS]);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const max of asked) expect(max).toBeLessThanOrEqual(MAX_ROWS);
   });
 
-  it('delivers everything past the cap through the stream, with nothing lost or repeated', async () => {
-    const { source, server, base } = await started({ snapshotMax: 5 });
+  it('never reads the whole buffer to seed the line ring', async () => {
+    const { source, server } = setup({ snapshotMax: 7 });
+    const read = source.read.bind(source);
+    const asked: Array<number | undefined> = [];
+    source.read = (id, since, max) => {
+      asked.push(max);
+      return read(id, since, max);
+    };
+    await server.start('session-1');
+    expect(asked).not.toContain(undefined);
+  });
+
+  it('opens on the newest records of a long buffer, not the start of the run', async () => {
+    const { source, base } = await started({ snapshotMax: 5 });
     for (let i = 0; i < 12; i++) source.sample('session-1', i);
 
     const snapshot = JSON.parse((await request(`${base}snapshot`)).body) as DashboardSnapshot;
-    expect(snapshot.samples).toHaveLength(5);
-    expect(snapshot.cursor).toBe(5);
+    expect(snapshot.samples.map((s) => s.values.a)).toEqual([7, 8, 9, 10, 11]);
+    expect(snapshot.cursor).toBe(12);
+    expect(snapshot.dropped).toBe(0);
+  });
+
+  it('continues from the snapshot with nothing lost or repeated', async () => {
+    const { source, base } = await started({ snapshotMax: 5 });
+    for (let i = 0; i < 12; i++) source.sample('session-1', i);
+    const snapshot = JSON.parse((await request(`${base}snapshot`)).body) as DashboardSnapshot;
 
     const page = stream(`${base}events?since=${snapshot.cursor}&lineSince=${snapshot.lineCursor}`);
-    await until(() => page.batches().flatMap((b) => b.samples).length >= 7);
+    await sleep(60);
+    for (let i = 12; i < 15; i++) source.sample('session-1', i);
+    await until(() => page.batches().flatMap((b) => b.samples).length >= 3);
     const values = [...snapshot.samples, ...page.batches().flatMap((b) => b.samples)].map(
       (s) => s.values.a,
     );
-    expect(values).toEqual(Array.from({ length: 12 }, (_, i) => i));
-    expect(server.status().clients).toBe(1);
+    expect(values).toEqual([7, 8, 9, 10, 11, 12, 13, 14]);
   });
 });
 

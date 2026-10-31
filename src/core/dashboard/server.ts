@@ -120,7 +120,7 @@ export class DashboardServer implements DashboardControl {
       // No await between the seed read and subscribe, or a line could land in
       // the gap and be missed or counted twice.
       const feed = new Feed();
-      const seed = source.read(sessionId);
+      const seed = readNewest(source, sessionId, this.snapshotMax);
       feed.append(seed.lines ?? []);
       feed.unsubscribe = source.subscribe(sessionId, (update) => feed.onUpdate(update));
       this.feeds.set(sessionId, feed);
@@ -368,9 +368,7 @@ export class DashboardServer implements DashboardControl {
     let snapshot: DashboardSnapshot;
     try {
       // One synchronous tick, so the samples and the lines describe the same moment.
-      // Capped at what a page can hold. The cursor stops where this read did, so
-      // anything past the cap reaches the page through the stream, not a loss.
-      const { lines: _ignored, ...read } = source.read(sessionId, undefined, this.snapshotMax);
+      const { lines: _ignored, ...read } = readNewest(source, sessionId, this.snapshotMax);
       snapshot = { ...read, lines: [...feed.ring], lineCursor: feed.lineCursor };
     } catch (err) {
       this.logger.debug('dashboard snapshot failed', { error: String(err) });
@@ -402,7 +400,10 @@ export class DashboardServer implements DashboardControl {
     let lineCursor =
       resume?.lineCursor ?? parseCursor(url.searchParams.get('lineSince') ?? undefined) ?? 0;
     let lastState = '';
-    let known: Pick<TelemetryReadResult, 'channels' | 'parser'> = { channels: [], parser: 'csv' };
+    let known: Pick<TelemetryReadResult, 'channels' | 'parser' | 'units'> = {
+      channels: [],
+      parser: 'csv',
+    };
     let closed = false;
     let running = false;
     let rerun = false;
@@ -430,9 +431,9 @@ export class DashboardServer implements DashboardControl {
     };
 
     const emitState = (
-      r: Pick<TelemetryReadResult, 'state' | 'channels' | 'parser' | 'sampleRateHz'>,
+      r: Pick<TelemetryReadResult, 'state' | 'channels' | 'parser' | 'sampleRateHz' | 'units'>,
     ) => {
-      const signature = JSON.stringify([r.state, r.parser, r.sampleRateHz, r.channels]);
+      const signature = JSON.stringify([r.state, r.parser, r.sampleRateHz, r.channels, r.units]);
       if (signature === lastState) return;
       lastState = signature;
       const change: DashboardEvents['state'] = {
@@ -441,6 +442,7 @@ export class DashboardServer implements DashboardControl {
         parser: r.parser,
       };
       if (r.sampleRateHz !== undefined) change.sampleRateHz = r.sampleRateHz;
+      if (r.units) change.units = r.units;
       send('state', change);
     };
 
@@ -470,7 +472,7 @@ export class DashboardServer implements DashboardControl {
       for (let i = 0; i < MAX_READS_PER_PUMP; i++) {
         if (res.writableNeedDrain) return undefined;
         const r = source.read(sessionId, cursor, READ_BATCH);
-        known = { channels: r.channels, parser: r.parser };
+        known = { channels: r.channels, parser: r.parser, units: r.units };
         const terminal = r.state === 'closed' || r.state === 'error';
         if (!terminal) emitState(r);
         const advanced = r.cursor > (cursor ?? 0);
@@ -512,7 +514,7 @@ export class DashboardServer implements DashboardControl {
       } catch (err) {
         this.logger.debug('dashboard pump failed', { error: String(err) });
         if (!closed) {
-          emitState({ state: 'closed', channels: known.channels, parser: known.parser });
+          emitState({ ...known, state: 'closed' });
           cleanup();
         }
       } finally {
@@ -579,6 +581,20 @@ function respond(res: ServerResponse, status: number, options: ResponseOptions =
   }
   res.writeHead(status, headers);
   res.end(options.body ?? '');
+}
+
+/**
+ * The newest `max` records, as a page opening now wants them.
+ *
+ * An omitted cursor means the oldest record, so a capped read of a large buffer
+ * would open the page on the start of the run. A cursor past the end reads
+ * nothing and reports where the end is. `dropped` is zeroed because it counts
+ * what lies before the requested cursor, and a window this reader chose to start
+ * late has lost it nothing: left in, a page would announce records dropped.
+ */
+function readNewest(source: TelemetrySource, sessionId: string, max: number): TelemetryReadResult {
+  const end = source.read(sessionId, Number.MAX_SAFE_INTEGER, 0).cursor;
+  return { ...source.read(sessionId, Math.max(0, end - max), max), dropped: 0 };
 }
 
 function safeEqual(a: string, b: string): boolean {

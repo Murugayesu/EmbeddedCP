@@ -12,17 +12,33 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigSchema } from '../../../src/core/config/schema.js';
+import type { ReportData } from '../../../src/core/dashboard/report-types.js';
 import { EmbeddedError } from '../../../src/core/errors.js';
 import { silentLogger } from '../../../src/core/logging.js';
 import { FakeSerialBackend } from '../../../src/core/serial/backends/fake.js';
 import { SerialSessionManager } from '../../../src/core/serial/manager.js';
 import type { TelemetryReadResult } from '../../../src/core/telemetry/index.js';
-import { TelemetryHub } from '../../../src/core/telemetry/index.js';
+import {
+  samplesToCsv,
+  TelemetryHub,
+  TelemetryRecorders,
+} from '../../../src/core/telemetry/index.js';
 import { createRegistrar, MAX_TOOL_NAME_LENGTH } from '../../../src/mcp/registrar.js';
 import { registerSerialTools } from '../../../src/tools/serial.js';
 import { registerTelemetryTools } from '../../../src/tools/telemetry.js';
 import { makeDirLink } from '../../helpers/dir-link.js';
 import { createFakeServer } from '../../helpers/fake-mcp-server.js';
+
+// The page itself is tested with the renderer; here the data it is handed is what matters.
+vi.mock('../../../src/core/dashboard/report.js', () => ({
+  renderReport: (data: unknown) =>
+    `<!doctype html><script type="application/json">${JSON.stringify(data)}</script>`,
+}));
+
+function reportData(html: string): ReportData {
+  const match = /<script type="application\/json">(.*)<\/script>/s.exec(html);
+  return JSON.parse(match?.[1] ?? 'null') as ReportData;
+}
 
 const PORT = '/dev/cu.usbserial-TEST';
 const NAMES = ['telemetry_start', 'telemetry_read', 'telemetry_stop', 'telemetry_export'];
@@ -36,7 +52,11 @@ beforeEach(async () => {
   await fs.mkdir(root);
 });
 
+const liveRecorders: TelemetryRecorders[] = [];
+
 afterEach(async () => {
+  // A recording left running holds an open file, which the temp folder removal would race.
+  await Promise.all(liveRecorders.splice(0).map((r) => r.finishAll()));
   await fs.rm(tmp, { recursive: true, force: true });
 });
 
@@ -49,10 +69,20 @@ function setup(overrides: Record<string, unknown> = {}, withHub = true) {
     backends: [backend],
   });
   const telemetry = new TelemetryHub({ sessions, logger: silentLogger(), capacity: 10_000 });
+  const recorders = new TelemetryRecorders({
+    telemetry,
+    sessions,
+    roots: config.projectRoots,
+    logger: silentLogger(),
+  });
+  liveRecorders.push(recorders);
   const fake = createFakeServer();
   const reg = createRegistrar({ server: fake.server, config, logger: silentLogger() });
-  registerSerialTools(reg, withHub ? { sessions, config, telemetry } : { sessions, config });
-  registerTelemetryTools(reg, { telemetry, config });
+  registerSerialTools(
+    reg,
+    withHub ? { sessions, config, telemetry, recorders } : { sessions, config },
+  );
+  registerTelemetryTools(reg, { telemetry, config, sessions, recorders });
 
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const tool = fake.tools.get(name);
@@ -71,7 +101,7 @@ function setup(overrides: Record<string, unknown> = {}, withHub = true) {
     return data<{ session: { sessionId: string } }>(result).session.sessionId;
   };
 
-  return { backend, sessions, telemetry, fake, call, data, errorCode, text, open };
+  return { backend, sessions, telemetry, recorders, fake, call, data, errorCode, text, open };
 }
 
 const CSV = 'temp,hum\n21.5,40\n22.0,41\n22.3,42\n20.1,43\n';
@@ -665,5 +695,249 @@ describe('serial_open telemetry flag', () => {
       await withTelemetry.call('serial_read', { sessionId: b }),
     );
     expect(strip(readB, b)).toBe(strip(readA, a));
+  });
+});
+
+describe('recording from telemetry_start', () => {
+  const rec = () => path.join(root, 'runs');
+  type Recording = { csv: string; report?: string; warnings: string[]; error?: string };
+  type Started = { recording?: Recording; forced: boolean };
+
+  it('runs without confirm when recordTo is absent, even under the strictest policy', async () => {
+    const { call, errorCode, open } = setup({ safety: { confirm: 'always' } });
+    const sessionId = await open({ confirm: true });
+    expect(errorCode(await call('telemetry_start', { sessionId }))).toBeUndefined();
+  });
+
+  it('refuses recordTo without confirm and creates nothing', async () => {
+    const { call, errorCode, open } = setup();
+    const sessionId = await open();
+    const result = await call('telemetry_start', { sessionId, recordTo: rec() });
+    expect(errorCode(result)).toBe('CONFIRMATION_REQUIRED');
+    await expect(fs.stat(rec())).rejects.toThrow();
+  });
+
+  it('keeps its annotations honest while offering confirm in the schema', () => {
+    const { fake } = setup();
+    const tool = fake.tools.get('telemetry_start');
+    expect(tool?.config.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    expect(JSON.stringify(tool?.config.inputSchema)).toContain('confirm');
+    expect(tool?.config.description).toContain('credentials');
+  });
+
+  it('refuses a folder outside every project root and creates nothing', async () => {
+    const { call, errorCode, open } = setup();
+    const sessionId = await open();
+    const outside = path.join(tmp, 'outside');
+    const result = await call('telemetry_start', { sessionId, recordTo: outside, confirm: true });
+    expect(errorCode(result)).toBe('PATH_NOT_ALLOWED');
+    await expect(fs.stat(outside)).rejects.toThrow();
+  });
+
+  it('records, returns the csv path, and telemetry_stop returns both paths in the text', async () => {
+    const { call, data, text, backend, open } = setup();
+    const sessionId = await open();
+    const started = await call('telemetry_start', {
+      sessionId,
+      recordTo: rec(),
+      confirm: true,
+    });
+    const csv = data<Started>(started).recording?.csv ?? '';
+    expect(csv.startsWith(rec())).toBe(true);
+    expect(text(started)).toContain(csv);
+    backend.latest().emit(CSV);
+
+    const stopped = await call('telemetry_stop', { sessionId });
+    const recording = data<{ recording?: Recording }>(stopped).recording;
+    expect(recording?.csv).toBe(csv);
+    expect(text(stopped)).toContain(csv);
+    expect(text(stopped)).toContain(recording?.report ?? 'missing');
+    expect(await fs.readFile(csv, 'utf8')).toContain('t_ms,text,temp,hum');
+    expect(reportData(await fs.readFile(recording?.report ?? '', 'utf8')).totalSamples).toBe(4);
+  });
+
+  it('does not reset a parser the user forced when a recording starts on a running session', async () => {
+    const { call, data, open } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'json' });
+    const result = await call('telemetry_start', { sessionId, recordTo: rec(), confirm: true });
+    expect(data<Started>(result)).toMatchObject({ forced: true, parser: 'json' });
+  });
+
+  it('returns the existing path for the same folder and refuses a different one', async () => {
+    const { call, data, errorCode, open } = setup();
+    const sessionId = await open();
+    const args = { sessionId, recordTo: rec(), confirm: true };
+    const first = data<Started>(await call('telemetry_start', args));
+    const second = data<Started>(await call('telemetry_start', args));
+    expect(second.recording?.csv).toBe(first.recording?.csv);
+    const other = await call('telemetry_start', {
+      ...args,
+      recordTo: path.join(root, 'elsewhere'),
+    });
+    expect(errorCode(other)).toBe('INVALID_ARGUMENT');
+    await expect(fs.stat(path.join(root, 'elsewhere'))).rejects.toThrow();
+  });
+
+  it('puts a recording failure in the next telemetry_read and in telemetry_stop', async () => {
+    const { call, data, text, backend, open } = setup();
+    const sessionId = await open();
+    const real = fs.open.bind(fs);
+    vi.spyOn(fs, 'open').mockImplementation((async (...args: Parameters<typeof fs.open>) => {
+      const handle = await real(...args);
+      (handle as { write: unknown }).write = async () => {
+        throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+      };
+      return handle;
+    }) as typeof fs.open);
+    await call('telemetry_start', { sessionId, recordTo: rec(), confirm: true });
+    backend.latest().emit(CSV);
+    await new Promise((r) => setTimeout(r, 50));
+
+    const read = await call('telemetry_read', { sessionId });
+    expect(data<{ warnings?: string[] }>(read).warnings?.join(' ')).toContain('ENOSPC');
+    expect(text(read)).toContain('WARNING');
+    const stopped = await call('telemetry_stop', { sessionId });
+    expect(data<{ recording?: Recording }>(stopped).recording?.error).toContain('ENOSPC');
+    expect(text(stopped)).toContain('WARNING');
+    vi.restoreAllMocks();
+  });
+});
+
+describe('serial_open recordTo', () => {
+  const rec = () => path.join(root, 'runs');
+
+  it('is invalid without telemetry: true, and opens nothing', async () => {
+    const { call, errorCode, backend } = setup();
+    const result = await call('serial_open', { port: PORT, recordTo: rec(), confirm: true });
+    expect(errorCode(result)).toBe('INVALID_ARGUMENT');
+    expect(backend.connections).toHaveLength(0);
+  });
+
+  it('needs confirm and opens nothing without it', async () => {
+    const { call, errorCode, backend } = setup();
+    const result = await call('serial_open', { port: PORT, telemetry: true, recordTo: rec() });
+    expect(errorCode(result)).toBe('CONFIRMATION_REQUIRED');
+    expect(backend.connections).toHaveLength(0);
+    await expect(fs.stat(rec())).rejects.toThrow();
+  });
+
+  it('needs no confirm without recordTo', async () => {
+    const { call, errorCode } = setup();
+    expect(errorCode(await call('serial_open', { port: PORT, telemetry: true }))).toBeUndefined();
+  });
+
+  it('creates nothing on a dry run and reports the folder', async () => {
+    const { call, data, backend } = setup();
+    const result = await call('serial_open', {
+      port: PORT,
+      telemetry: true,
+      recordTo: rec(),
+      dryRun: true,
+    });
+    expect(backend.connections).toHaveLength(0);
+    expect(data<{ dryRun: { recordTo?: string } }>(result).dryRun.recordTo).toBe(rec());
+    await expect(fs.stat(rec())).rejects.toThrow();
+  });
+
+  it('records from the first line and returns the csv path', async () => {
+    const { call, data, text, backend } = setup();
+    const result = await call('serial_open', {
+      port: PORT,
+      telemetry: true,
+      recordTo: rec(),
+      confirm: true,
+    });
+    const opened = data<{ session: { sessionId: string }; recording?: { csv: string } }>(result);
+    expect(text(result)).toContain(opened.recording?.csv ?? 'missing');
+    backend.latest().emit(`boot banner\n${CSV}`);
+    const stopped = await call('telemetry_stop', { sessionId: opened.session.sessionId });
+    const csv = data<{ recording?: { csv: string } }>(stopped).recording?.csv ?? '';
+    expect(await fs.readFile(csv, 'utf8')).toContain('boot banner');
+  });
+});
+
+describe('telemetry_export formats', () => {
+  async function withSamples() {
+    const ctx = setup();
+    const sessionId = await ctx.open();
+    await ctx.call('telemetry_start', { sessionId });
+    ctx.backend.latest().emit(`note one\n${CSV}`);
+    return { ...ctx, sessionId };
+  }
+
+  it('keeps the csv byte-identical whether or not format is given', async () => {
+    const { call, telemetry, sessionId } = await withSamples();
+    const plain = path.join(root, 'plain.csv');
+    const explicit = path.join(root, 'explicit.csv');
+    await call('telemetry_export', { sessionId, path: plain, confirm: true });
+    await call('telemetry_export', { sessionId, path: explicit, format: 'csv', confirm: true });
+    const retained = telemetry.retained(sessionId);
+    const expected = samplesToCsv(retained.samples, retained.channels, retained.units);
+    expect(await fs.readFile(plain, 'utf8')).toBe(expected);
+    expect(await fs.readFile(explicit, 'utf8')).toBe(expected);
+  });
+
+  it('writes a report page that embeds every retained sample, its lines and the session facts', async () => {
+    const { call, data, telemetry, sessionId } = await withSamples();
+    const file = path.join(root, 'run.html');
+    const result = await call('telemetry_export', {
+      sessionId,
+      path: file,
+      format: 'html',
+      confirm: true,
+    });
+    expect(data<{ format: string }>(result).format).toBe('html');
+    const html = await fs.readFile(file, 'utf8');
+    expect(html.startsWith('<!doctype html>')).toBe(true);
+    const report = reportData(html);
+    expect(report.samples).toHaveLength(telemetry.retained(sessionId).samples.length);
+    expect(report.decimated).toBe(false);
+    expect(report.lines).toContain('note one');
+    expect(report.summary.map((c) => c.name)).toEqual(['temp', 'hum']);
+    expect(report.facts).toMatchObject({ sessionId, port: PORT, baud: 115_200 });
+  });
+
+  it('refuses an extension that does not match the format, so no source file is a target', async () => {
+    const { call, errorCode, sessionId } = await withSamples();
+    const source = path.join(root, 'main.ino');
+    await fs.writeFile(source, 'void setup() {}');
+    for (const [format, name] of [
+      ['html', 'run.csv'],
+      ['csv', 'run.html'],
+      ['html', 'main.ino'],
+    ] as const) {
+      const result = await call('telemetry_export', {
+        sessionId,
+        path: path.join(root, name),
+        format,
+        confirm: true,
+      });
+      expect(errorCode(result)).toBe('INVALID_ARGUMENT');
+    }
+    expect(await fs.readdir(root)).toEqual(['main.ino']);
+  });
+
+  it('refuses to overwrite an existing html file', async () => {
+    const { call, errorCode, sessionId } = await withSamples();
+    const file = path.join(root, 'keep.html');
+    await fs.writeFile(file, 'precious');
+    const result = await call('telemetry_export', {
+      sessionId,
+      path: file,
+      format: 'html',
+      confirm: true,
+    });
+    expect(errorCode(result)).toBe('INVALID_ARGUMENT');
+    expect(await fs.readFile(file, 'utf8')).toBe('precious');
+  });
+
+  it('warns in the description that saved files can contain credentials', () => {
+    const { fake } = setup();
+    expect(fake.tools.get('telemetry_export')?.config.description).toContain('credentials');
   });
 });

@@ -9,6 +9,13 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `recordTo` on `telemetry_start` and on `serial_open` with `telemetry: true`: keeps a whole run,
+  streaming every record to a CSV as it arrives, and writes an HTML report beside it when the run
+  ends. Needs `confirm: true`. Tested only against the scripted serial backend, never on a board.
+- `telemetry_export` can write a self-contained `.html` report: chart, summary table, session
+  details and non-numeric lines, with no external assets.
+- The dashboard shows units, and stacks channels in panels over one time axis when their sizes
+  differ by more than 100 times.
 - `telemetry_dashboard`: a live chart of a serial session, served to the browser from
   `127.0.0.1` behind a per-start token, with no external assets. The confirmation gate can now
   differ per call, so `start` needs `confirm: true` while `stop` and `status` do not. 58 tools.

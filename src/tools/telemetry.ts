@@ -10,11 +10,14 @@
 
 import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
+import { renderReport } from '../core/dashboard/report.js';
 import { EmbeddedError, isEmbeddedError } from '../core/errors.js';
 import { createInsideRoots, resolveInsideRoots } from '../core/paths.js';
+import type { SerialSessionManager } from '../core/serial/types.js';
 import type {
+  RecordingStatus,
   TelemetryReadResult,
-  TelemetrySample,
+  TelemetryRecorders,
   TelemetryStatus,
   TelemetryWaitOptions,
 } from '../core/telemetry/index.js';
@@ -22,17 +25,33 @@ import {
   csvHeader,
   csvRows,
   MAX_RECORD_CAPACITY,
+  ReportAccumulator,
   type TelemetryHub,
 } from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
+import { captureWith } from './dashboard.js';
+import {
+  RECORD_CONFIRM_HINT,
+  RECORD_TO,
+  recordingSentence,
+  requireAbsolute,
+  requireRecorders,
+  resolveRecordTo,
+  SECRETS_WARNING,
+} from './recording.js';
+import { recordingLines, summarizeRead } from './telemetry-summary.js';
 
 export interface TelemetryToolDeps {
   telemetry: TelemetryHub;
   config: Config;
+  /** Names the port and baud in a saved report. Without it the report says "unknown". */
+  sessions?: Pick<SerialSessionManager, 'list'>;
+  recorders?: TelemetryRecorders;
 }
 
 interface ExportData {
   sessionId: string;
+  format: 'csv' | 'html';
   path: string;
   samples: number;
   channels: string[];
@@ -44,14 +63,16 @@ interface ExportData {
 
 interface StopData extends TelemetryStatus {
   released: boolean;
+  recording?: RecordingStatus;
 }
 
-const PARSER = z.enum(['csv', 'labelled', 'json']);
+type StartData = TelemetryStatus & { recording?: RecordingStatus };
+type ReadData = TelemetryReadResult & { warnings?: string[] };
+
 const CAPACITY = z.number().int().min(1).max(MAX_RECORD_CAPACITY);
 const EXPORT_PAGE_RECORDS = 4096;
 
-/** Rows and log lines quoted in the text block; the structured result has them all. */
-const SUMMARY_ROWS = 20;
+const PARSER = z.enum(['csv', 'labelled', 'json']);
 
 export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDeps): void {
   reg.tool({
@@ -65,10 +86,15 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       'prints one label per line in a repeating order is confirmed once the order repeats, and ' +
       'each pass becomes one sample. Pass parser to force one, or channelNames to name CSV ' +
       'columns, and capacity to retain more than the default 10000 records (up to 1000000). ' +
-      'serial_read is unaffected. Read samples with telemetry_read. Trailing units such as 21.5C or 12.5 ms are read and kept ' +
-      'per channel.',
-    // Changes server state only; parsing bytes already arriving needs no prompt.
-    annotations: { readOnlyHint: false, idempotentHint: true },
+      'serial_read is unaffected. Read samples with telemetry_read. Trailing units such as 21.5C ' +
+      'or 12.5 ms are read and kept per channel. Pass recordTo to also save everything to disk ' +
+      `as it arrives, which is not limited by the read buffer. ${SECRETS_WARNING}`,
+    // Parsing bytes already arriving needs no prompt. `local` exists so recordTo, which
+    // writes files, can be gated; the annotations stay honest because nothing is destroyed.
+    destructive: 'local',
+    tierForCall: (args) => (args.recordTo !== undefined ? 'local' : 'none'),
+    confirmHint: RECORD_CONFIRM_HINT,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     input: z.object({
       sessionId: z.string().describe('From serial_open or serial_list.'),
       parser: PARSER.optional().describe('Force one parser. Omit to detect it from the lines.'),
@@ -77,24 +103,39 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         .max(64)
         .optional()
         .describe('Names CSV columns by position, overriding any header line.'),
+      recordTo: RECORD_TO,
       capacity: CAPACITY.optional().describe(
         'Most records to retain, counting samples and text lines. Omit to keep what the ' +
           'session has, or the default of 10000.',
       ),
     }),
-    summarize: (data: TelemetryStatus) => {
+    summarize: (data: StartData) => {
       const parser = data.parser ?? 'detecting';
       return [
         `Telemetry for ${data.sessionId} is ${data.running ? 'running' : 'stopped'}, parser: ${parser}, capacity ${data.capacity} records.`,
         `Read samples with telemetry_read using sessionId ${data.sessionId}.`,
+        ...(data.recording ? [recordingSentence(data.recording)] : []),
       ].join('\n');
     },
-    handler: async (args): Promise<TelemetryStatus> => {
+    handler: async (args): Promise<StartData> => {
       const options: Parameters<TelemetryHub['start']>[1] = {};
       if (args.parser !== undefined) options.parser = args.parser;
       if (args.channelNames !== undefined) options.channelNames = args.channelNames;
       if (args.capacity !== undefined) options.capacity = args.capacity;
-      return deps.telemetry.start(args.sessionId, options);
+      if (args.recordTo === undefined) return deps.telemetry.start(args.sessionId, options);
+
+      const recorders = requireRecorders(deps.recorders);
+      const dir = await resolveRecordTo(args.recordTo, deps.config);
+      // Before touching the parser, so a refusal changes nothing.
+      recorders.check(args.sessionId, dir);
+      // Default options would reset a parser the user forced, so they are only applied when given.
+      if (Object.keys(options).length > 0) {
+        deps.telemetry.start(args.sessionId, options);
+      } else {
+        captureWith(deps.telemetry)(args.sessionId);
+      }
+      const recording = await recorders.start(args.sessionId, dir);
+      return { ...deps.telemetry.status(args.sessionId), recording };
     },
   });
 
@@ -145,13 +186,15 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         .describe('Reduce the window to at most this many points.'),
     }),
     summarize: summarizeRead,
-    handler: async (args): Promise<TelemetryReadResult> => {
+    handler: async (args): Promise<ReadData> => {
       const options: TelemetryWaitOptions = { maxChars: deps.config.limits.maxResultChars };
       if (args.sinceSample !== undefined) options.sinceSample = args.sinceSample;
       if (args.maxSamples !== undefined) options.maxSamples = args.maxSamples;
       if (args.waitMs !== undefined) options.waitMs = args.waitMs;
       if (args.downsampleTo !== undefined) options.downsampleTo = args.downsampleTo;
-      return deps.telemetry.readWait(args.sessionId, options);
+      const read = await deps.telemetry.readWait(args.sessionId, options);
+      const warnings = deps.recorders?.warnings(args.sessionId) ?? [];
+      return warnings.length > 0 ? { ...read, warnings } : read;
     },
   });
 
@@ -161,7 +204,9 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
     description:
       "Stops parsing a session's lines into samples. The samples already captured stay " +
       'readable with telemetry_read and exportable with telemetry_export, unless release is ' +
-      'true, which frees them. The serial session itself stays open; close it with serial_close.',
+      'true, which frees them. The serial session itself stays open; close it with serial_close. ' +
+      'If the session was recording (recordTo), this finishes the recording and returns the CSV ' +
+      'and report paths.',
     annotations: { readOnlyHint: false, idempotentHint: true },
     input: z.object({
       sessionId: z.string(),
@@ -178,20 +223,46 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         data.released
           ? 'The retained records were freed.'
           : 'The buffer stays readable with telemetry_read and exportable with telemetry_export.',
+        ...recordingLines(data.recording),
       ].join('\n'),
-    handler: async (args): Promise<StopData> => ({
-      ...deps.telemetry.stop(args.sessionId, { release: args.release === true }),
-      released: args.release === true,
-    }),
+    handler: async (args): Promise<StopData> => {
+      const released = args.release === true;
+      let status: TelemetryStatus | undefined;
+      let failure: unknown;
+      try {
+        status = deps.telemetry.stop(args.sessionId, { release: released });
+      } catch (err) {
+        failure = err;
+      }
+      const recording = await deps.recorders?.stop(args.sessionId);
+      if (status) return { ...status, released, ...(recording ? { recording } : {}) };
+      // A session that has ended is unknown to the hub, but its recording still has paths to give.
+      if (!recording || !isEmbeddedError(failure, 'SESSION_NOT_FOUND')) throw failure;
+      return {
+        sessionId: args.sessionId,
+        running: false,
+        forced: false,
+        channels: [],
+        cursor: 0,
+        dropped: 0,
+        logLines: 0,
+        capacity: 0,
+        released: false,
+        recording,
+      };
+    },
   });
 
   reg.tool({
     name: 'telemetry_export',
-    title: 'Export telemetry to CSV',
+    title: 'Export telemetry to CSV or an HTML report',
     description:
-      'Writes the retained samples of a session to a new .csv file inside a configured project ' +
-      'directory, with a time column in milliseconds and one column per channel. Refuses to ' +
-      'overwrite an existing file, so choose a new filename each time.',
+      'Writes the retained samples of a session to a new file inside a configured project ' +
+      'directory. format csv (the default) writes a .csv with a time column in milliseconds and ' +
+      'one column per channel. format html writes a self-contained .html report with a chart, ' +
+      'per-channel statistics and the text lines. Only the retained buffer is exported: to keep ' +
+      'a long run, record it with recordTo on telemetry_start. Refuses to overwrite an existing ' +
+      `file, so choose a new filename each time. ${SECRETS_WARNING}`,
     destructive: 'local',
     annotations: { idempotentHint: false },
     input: z.object({
@@ -200,7 +271,14 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         .string()
         .min(1)
         .max(1024)
-        .describe('Where to write, ending in .csv, inside a project directory.'),
+        .describe(
+          'An absolute path to write to, ending in .csv (or .html for format html), inside a ' +
+            'project directory.',
+        ),
+      format: z
+        .enum(['csv', 'html'])
+        .optional()
+        .describe('csv (default) or html. The path must end in the matching extension.'),
       sinceSample: z
         .number()
         .int()
@@ -209,21 +287,32 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         .describe('Export from this record cursor onward (samples and text lines count together).'),
     }),
     summarize: (data: ExportData) =>
-      `Wrote ${data.samples} sample(s) of ${data.channels.length} channel(s) to ${data.path} ` +
-      `(${data.bytes} bytes).` +
+      `Wrote ${data.format === 'html' ? 'an HTML report of ' : ''}${data.samples} sample(s) of ` +
+      `${data.channels.length} channel(s) to ${data.path} (${data.bytes} bytes).` +
       (data.dropped > 0 ? ` ${data.dropped} earlier record(s) had been overwritten.` : '') +
       (data.truncated ? ' The session closed part way, so the file stops early.' : ''),
     handler: async (args): Promise<ExportData> => {
+      const format = args.format ?? 'csv';
+      const extension = format === 'html' ? '.html' : '.csv';
       // Stops a model being talked into overwriting a source file.
-      if (!args.path.toLowerCase().endsWith('.csv')) {
-        throw new EmbeddedError('INVALID_ARGUMENT', 'The export path must end in .csv.', {
-          remediation: ['Choose a filename ending in .csv, for example telemetry.csv.'],
-        });
+      if (!args.path.toLowerCase().endsWith(extension)) {
+        throw new EmbeddedError(
+          'INVALID_ARGUMENT',
+          `The export path must end in ${extension} for format ${format}.`,
+          {
+            remediation: [
+              `Choose a filename ending in ${extension}, for example telemetry${extension}.`,
+            ],
+          },
+        );
       }
+      requireAbsolute(args.path, 'The export path');
       const file = await resolveInsideRoots(args.path, deps.config.projectRoots, {
         label: 'export file',
         mustExist: false,
       });
+      if (format === 'html') return exportReport(deps, args.sessionId, args.sinceSample, file);
+
       // Paged, because a full buffer built into one string would cost far more than
       // the buffer itself. The end is fixed now, so a running board cannot extend the
       // export for ever, and every channel in that range is already known.
@@ -280,6 +369,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       }
       return {
         sessionId: args.sessionId,
+        format,
         path: created.path,
         samples,
         channels,
@@ -292,66 +382,75 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
 }
 
 /**
- * The text block alone must be enough when a client discards structured output,
- * so it carries the data compactly instead of pointing at it.
+ * Paged like the CSV, and the accumulator keeps what it holds bounded, so a full
+ * buffer at the largest capacity costs no more than a small one. There is no await
+ * until the file is written, so the session cannot be swept part way.
  */
-function summarizeRead(data: TelemetryReadResult): string {
-  const rate = data.sampleRateHz === undefined ? '' : `, ${data.sampleRateHz} Hz`;
-  const out = [
-    `Session ${data.sessionId} (${data.state}), parser ${data.parser}, next cursor ${data.cursor}${rate}.`,
-  ];
-  if (data.windowStartT !== undefined && data.windowEndT !== undefined) {
-    const from = new Date(data.windowStartT).toISOString();
-    const to = new Date(data.windowEndT).toISOString();
-    out.push(`Retained from ${from} to ${to}, capacity ${data.capacity} records.`);
+async function exportReport(
+  deps: TelemetryToolDeps,
+  sessionId: string,
+  since: number | undefined,
+  file: string,
+): Promise<ExportData> {
+  const { channels, units } = deps.telemetry.retained(sessionId, since, 1);
+  const end = deps.telemetry.status(sessionId).cursor;
+  const report = new ReportAccumulator();
+  let cursor = since;
+  let dropped = 0;
+  let parser: TelemetryReadResult['parser'] = 'csv';
+  for (;;) {
+    const page = deps.telemetry.read(sessionId, cursor, EXPORT_PAGE_RECORDS);
+    parser = page.parser;
+    dropped += page.dropped;
+    for (const sample of page.samples) report.addSample(sample.t, sample.values);
+    for (const line of page.lines ?? []) report.addLine(line);
+    if (page.cursor >= end || page.cursor === cursor) break;
+    cursor = page.cursor;
   }
-  if (data.dropped > 0) {
-    out.push(`${data.dropped} records were overwritten before this read: the buffer wrapped.`);
+  if (report.samples === 0 && report.lineCount === 0) {
+    throw new EmbeddedError('INVALID_ARGUMENT', 'There are no samples to export yet.', {
+      remediation: [
+        'Wait for the board to print numeric lines, check with telemetry_read, then export again.',
+      ],
+    });
   }
-  const lines = data.lines ?? [];
-  if (data.samples.length === 0) {
-    if (lines.length === 0) out.push('Nothing new.');
-    if (data.channels.length === 0) {
-      out.push(
-        'No shape has been detected yet. Use serial_read to see the raw lines the board prints.',
-      );
-    }
-  } else {
-    for (const channel of data.channels) out.push(channelStats(channel, data.samples, data.units));
-    out.push('', `t,${data.channels.join(',')}`);
-    for (const sample of data.samples.slice(-SUMMARY_ROWS)) {
-      // hasOwn because a board can name a channel `constructor`, which every object inherits.
-      const cells = data.channels.map((c) =>
-        Object.hasOwn(sample.values, c) ? (sample.values[c] ?? '') : '',
-      );
-      out.push([sample.t, ...cells].join(','));
-    }
+  const html = renderReport(
+    report.build({
+      facts: { sessionId, parser, ...sessionFacts(deps, sessionId) },
+      channels,
+      units: units ?? {},
+      dropped,
+    }),
+  );
+  const created = await createInsideRoots(file, deps.config.projectRoots, {
+    label: 'export file',
+  });
+  try {
+    await created.handle.writeFile(html, 'utf8');
+  } finally {
+    await created.handle.close();
   }
-  if (lines.length > 0) {
-    out.push('', ...lines.slice(-SUMMARY_ROWS).map((line) => `log: ${line}`));
-  }
-  return out.join('\n');
+  return {
+    sessionId,
+    format: 'html',
+    path: created.path,
+    samples: report.samples,
+    channels,
+    bytes: Buffer.byteLength(html),
+    dropped,
+  };
 }
 
-function channelStats(
-  channel: string,
-  samples: TelemetrySample[],
-  units: Record<string, string> | undefined,
-): string {
-  const values: number[] = [];
-  for (const sample of samples) {
-    const v = sample.values[channel];
-    if (typeof v === 'number') values.push(v);
-  }
-  const last = values[values.length - 1];
-  if (last === undefined) return `${channel}: no numeric values`;
-  // A loop rather than Math.min(...values): a spread of a large window can overflow the stack.
-  let min = last;
-  let max = last;
-  for (const v of values) {
-    if (v < min) min = v;
-    if (v > max) max = v;
-  }
-  const unit = units && Object.hasOwn(units, channel) ? ` ${units[channel]}` : '';
-  return `${channel}: last ${last}${unit}, min ${min}${unit}, max ${max}${unit}`;
+/** Absent once the session has been swept: the report then says "unknown". */
+function sessionFacts(
+  deps: TelemetryToolDeps,
+  sessionId: string,
+): { label?: string; port?: string; baud?: number } {
+  const info = deps.sessions?.list().find((s) => s.sessionId === sessionId);
+  if (!info) return {};
+  return {
+    port: info.port,
+    baud: info.baud,
+    ...(info.label !== undefined ? { label: info.label } : {}),
+  };
 }

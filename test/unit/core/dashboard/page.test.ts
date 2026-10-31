@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { CHART_CLIENT } from '../../../../src/core/dashboard/chart-client.js';
 import { CHART_LIB, renderPage } from '../../../../src/core/dashboard/page.js';
 
 interface Range {
   min: number;
   max: number;
+}
+interface Extent {
+  lo: number;
+  hi: number;
 }
 interface Points {
   x: number[];
@@ -32,15 +37,30 @@ interface ChartLib {
   stripAnsi(text: string): string;
   autoRange(columns: number[][], start: number, end: number): Range;
   readingAt(column: number[], row: number): number;
+  viewStart(edge: number, first: number, windowMs: number, live: boolean): number;
   formatTicks(ticks: number[]): string[];
   layoutLabels(positions: number[], spacing: number, top: number, bottom: number): number[];
   timeTicks(spanMs: number, width: number): Array<{ offset: number; label: string }>;
   formatClock(ms: number): string;
   csvFilename(sessionId: string, date: Date): string;
+  columnExtent(column: number[], start: number, end: number): Extent;
+  peakMagnitude(extent: Extent): number;
+  rangeOf(extents: Extent[]): Range;
+  assignPanels(
+    magnitudes: Map<string, number>,
+    previous?: Map<string, number>,
+    options?: { split: boolean },
+  ): Map<string, number>;
+  panelLetter(index: number): string;
+  sharedUnit(names: string[], units: Map<string, string>): string;
+  withUnit(text: string, unit?: string): string;
+  formatLocalTime(ms: number): string;
+  formatDuration(ms: number): string;
+  cleanLine(text: string): string;
 }
 
 const lib = new Function(
-  `${CHART_LIB}; return { niceTicks, decimate, lowerBound, toCsv, csvCell, formatValue, stripAnsi, autoRange, readingAt, formatTicks, layoutLabels, timeTicks, formatClock, csvFilename };`,
+  `${CHART_LIB}; return { niceTicks, decimate, lowerBound, toCsv, csvCell, formatValue, stripAnsi, autoRange, readingAt, viewStart, formatTicks, layoutLabels, timeTicks, formatClock, csvFilename, columnExtent, peakMagnitude, rangeOf, assignPanels, panelLetter, sharedUnit, withUnit, formatLocalTime, formatDuration, cleanLine };`,
 )() as ChartLib;
 
 const NONCE = 'abc123NONCE';
@@ -167,6 +187,325 @@ describe('autoRange', () => {
   it('does not pad an all-positive signal below zero', () => {
     expect(lib.autoRange([[0, 100]], 0, 2).min).toBe(0);
     expect(lib.autoRange([[-100, 0]], 0, 2).max).toBe(0);
+  });
+});
+
+describe('columnExtent', () => {
+  it('reads only the requested rows and skips what is not a reading', () => {
+    const column = [1000, 2, Number.NaN, Number.POSITIVE_INFINITY, -5, 1000];
+    expect(lib.columnExtent(column, 1, 5)).toEqual({ lo: -5, hi: 2 });
+  });
+
+  it('gives a peak of zero to a column with nothing in view', () => {
+    expect(lib.peakMagnitude(lib.columnExtent([Number.NaN], 0, 1))).toBe(0);
+    expect(lib.peakMagnitude(lib.columnExtent([], 0, 0))).toBe(0);
+  });
+
+  it('takes the peak by absolute value, so a negative signal scales the same', () => {
+    expect(lib.peakMagnitude({ lo: -300, hi: 2 })).toBe(300);
+  });
+
+  it('scales a panel exactly as a scan of its columns would', () => {
+    const a = [1, 4, 9];
+    const b = [-2, 3, 6];
+    const extents = [lib.columnExtent(a, 0, 3), lib.columnExtent(b, 0, 3)];
+    expect(lib.rangeOf(extents)).toEqual(lib.autoRange([a, b], 0, 3));
+  });
+});
+
+describe('assignPanels', () => {
+  const magnitudes = (entries: Record<string, number>) => new Map(Object.entries(entries));
+  const panels = (result: Map<string, number>) => new Set(result.values()).size;
+
+  it('keeps everything in one panel when no adjacent pair is over 100x apart', () => {
+    const result = lib.assignPanels(magnitudes({ a: 3, b: 25, c: 250 }));
+    expect(panels(result)).toBe(1);
+  });
+
+  it('treats exactly 100x as the same panel, because the rule is more than', () => {
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 100 })))).toBe(1);
+  });
+
+  it('splits above 100x and puts the larger scale first', () => {
+    const result = lib.assignPanels(magnitudes({ small: 1, big: 101 }));
+    expect(result.get('big')).toBe(0);
+    expect(result.get('small')).toBe(1);
+  });
+
+  it('gives three scales three panels, and neighbours of one scale share', () => {
+    const result = lib.assignPanels(magnitudes({ a: 0.01, b: 3, c: 25, d: 101_325 }));
+    expect(panels(result)).toBe(3);
+    expect(result.get('b')).toBe(result.get('c'));
+    expect(result.get('d')).toBe(0);
+    expect(result.get('a')).toBe(2);
+  });
+
+  it('chains through neighbours, because only adjacent gaps start a panel', () => {
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 90, c: 8000 })))).toBe(1);
+  });
+
+  it('never goes past four panels, merging across the smallest gaps', () => {
+    const result = lib.assignPanels(magnitudes({ a: 1, b: 300, c: 1e5, d: 1e8, e: 1e12, f: 1e17 }));
+    expect(panels(result)).toBe(4);
+    // The two smallest gaps are a to b and b to c, at 300x and 333x.
+    expect(result.get('a')).toBe(result.get('b'));
+    expect(result.get('b')).toBe(result.get('c'));
+    expect(result.get('d')).not.toBe(result.get('c'));
+    expect(result.get('e')).not.toBe(result.get('d'));
+    expect(result.get('f')).not.toBe(result.get('e'));
+  });
+
+  it('puts a zero or no-data channel with its nearest neighbour, not on its own', () => {
+    const result = lib.assignPanels(
+      new Map([
+        ['big', 1e6],
+        ['small', 2],
+        ['zero', 0],
+        ['nodata', Number.NaN],
+      ]),
+    );
+    expect(panels(result)).toBe(2);
+    expect(result.get('zero')).toBe(result.get('small'));
+    expect(result.get('nodata')).toBe(result.get('small'));
+  });
+
+  it('keeps one panel when nothing has a magnitude yet', () => {
+    const result = lib.assignPanels(magnitudes({ a: 0, b: 0 }));
+    expect([...result.values()]).toEqual([0, 0]);
+  });
+
+  it('holds a channel in place at 120x when previous says so', () => {
+    const together = new Map([
+      ['a', 0],
+      ['b', 0],
+    ]);
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 120 }), together))).toBe(1);
+  });
+
+  it('keeps two panels apart at 120x when previous says so, as 100x is the way in', () => {
+    const apart = new Map([
+      ['a', 1],
+      ['b', 0],
+    ]);
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 120 }), apart))).toBe(2);
+  });
+
+  it('lets a channel leave once it is past 150x', () => {
+    const together = new Map([
+      ['a', 0],
+      ['b', 0],
+    ]);
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 151 }), together))).toBe(2);
+  });
+
+  it('lets a channel join once it is within 100x', () => {
+    const apart = new Map([
+      ['a', 1],
+      ['b', 0],
+    ]);
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 99 }), apart))).toBe(1);
+  });
+
+  it('treats a channel it has not seen as outside any panel in the margin', () => {
+    const seen = new Map([['a', 0]]);
+    expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 120 }), seen))).toBe(2);
+  });
+
+  it('keeps a channel in its panel while it has nothing to measure', () => {
+    const previous = new Map([
+      ['big', 0],
+      ['gone', 0],
+      ['small', 1],
+    ]);
+    const result = lib.assignPanels(magnitudes({ big: 1e6, gone: 0, small: 2 }), previous);
+    expect(result.get('gone')).toBe(result.get('big'));
+  });
+
+  it('gives identical results for identical inputs, whatever order they arrive in', () => {
+    const input = { a: 1, b: 120, c: 5e4, d: 5e4 };
+    const reversed = new Map(Object.entries(input).reverse());
+    const first = lib.assignPanels(new Map(Object.entries(input)));
+    const again = lib.assignPanels(new Map(Object.entries(input)));
+    expect([...again]).toEqual([...first]);
+    expect(lib.assignPanels(reversed).get('c')).toBe(first.get('c'));
+    expect(lib.assignPanels(reversed).get('d')).toBe(first.get('d'));
+  });
+
+  it('settles at once, so feeding a result back changes nothing', () => {
+    const input = magnitudes({ a: 1, b: 120, c: 1e4, d: 2e6, e: 1e9, f: 1e13 });
+    const first = lib.assignPanels(input, new Map());
+    expect([...lib.assignPanels(input, first)]).toEqual([...first]);
+  });
+
+  it('survives magnitudes at the ends of a double', () => {
+    const result = lib.assignPanels(magnitudes({ tiny: 1e-300, huge: 1e300 }));
+    expect(panels(result)).toBe(2);
+  });
+
+  it('copes with a channel called __proto__', () => {
+    const result = lib.assignPanels(magnitudes({ ['__proto__']: 1e6, other: 1 }));
+    expect(result.get('__proto__')).toBe(0);
+  });
+
+  describe('when split is on', () => {
+    const split = { split: true };
+
+    it('gives each of three channels a panel, even of one scale', () => {
+      const result = lib.assignPanels(magnitudes({ a0: 875, a1: 539, up: 527 }), new Map(), split);
+      expect(panels(result)).toBe(3);
+    });
+
+    it('keeps channel order, so similar peaks cannot swap panels', () => {
+      const before = lib.assignPanels(magnitudes({ a: 530, b: 527 }), new Map(), split);
+      const after = lib.assignPanels(magnitudes({ a: 527, b: 530 }), new Map(), split);
+      expect([...after]).toEqual([...before]);
+    });
+
+    it('gives six channels four panels through the same merge', () => {
+      const result = lib.assignPanels(
+        magnitudes({ a: 1, b: 2, c: 4, d: 8, e: 16, f: 1000 }),
+        new Map(),
+        split,
+      );
+      expect(panels(result)).toBe(4);
+      expect(result.get('f')).toBe(0);
+    });
+
+    it('still gives four panels when several channels have no data', () => {
+      const result = lib.assignPanels(
+        magnitudes({ a: 0, b: 0, c: 0, d: 5, e: 7, f: 1000 }),
+        new Map(),
+        split,
+      );
+      expect(panels(result)).toBe(4);
+    });
+
+    it('gives a channel at zero its own panel, because the viewer asked for one each', () => {
+      expect(panels(lib.assignPanels(magnitudes({ a: 0, b: 5 }), new Map(), split))).toBe(2);
+    });
+
+    it('leaves a single channel in one panel', () => {
+      expect(panels(lib.assignPanels(magnitudes({ a: 5 }), new Map(), split))).toBe(1);
+    });
+
+    it('takes no notice of previous, so hysteresis cannot fight the choice', () => {
+      const together = new Map([
+        ['a', 0],
+        ['b', 0],
+      ]);
+      expect(panels(lib.assignPanels(magnitudes({ a: 1, b: 120 }), together, split))).toBe(2);
+    });
+
+    it('returns to the automatic rule when turned off', () => {
+      const input = magnitudes({ a: 875, b: 539, c: 527 });
+      expect(panels(lib.assignPanels(input, new Map(), split))).toBe(3);
+      expect(panels(lib.assignPanels(input, new Map(), { split: false }))).toBe(1);
+    });
+  });
+});
+
+describe('panelLetter', () => {
+  it('names panels A to D for the legend', () => {
+    expect([0, 1, 2, 3].map(lib.panelLetter)).toEqual(['A', 'B', 'C', 'D']);
+  });
+});
+
+describe('units', () => {
+  const units = new Map([
+    ['t1', '°C'],
+    ['t2', '°C'],
+    ['p', 'kPa'],
+  ]);
+
+  it('claims a unit on an axis only when every channel shares it', () => {
+    expect(lib.sharedUnit(['t1', 't2'], units)).toBe('°C');
+    expect(lib.sharedUnit(['t1', 'p'], units)).toBe('');
+  });
+
+  it('claims nothing when one channel has no unit, wherever it sits', () => {
+    expect(lib.sharedUnit(['t1', 'none'], units)).toBe('');
+    expect(lib.sharedUnit(['none', 't1'], units)).toBe('');
+    expect(lib.sharedUnit(['none'], units)).toBe('');
+  });
+
+  it('puts the unit after a value', () => {
+    expect(lib.withUnit('21.5', '°C')).toBe('21.5 °C');
+  });
+
+  it('adds nothing to a value with no unit, or to the no-value mark', () => {
+    expect(lib.withUnit('21.5')).toBe('21.5');
+    expect(lib.withUnit('21.5', '')).toBe('21.5');
+    expect(lib.withUnit('—', '°C')).toBe('—');
+  });
+});
+
+describe('formatLocalTime', () => {
+  it('writes local time in a fixed layout with the UTC offset', () => {
+    const date = new Date(2026, 0, 2, 3, 4, 5, 6);
+    const text = lib.formatLocalTime(date.getTime());
+    expect(text.startsWith('2026-01-02 03:04:05.006 UTC')).toBe(true);
+    expect(text).toMatch(/UTC[+-]\d\d:\d\d$/);
+  });
+
+  it('states an offset that actually recovers the instant', () => {
+    const ms = Date.UTC(2026, 6, 1, 12, 0, 0);
+    const match = /^(\d+)-(\d+)-(\d+) (\d+):(\d+):(\d+)\.(\d+) UTC([+-])(\d+):(\d+)$/.exec(
+      lib.formatLocalTime(ms),
+    );
+    if (!match) throw new Error('unexpected time format');
+    const [, y, mo, d, h, mi, s, ms3, sign, oh, om] = match;
+    const shift = (Number(oh) * 60 + Number(om)) * (sign === '-' ? -1 : 1);
+    const wall = Date.UTC(
+      Number(y),
+      Number(mo) - 1,
+      Number(d),
+      Number(h),
+      Number(mi),
+      Number(s),
+      Number(ms3),
+    );
+    expect(wall - shift * 60_000).toBe(ms);
+  });
+
+  it('returns nothing for a time a Date cannot hold', () => {
+    expect(lib.formatLocalTime(Number.NaN)).toBe('');
+  });
+});
+
+describe('formatDuration', () => {
+  it('reads in the units a person would say', () => {
+    expect(lib.formatDuration(250)).toBe('250 ms');
+    expect(lib.formatDuration(12_300)).toBe('12.3 s');
+    expect(lib.formatDuration(125_000)).toBe('2 min 5 s');
+    expect(lib.formatDuration(3_723_400)).toBe('1 h 2 min 3.4 s');
+  });
+
+  it('carries when rounding reaches a whole minute', () => {
+    expect(lib.formatDuration(59_960)).toBe('1 min 0 s');
+  });
+
+  it('says nothing for a span that makes no sense', () => {
+    expect(lib.formatDuration(-1)).toBe('');
+    expect(lib.formatDuration(Number.NaN)).toBe('');
+  });
+});
+
+describe('the time span of a view', () => {
+  it('fits a short finished run instead of crushing it into the right edge', () => {
+    expect(lib.viewStart(1030, 1000, 0, false)).toBe(1000);
+  });
+
+  it('keeps a minimum span while live, so the axis does not jump', () => {
+    expect(lib.viewStart(1030, 1000, 0, true)).toBe(30);
+  });
+
+  it('never gives a finished view of one sample a zero span', () => {
+    expect(lib.viewStart(1000, 1000, 0, false)).toBeLessThan(1000);
+  });
+
+  it('honours a chosen window in both modes', () => {
+    expect(lib.viewStart(60_000, 0, 10_000, false)).toBe(50_000);
+    expect(lib.viewStart(60_000, 0, 10_000, true)).toBe(50_000);
   });
 });
 
@@ -547,12 +886,66 @@ describe('stripAnsi', () => {
   });
 });
 
+describe('cleanLine', () => {
+  const FFFD = '\uFFFD';
+
+  it('shrinks a run of binary noise to a count and keeps the text beside it', () => {
+    const noise = `${FFFD.repeat(40)}\u0085\u0090${FFFD.repeat(20)}`;
+    const cleaned = lib.cleanLine(`${noise} ready`);
+    expect(cleaned).toBe(`${FFFD}×62 ready`);
+  });
+
+  it('marks control characters rather than dropping them, and keeps tabs', () => {
+    expect(lib.cleanLine('a\u0001b\tc\u0085d')).toBe(`a${FFFD}b\tc${FFFD}d`);
+    expect(lib.cleanLine('\u0000\u0001\u0002\u0003')).toBe(`${FFFD}×4`);
+  });
+
+  it('leaves one or two replacement characters as they are', () => {
+    expect(lib.cleanLine(`a${FFFD}b${FFFD}${FFFD}c`)).toBe(`a${FFFD}b${FFFD}${FFFD}c`);
+  });
+
+  it('leaves ordinary text untouched, including non-ASCII', () => {
+    for (const text of ['21.5°C', '3 µs', 'I (123) wifi: [ok]', 'Ω ümlaut 日本語 ×2', '']) {
+      expect(lib.cleanLine(text)).toBe(text);
+    }
+  });
+
+  it('changes an ANSI colour line only by what stripAnsi removed', () => {
+    expect(lib.cleanLine(lib.stripAnsi('\u001b[31mtemp 21.5°C\u001b[0m'))).toBe('temp 21.5°C');
+  });
+
+  it('turns a realistic reset burst into something readable after stripAnsi', () => {
+    const burst = `\u0000\u00ff${FFFD}${FFFD}\u0001${FFFD}\u0091${FFFD}${FFFD}Booting`;
+    expect(lib.cleanLine(lib.stripAnsi(burst))).toBe(`ÿ${FFFD}×6Booting`);
+  });
+
+  it('stays linear on a very long line', () => {
+    const line = `${FFFD}\u0001x`.repeat(700_000);
+    const started = performance.now();
+    const cleaned = lib.cleanLine(line);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(cleaned.length).toBe(line.length);
+  });
+
+  it('runs the same way on a solid run of that size', () => {
+    const line = FFFD.repeat(2_000_000);
+    const started = performance.now();
+    expect(lib.cleanLine(line)).toBe(`${FFFD}×2000000`);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
+
 describe('renderPage', () => {
   it('puts the nonce on the one script and the one style', () => {
     expect(page.match(/<script\b/g)).toHaveLength(1);
     expect(page.match(/<style\b/g)).toHaveLength(1);
     expect(page).toContain(`<script nonce="${NONCE}">`);
     expect(page).toContain(`<style nonce="${NONCE}">`);
+  });
+
+  it('embeds the shared chart unchanged, so a chart fix cannot miss the page', () => {
+    expect(page).toContain(CHART_LIB);
+    expect(page).toContain(CHART_CLIENT);
   });
 
   it('declares an inline favicon so the browser does not request one', () => {
@@ -678,6 +1071,43 @@ describe('renderPage', () => {
     expect(page).toContain(':root:not([data-theme="light"])');
     expect(page).toContain(':root[data-theme="dark"]');
     expect(page).toContain('@media (prefers-color-scheme: dark)');
+  });
+
+  it('clears the reconnecting chip on any delivered event, not only on open', () => {
+    const script = scriptOf(page);
+    expect(script).toMatch(
+      /addEventListener\('batch', function \(event\) \{\s+connectionAlive\(\);/,
+    );
+    expect(script).toMatch(
+      /addEventListener\('state', function \(event\) \{\s+connectionAlive\(\);/,
+    );
+  });
+
+  it('enters reconnecting only from the stream error, never from a timer', () => {
+    const script = scriptOf(page);
+    const live = script.slice(script.indexOf('var CHIPS'));
+    expect(live.match(/reconnecting = true/g)).toHaveLength(1);
+    expect(live).not.toMatch(/setTimeout|setInterval/);
+  });
+
+  it('cleans a log line for display after stripping ANSI', () => {
+    expect(scriptOf(page)).toContain('cleanLine(stripAnsi(lines[i]))');
+  });
+
+  it('offers a real split toggle that starts unpressed and reports its state', () => {
+    expect(page).toContain(
+      '<button type="button" class="toggle" id="split" aria-pressed="false">Split channels</button>',
+    );
+  });
+
+  it('touches storage only inside try, because storage can throw', () => {
+    const uses = CHART_CLIENT.split('localStorage.').slice(1);
+    expect(uses).toHaveLength(2);
+    for (const part of CHART_CLIENT.split('localStorage.').slice(0, -1)) {
+      expect(
+        part.trimEnd().endsWith('try {\n      return') || part.trimEnd().endsWith('try {'),
+      ).toBe(true);
+    }
   });
 
   it('makes the window selector real buttons with pressed state', () => {

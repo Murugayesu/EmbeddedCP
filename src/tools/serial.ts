@@ -21,13 +21,26 @@ import type {
   SessionInfo,
 } from '../core/serial/types.js';
 import { type UsbLink, usbLink } from '../core/serial/usb-ids.js';
-import { MAX_RECORD_CAPACITY, type TelemetryHub } from '../core/telemetry/index.js';
+import {
+  MAX_RECORD_CAPACITY,
+  type RecordingStatus,
+  type TelemetryHub,
+  type TelemetryRecorders,
+} from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
+import {
+  RECORD_TO,
+  recordingSentence,
+  requireRecorders,
+  resolveRecordTo,
+  SECRETS_WARNING,
+} from './recording.js';
 
 export interface SerialToolDeps {
   sessions: SerialSessionManager;
   config: Config;
   telemetry?: TelemetryHub;
+  recorders?: TelemetryRecorders;
   /** Used to read the port's USB identity, which decides whether opening resets the board. */
   enumerator?: Pick<SerialPortEnumerator, 'list'>;
 }
@@ -47,11 +60,16 @@ interface OpenData {
     dtr?: boolean;
     rts?: boolean;
     telemetry?: boolean;
+    /** The folder a recording would go to. Nothing is created by a dry run. */
+    recordTo?: string;
     telemetryCapacity?: number;
     resetLikely: boolean | 'unknown';
     resetReason: string;
   };
   telemetry?: boolean;
+  recording?: RecordingStatus;
+  /** The session is open but its recording could not start: it is not closed, so the id is not lost. */
+  recordingError?: string;
 }
 
 interface WriteData {
@@ -81,8 +99,13 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       'resets most Arduino and ESP32 boards: expect the log to start at a fresh boot. dtr: false ' +
       'only helps on boards behind a USB-to-UART bridge. It does not avoid a reset on ' +
       'USB-Serial-JTAG (ESP32-C3/S3/C6/H2) or native USB CDC boards. The result says whether a ' +
-      'reset is likely.',
+      'reset is likely. With telemetry: true, recordTo also saves every sample and line to a CSV ' +
+      `and a report. ${SECRETS_WARNING}`,
     destructive: 'normal',
+    // Opening is the usual `normal` action; only recordTo, which writes files, is gated as `local`.
+    tierForCall: (args) => (args.recordTo !== undefined ? 'local' : 'normal'),
+    confirmHint:
+      'Opening a port can reset the board, and recordTo writes a CSV and a report into that folder.',
     input: z.object({
       port: z
         .string()
@@ -107,6 +130,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           'Start parsing numeric telemetry from the first line, so boot-time samples are not ' +
             'missed. Use telemetry_start to force a parser or name channels.',
         ),
+      recordTo: RECORD_TO,
       telemetryCapacity: z
         .number()
         .int()
@@ -122,6 +146,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         const plan = data.dryRun;
         return [
           `Would open ${plan.port} at ${plan.baud} baud. Nothing was opened.`,
+          ...(plan.recordTo ? [`Would record to ${plan.recordTo}. Nothing was created.`] : []),
           ...(plan.resetLikely === false ? [] : [plan.resetReason]),
         ].join('\n');
       }
@@ -133,6 +158,8 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         ...(data.telemetry
           ? ['Telemetry is running. Read samples with telemetry_read using the same sessionId.']
           : []),
+        ...(data.recording ? [recordingSentence(data.recording)] : []),
+        ...(data.recordingError ? [`WARNING: ${data.recordingError}`] : []),
         ...(data.resetLikely !== false && data.resetReason ? [data.resetReason] : []),
       ].join('\n');
     },
@@ -162,6 +189,19 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           },
         );
       }
+      if (args.recordTo !== undefined && args.telemetry !== true) {
+        throw new EmbeddedError('INVALID_ARGUMENT', 'recordTo needs telemetry: true.', {
+          remediation: [
+            'Call serial_open again with telemetry: true and recordTo, or open without recordTo.',
+          ],
+        });
+      }
+      // Checked before the port is touched, so a bad folder cannot leave a session the model never hears about.
+      let recordDir: string | undefined;
+      if (args.recordTo !== undefined) {
+        requireRecorders(deps.recorders);
+        recordDir = await resolveRecordTo(args.recordTo, deps.config);
+      }
       const baud = args.baud ?? deps.config.defaults.baud;
       // Before the open: a native USB board can leave the bus when it resets, and
       // a lookup afterwards would then miss it.
@@ -176,6 +216,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
         if (args.dtr !== undefined) plan.dtr = args.dtr;
         if (args.rts !== undefined) plan.rts = args.rts;
         if (args.telemetry === true) plan.telemetry = true;
+        if (recordDir !== undefined) plan.recordTo = recordDir;
         if (args.telemetryCapacity !== undefined) plan.telemetryCapacity = args.telemetryCapacity;
         return { dryRun: plan };
       }
@@ -187,7 +228,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       if (args.encoding !== undefined) options.encoding = args.encoding;
       if (args.label !== undefined) options.label = args.label;
       const session = await deps.sessions.open(port, options);
-      // No await may sit between open and start, or a data event could land
+      // No await may sit between open, start and the recording, or a data event could land
       // before the parser is attached and the first line would be lost.
       if (args.telemetry === true && deps.telemetry) {
         deps.telemetry.start(
@@ -195,12 +236,20 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           args.telemetryCapacity === undefined ? {} : { capacity: args.telemetryCapacity },
         );
       }
-      return {
+      const result: OpenData = {
         session,
         ...(args.telemetry === true ? { telemetry: true } : {}),
         resetLikely: risk.resetLikely,
         resetReason: risk.reason,
       };
+      if (recordDir !== undefined && deps.recorders) {
+        try {
+          result.recording = await deps.recorders.start(session.sessionId, recordDir);
+        } catch (err) {
+          result.recordingError = `Recording could not start: ${err instanceof Error ? err.message : String(err)}`;
+        }
+      }
+      return result;
     },
   });
 
