@@ -152,6 +152,13 @@ function assertOneTarget(args: { port?: string | undefined; drive?: string | und
   });
 }
 
+/** Kept apart from the paths so a caller copies a bare path into `drive`. */
+function describeBoards(volumes: CircuitPyVolume[]): string {
+  return volumes
+    .map((v) => `${v.path} is ${v.boardId ?? 'a board whose type is unknown'}`)
+    .join('; ');
+}
+
 function namedVolume(volumes: CircuitPyVolume[], wanted: string): CircuitPyVolume {
   const match = volumes.find((v) => v.path.toLowerCase() === wanted.toLowerCase());
   if (match) return match;
@@ -193,7 +200,11 @@ export async function readVolume(
       'PORT_AMBIGUOUS',
       `${volumes.length} CircuitPython drives are mounted.`,
       {
-        remediation: [`Pass one of these as \`drive\`: ${volumes.map((v) => v.path).join(', ')}`],
+        remediation: [
+          `Pass one of these as \`drive\`: ${volumes.map((v) => v.path).join(', ')}`,
+          `${describeBoards(volumes)}.`,
+          'Ask which board is meant: two boards mount under different names, and neither is preferred.',
+        ],
         details: { volumes: volumes.map((v) => v.path) },
       },
     );

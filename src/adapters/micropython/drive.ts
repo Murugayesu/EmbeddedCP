@@ -102,15 +102,78 @@ function userName(os: OsInfo): string {
   return os.env.USER ?? os.env.LOGNAME ?? os.path.basename(os.homeDir);
 }
 
-/** Paths where a CircuitPython volume could be, without touching the disk. */
+/**
+ * Mount points a CircuitPython volume could have under its plain label, without
+ * touching the disk. A second board gets a different name, found by `volumeParents`.
+ */
 export function volumeCandidates(os: OsInfo): string[] {
   if (os.platform === 'win32') {
     // A and B are floppy letters that block when probed; C is the system disk.
     return [...'DEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`);
   }
-  if (os.platform === 'darwin') return ['/Volumes/CIRCUITPY'];
+  return volumeParents(os).map((parent) => os.path.join(parent, 'CIRCUITPY'));
+}
+
+/** Directories whose children are mounted volumes. Empty on Windows, which has drive letters. */
+export function volumeParents(os: OsInfo): string[] {
+  if (os.platform === 'win32') return [];
+  if (os.platform === 'darwin') return ['/Volumes'];
   const user = userName(os);
-  return [`/media/${user}/CIRCUITPY`, `/run/media/${user}/CIRCUITPY`];
+  return [`/media/${user}`, `/run/media/${user}`];
+}
+
+/**
+ * The plain label, or the label with the suffix a file manager adds when the name
+ * is taken: macOS appends " 1", " 2" (as in `/Volumes/CIRCUITPY 1`), and udisks on
+ * Linux appends the digit with no space (`CIRCUITPY1`). [R] Both spellings are from
+ * documentation and forum reports; no second board has been mounted here. One
+ * pattern accepts either, since a wrong guess about the spelling would hide a drive.
+ */
+const POSIX_LABEL = /^CIRCUITPY(?: ?(\d+))?$/;
+
+/**
+ * Orders mounts as the OS numbered them: the plain label, then 1, 2, 3, and for
+ * equal numbers the parent directory's position. Listing a directory returns
+ * entries in no promised order, and the order decides what a message says first.
+ */
+function volumeOrder(os: OsInfo, parents: string[], root: string): [number, number] {
+  const name = os.path.basename(root);
+  const suffix = POSIX_LABEL.exec(name)?.[1];
+  const parent = parents.indexOf(os.path.dirname(root));
+  return [suffix === undefined ? 0 : Number(suffix), parent];
+}
+
+/**
+ * Mounts of CircuitPython drives on macOS and Linux, found by listing the parent
+ * directory instead of probing `CIRCUITPY 1` … `CIRCUITPY N`. Listing has no bound
+ * to choose (any N is a guess that silently hides board N+1), and it reads only
+ * names, so it cannot hang on another mount the way a probe of a dead path can.
+ * A failed listing falls back to the plain label, which is the common case.
+ */
+async function posixRoots(os: OsInfo, options: DriveOptions): Promise<string[]> {
+  const parents = volumeParents(os);
+  const listed = await Promise.all(
+    parents.map(async (parent) => {
+      try {
+        const entries = await withDeadline(
+          options.io.readdir(parent),
+          options.probeTimeoutMs,
+          parent,
+        );
+        return entries
+          .filter((e) => POSIX_LABEL.test(e.name))
+          .map((e) => os.path.join(parent, e.name));
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const roots = [...new Set([...volumeCandidates(os), ...listed.flat()])];
+  return roots.sort((a, b) => {
+    const [na, pa] = volumeOrder(os, parents, a);
+    const [nb, pb] = volumeOrder(os, parents, b);
+    return na - nb || pa - pb || a.localeCompare(b);
+  });
 }
 
 export function parseBootOut(text: string): Omit<CircuitPyVolume, 'path'> | undefined {
@@ -148,7 +211,10 @@ export async function detectVolumes(
   os: OsInfo,
   options: DriveOptions = DEFAULT_DRIVE_OPTIONS,
 ): Promise<CircuitPyVolume[]> {
-  const found = await Promise.all(volumeCandidates(os).map((root) => probe(os, root, options)));
+  // Windows needs no equivalent: every letter is probed by boot_out.txt, so two
+  // boards that share the label CIRCUITPY at E: and F: are both found, in letter order.
+  const roots = os.platform === 'win32' ? volumeCandidates(os) : await posixRoots(os, options);
+  const found = await Promise.all(roots.map((root) => probe(os, root, options)));
   return found.filter((v): v is CircuitPyVolume => v !== undefined);
 }
 
