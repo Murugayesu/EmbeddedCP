@@ -22,13 +22,14 @@ import {
   findBootApp0,
   firehoseChecksum,
   firehoseMissing,
+  identityForFqbn,
   identityProblem,
   mpyFirmwareGate,
   probeSerial,
   readHilEnv,
+  recordingSampleRows,
   reliesOnBridge,
   secondBoardGate,
-  secondBoardIdentity,
   tallyFirehose,
   UNO_BOARD,
   UNO_FQBN,
@@ -61,6 +62,45 @@ describe('boardGate', () => {
   it('needs an exact FQBN, because a menu option changes the board', () => {
     const near = env({ port: 'COM5', fqbn: `${XIAO_FQBN}:CDCOnBoot=cdc` });
     expect(boardGate(near, XIAO_FQBN)).toBeDefined();
+  });
+});
+
+describe('boardGate with several boards', () => {
+  const both = [XIAO_FQBN, UNO_FQBN];
+
+  it('lets either through', () => {
+    expect(boardGate(env({ port: 'COM5', fqbn: XIAO_FQBN }), both)).toBeUndefined();
+    expect(boardGate(env({ port: 'COM5', fqbn: UNO_FQBN }), both)).toBeUndefined();
+  });
+
+  it('names both when it refuses, and refuses anything else', () => {
+    const reason = boardGate(env({ port: 'COM5', fqbn: 'arduino:avr:mega' }), both);
+    expect(reason).toContain(`${XIAO_FQBN} or ${UNO_FQBN}`);
+    expect(boardGate(env({ port: 'COM5' }), both)).toContain('not set');
+    expect(boardGate(env({ fqbn: UNO_FQBN }), both)).toContain('EMBEDDED_MCP_HIL_PORT');
+  });
+});
+
+describe('recordingSampleRows', () => {
+  // As recorder.ts writes it: a padded header, then samples and text in one table.
+  const header = `t_ms,text,a0,a1,up,${' '.repeat(40)}\n`;
+
+  it('counts samples, not the header or the text lines', () => {
+    const csv =
+      `${header}1000,,861,491,0.1\n` +
+      '1100,Sensor warm-up complete\n' +
+      '1200,,855,535,0.2\n' +
+      '1300,"a, b"\n';
+    expect(recordingSampleRows(csv)).toEqual(['1000,,861,491,0.1', '1200,,855,535,0.2']);
+  });
+
+  it('keeps a sample whose readings are empty cells', () => {
+    expect(recordingSampleRows(`${header}1000,,,491,\n`)).toHaveLength(1);
+  });
+
+  it('finds nothing in a recording with no samples', () => {
+    expect(recordingSampleRows(header)).toEqual([]);
+    expect(recordingSampleRows('')).toEqual([]);
   });
 });
 
@@ -123,12 +163,12 @@ describe('identityProblem', () => {
 });
 
 describe('boards a suite can verify', () => {
-  it('accepts only the XIAO and the UNO as a second board', () => {
-    expect(secondBoardIdentity(XIAO_FQBN)).toBe(XIAO_BOARD);
-    expect(secondBoardIdentity(UNO_FQBN)).toBe(UNO_BOARD);
-    expect(secondBoardIdentity('arduino:avr:mega')).toBeUndefined();
-    expect(secondBoardIdentity('esp32:esp32:esp32s3')).toBeUndefined();
-    expect(secondBoardIdentity('')).toBeUndefined();
+  it('accepts only the XIAO and the UNO', () => {
+    expect(identityForFqbn(XIAO_FQBN)).toBe(XIAO_BOARD);
+    expect(identityForFqbn(UNO_FQBN)).toBe(UNO_BOARD);
+    expect(identityForFqbn('arduino:avr:mega')).toBeUndefined();
+    expect(identityForFqbn('esp32:esp32:esp32s3')).toBeUndefined();
+    expect(identityForFqbn('')).toBeUndefined();
   });
 
   it('keys the echo suite off the FQBN and refuses what it cannot check', () => {
@@ -276,7 +316,12 @@ describe('the suites themselves', () => {
   );
 
   it('finds the three campaign suites', () => {
-    expect(suites.sort()).toEqual(['uno-r3.hil.ts', 'xiao-c3-adapters.hil.ts', 'xiao-c3.hil.ts']);
+    expect(suites.sort()).toEqual([
+      'telemetry.hil.ts',
+      'uno-r3.hil.ts',
+      'xiao-c3-adapters.hil.ts',
+      'xiao-c3.hil.ts',
+    ]);
   });
 
   /** The body of a suite's beforeAll, which is all that runs before the first step. */
@@ -307,12 +352,31 @@ describe('the suites themselves', () => {
     },
   );
 
-  it('holds the second board to an identity before the UNO suite writes to it', () => {
-    const source = readFileSync(path.join(hilDir, 'uno-r3.hil.ts'), 'utf8');
+  it.each(['uno-r3.hil.ts', 'telemetry.hil.ts'])(
+    '%s holds the second board to an identity before writing to it',
+    (name) => {
+      const source = readFileSync(path.join(hilDir, name), 'utf8');
+      expect(beforeAllOf(source)).toContain('await requireSecondBoard(bench.server, env);');
+      expect(source).toMatch(/if \(!secondVerified\) skip\(/);
+    },
+  );
+
+  it('checks the telemetry suite against whichever board it was given', () => {
+    const source = readFileSync(path.join(hilDir, 'telemetry.hil.ts'), 'utf8');
+    expect(source).toContain('const gate = boardGate(env, [XIAO_FQBN, UNO_FQBN]);');
     const body = beforeAllOf(source);
-    expect(body).toContain('secondBoardIdentity(env.fqbn2)');
-    expect(body).toContain('await requireBoard(bench.server, env.port2, identity);');
-    expect(source).toMatch(/if \(!secondVerified\) skip\(/);
+    expect(body).toContain('await requireBoard(bench.server, env.port, board);');
+    // A XIAO's USB id is shared across the ESP32 family, so it needs the chip check too.
+    const target = body.indexOf("await requireEspTarget(bench.server, env.port, 'esp32c3');");
+    expect(target).toBeGreaterThan(body.indexOf('await requireBoard('));
+  });
+
+  it('keeps the telemetry suite to one sketch upload per board, and no other write', () => {
+    const source = readFileSync(path.join(hilDir, 'telemetry.hil.ts'), 'utf8');
+    // One helper, called once for each board.
+    expect(source.match(/'arduino_upload'/g)).toHaveLength(1);
+    expect(source.match(/await upload\(/g)).toHaveLength(2);
+    expect(source).not.toMatch(/'(esp_flash|esp_erase_flash|pio_upload|mpy_put)'/);
   });
 
   it('restores through the ROM loader, and only ever expects the erase to be refused', () => {
