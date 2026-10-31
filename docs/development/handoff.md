@@ -132,7 +132,8 @@ findings are listed here with what was done about them.
 | Date | Branch | Result |
 | --- | --- | --- |
 | 1 Nov, before the rule | `compat/cross-os` (2 rounds), `feat/telemetry-capture`, `fix/serial-hardware-findings`, `fix/ring-crlf-boundary`, `fix/esp-probe-hardware-findings` | merged without a separate review; a retroactive review of `main...release/v0.1.0` is running (2 Nov) and its findings will be recorded here |
-| 2 Nov | `feat/telemetry-dashboard` | review running; merge waits for it |
+| 2 Nov | `feat/telemetry-dashboard` (e559393) | 0 critical, 0 high, 1 medium (token in the browser launcher's argv on shared Linux hosts), 3 low (unbounded SSE clients, snapshot without a `max`, raw error echo). Loopback bind, Host check, nonce CSP, textContent-only rendering and cmd.exe allowlist found sound. All four fixed on the branch before merge (one-shot launch URL, 16-stream cap, snapshot `max`, fixed error body). |
+| 2 Nov | `fix/esp-probe-round2`, `compat/cross-os` round 3 | reviews running |
 
 ## Next steps, in order
 
