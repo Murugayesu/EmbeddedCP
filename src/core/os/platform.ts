@@ -126,6 +126,16 @@ export function cacheDir(os: OsInfo): string {
 }
 
 /**
+ * The directory the person chose, when it can be used. A relative path would mean a
+ * different place to each process, depending on where it was started, so two
+ * servers would not see each other's locks. It is treated as not set.
+ */
+export function lockDirOverride(os: OsInfo): string | undefined {
+  const chosen = os.env.EMBEDDED_MCP_LOCK_DIR;
+  return chosen && os.path.isAbsolute(chosen) ? chosen : undefined;
+}
+
+/**
  * Directory holding cross-process port lock files.
  *
  * Every process of one user must arrive at the same directory or the locks
@@ -143,7 +153,8 @@ export function cacheDir(os: OsInfo): string {
  * not see each other's locks; the kernel's exclusive open still protects the device.
  */
 export function lockDir(os: OsInfo): string {
-  if (os.env.EMBEDDED_MCP_LOCK_DIR) return os.env.EMBEDDED_MCP_LOCK_DIR;
+  const chosen = lockDirOverride(os);
+  if (chosen) return chosen;
   if (os.platform === 'win32') return os.path.join(os.tmpDir, 'embedded-mcp', 'locks');
   return os.path.join('/tmp', `embedded-mcp-${userKey(os)}`, 'locks');
 }

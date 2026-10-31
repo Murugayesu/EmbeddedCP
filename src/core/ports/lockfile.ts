@@ -32,7 +32,7 @@
  * claim is not allowed to block this one.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -40,7 +40,7 @@ import os from 'node:os';
 import { EmbeddedError } from '../errors.js';
 import type { Logger } from '../logging.js';
 import type { OsInfo } from '../os/platform.js';
-import { lockDir } from '../os/platform.js';
+import { lockDir, lockDirOverride } from '../os/platform.js';
 import { resolvedPortKey } from '../os/port-identity.js';
 import type { LockHolder, PortPurpose } from './types.js';
 
@@ -109,7 +109,7 @@ export class PortLockFiles {
     const dir = options.dir ?? lockDir(info);
     // The server passes the resolved default as `dir`, so equality with
     // `lockDir` is the only way to tell it from a directory the person chose.
-    const chosen = Boolean(info.env.EMBEDDED_MCP_LOCK_DIR) || dir !== lockDir(info);
+    const chosen = lockDirOverride(info) !== undefined || dir !== lockDir(info);
     const checked = info.platform !== 'win32';
     // Only the fallback when the primary is refused: a server started by an MCP
     // host has no XDG_RUNTIME_DIR, so it cannot be the primary without splitting
@@ -162,17 +162,14 @@ export class PortLockFiles {
       if (placed === 'created') return this.remember(key, canonical, holder);
 
       const existing = await this.inspect(canonical);
-      if (existing && !existing.stale) throw externalBusy(key, existing.holder);
+      if (!existing) continue;
+      if (!existing.stale) throw externalBusy(key, existing.holder);
       this.options.logger.debug('breaking a stale port lock', {
         key,
-        pid: existing?.holder.pid,
+        pid: existing.holder.pid,
       });
       const path = this.pathFor(canonical);
-      const broken = await fs.rm(path, { force: true }).then(
-        () => true,
-        () => false,
-      );
-      if (broken) continue;
+      if (await this.breakStale(path, existing.holder)) continue;
       // Another user's file in a sticky directory. Its owner is gone, so there
       // is nobody to collide with, and refusing would strand the board.
       this.options.logger.warn('a stale port lock cannot be removed', { key, path });
@@ -247,6 +244,31 @@ export class PortLockFiles {
   private canonical(key: string): Promise<string> {
     if (!key.startsWith('/dev/')) return Promise.resolve(key);
     return resolvedPortKey(key, { os: this.options.os, fs: { realpath: this.realpath } });
+  }
+
+  /**
+   * Removes the file judged stale, and only that file. Another process can replace
+   * it after it was inspected, and an unconditional remove would delete that live
+   * lock and leave two owners of one port. Moving it aside first is atomic, so what
+   * was taken can be looked at while nothing else can reach it, and put back if it
+   * turns out to be the newer lock. Resolves false when the file cannot be moved.
+   */
+  private async breakStale(path: string, judged: LockHolder): Promise<boolean> {
+    const aside = `${path}.${this.pid}.${randomBytes(4).toString('hex')}.stale`;
+    try {
+      await fs.rename(path, aside);
+    } catch (err) {
+      return (err as NodeJS.ErrnoException).code === 'ENOENT';
+    }
+    const moved = await readLockFile(aside);
+    const holder = moved ? parseHolder(moved.text) : undefined;
+    const same = holder
+      ? holder.pid === judged.pid && holder.since === judged.since
+      : judged.pid === 0;
+    // `link` rather than `rename`: a third process may have taken the path by now.
+    if (!same) await fs.link(aside, path).catch(() => undefined);
+    await fs.rm(aside, { force: true }).catch(() => undefined);
+    return true;
   }
 
   /** A link may no longer resolve by release time, so the held entry is what counts. */

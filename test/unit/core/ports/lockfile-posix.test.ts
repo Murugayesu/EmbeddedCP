@@ -10,6 +10,7 @@
  * observed.
  */
 
+import { writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import nodeOs from 'node:os';
 import path from 'node:path';
@@ -328,7 +329,7 @@ describe('a stale lock that cannot be removed', () => {
     const dead: LockHolder = { pid: 4242, purpose: 'flash', since: Date.now() };
     await fs.writeFile(locks.pathFor(key), JSON.stringify(dead), 'utf8');
 
-    vi.spyOn(fs, 'rm').mockRejectedValueOnce(
+    vi.spyOn(fs, 'rename').mockRejectedValueOnce(
       Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }),
     );
     const lock = await locks.acquire(key, 'monitor');
@@ -336,6 +337,51 @@ describe('a stale lock that cannot be removed', () => {
     // Nothing of ours was written, so the release must leave that file alone.
     await lock.release();
     await expect(fs.readFile(locks.pathFor(key), 'utf8')).resolves.toContain('4242');
+  });
+});
+
+describe('a stale lock replaced while it is being broken', () => {
+  const key = 'dev:ttyusb0';
+  // Dated after boot, so only `isAlive` can call it stale: that is where B's lock lands.
+  const dead: LockHolder = { pid: 4242, purpose: 'flash', since: Date.now() };
+  const live: LockHolder = { pid: 5150, purpose: 'monitor', since: Date.now() + 1 };
+
+  /** Process A judges the file stale, and process B's lock lands before A acts on it. */
+  async function replacedDuringInspection() {
+    const dir = await makeDir();
+    let replaced = false;
+    const locks = makeLocks(dir, {
+      isAlive: (pid) => {
+        if (pid === dead.pid && !replaced) {
+          replaced = true;
+          writeFileSync(locks.pathFor(key), JSON.stringify(live));
+          return false;
+        }
+        return pid === live.pid;
+      },
+    });
+    await fs.writeFile(locks.pathFor(key), JSON.stringify(dead), 'utf8');
+    return { dir, locks };
+  }
+
+  it('leaves the live lock in place, and refuses, so one port has one owner', async () => {
+    const { locks } = await replacedDuringInspection();
+    await expect(locks.acquire(key, 'flash')).rejects.toMatchObject({ code: 'PORT_BUSY_EXTERNAL' });
+    await expect(fs.readFile(locks.pathFor(key), 'utf8')).resolves.toContain('5150');
+  });
+
+  it('leaves nothing behind in the lock directory', async () => {
+    const { dir, locks } = await replacedDuringInspection();
+    await locks.acquire(key, 'flash').catch(() => undefined);
+    expect(await fs.readdir(dir)).toEqual([path.basename(locks.pathFor(key))]);
+  });
+
+  it('still breaks a lock that really is stale', async () => {
+    const locks = makeLocks(await makeDir(), { isAlive: () => false });
+    await fs.writeFile(locks.pathFor(key), JSON.stringify(dead), 'utf8');
+    const lock = await locks.acquire(key, 'flash');
+    expect(lock.path).toBe(locks.pathFor(key));
+    await lock.release();
   });
 });
 

@@ -7,6 +7,7 @@ import {
   currentOsInfo,
   isBatchScript,
   lockDir,
+  lockDirOverride,
   parsePathExt,
 } from '../../../../src/core/os/platform.js';
 
@@ -50,6 +51,12 @@ describe('platform directories', () => {
     const os = buildOsInfo('darwin', { homeDir: '/Users/dev', env: {} });
     expect(configDir(os)).toBe('/Users/dev/.config/embedded-mcp');
     expect(cacheDir(os)).toBe('/Users/dev/Library/Caches/embedded-mcp');
+  });
+
+  it('ignores a relative lock directory, which would differ between processes', () => {
+    const os = buildOsInfo('linux', { uid: 1000, env: { EMBEDDED_MCP_LOCK_DIR: 'locks' } });
+    expect(lockDirOverride(os)).toBeUndefined();
+    expect(lockDir(os)).toBe('/tmp/embedded-mcp-1000/locks');
   });
 
   it('lets the lock directory be overridden so two hosts can share it', () => {
