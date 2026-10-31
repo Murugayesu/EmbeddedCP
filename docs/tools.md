@@ -39,7 +39,7 @@ tool, and the exceptions.
 
 | Tool | Tier | What it does |
 | --- | --- | --- |
-| `serial_open` | `normal` | Opens a buffered session on a port and returns its id. Opening asserts DTR, which resets most Arduino and ESP32 boards. `dtr: false` avoids that only on boards behind a USB-to-UART bridge: on USB-Serial-JTAG chips such as the ESP32-C3, and on native USB boards, the host's open can reset the board anyway. `resetLikely` in the result is `true`, `false` or `"unknown"`, and `resetReason` says why. Pass `telemetry: true` to start parsing numeric telemetry from the first line. |
+| `serial_open` | `normal` | Opens a buffered session on a port and returns its id. Opening asserts DTR, which resets most Arduino and ESP32 boards. `dtr: false` avoids that only on boards behind a USB-to-UART bridge: on USB-Serial-JTAG chips such as the ESP32-C3, and on native USB boards, the host's open can reset the board anyway. `resetLikely` in the result is `true`, `false` or `"unknown"`, and `resetReason` says why. Pass `telemetry: true` to start parsing numeric telemetry from the first line, and `telemetryCapacity` to set how many records it retains. |
 | `serial_read` | `none` | Returns output since a cursor. Can wait, or stop when a line matches a pattern. |
 | `serial_write` | `normal` | Sends text or hex bytes to an open session. |
 | `serial_close` | `none` | Closes a session and frees the port. Buffered output stays readable for a while. |
@@ -49,12 +49,14 @@ tool, and the exceptions.
 
 | Tool | Tier | What it does |
 | --- | --- | --- |
-| `telemetry_start` | `none` | Starts turning an open session's numeric lines into channels. Parsing starts now and does not backfill. Can force a parser or name the channels. |
-| `telemetry_read` | `none` | Returns samples since a cursor, with per-channel last, min and max. Can wait for new samples or lines, downsample, and page through a long run. `sinceSample` and `maxSamples` count samples and text lines together. |
-| `telemetry_stop` | `none` | Stops parsing. The buffer stays readable and exportable. |
+| `telemetry_start` | `none` | Starts turning an open session's numeric lines into channels. Parsing starts now and does not backfill. Can force a parser, name the channels, or set `capacity`. |
+| `telemetry_read` | `none` | Returns samples since a cursor, with per-channel last, min and max. Can wait for new samples or lines, downsample, and page through a long run. `sinceSample` and `maxSamples` count samples and text lines together. Reports `capacity`, and `windowStartT` and `windowEndT`, the arrival times of the oldest and newest records retained. |
+| `telemetry_stop` | `none` | Stops parsing. The buffer stays readable and exportable unless `release: true` frees it. |
 | `telemetry_export` | `local` | Writes the retained samples to a `.csv` file inside a project directory. Refuses to overwrite an existing file. |
 
 Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A sketch that prints one reading per line, such as `temp:21` then `hum:40`, is recognised once that order repeats, for orders of up to 8 lines (a two-line order needs three passes), and each pass becomes one sample with `null` for any label it missed. A new label joins the order while there is room. Labels that do not repeat in order stay log lines. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
+
+A session retains 10,000 records by default, and `capacity` can raise that to 1,000,000. Samples and text lines share it, and the oldest go first. Retained line text is also capped, at 128 bytes per record of capacity up to 64 MiB, so a chatty board loses old lines sooner rather than using more memory. A full buffer of a million three-channel records holds a server process under 200 MB. Memory grows as records arrive, so a large capacity costs little until it fills. A smaller capacity keeps the newest records, and cursors stay valid across a change.
 
 ## Telemetry dashboard
 
