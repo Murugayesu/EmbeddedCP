@@ -357,7 +357,8 @@ running the `AnalogTelemetry` sketch at 10 Hz.
 - `recordTo` for 40 seconds on each board, giving 400 and 393 samples. Both HTML reports showed the
   right details, chart, table and log in headless Chrome.
 - `recordTo` for 11 minutes on the XIAO with nobody reading, giving 6,597 samples. The session was
-  still open past the ten-minute idle window, and `telemetry_stop` wrote the CSV and the report.
+  still open past the ten-minute idle window, and `telemetry_stop` wrote the CSV and the report. The
+  report showed the full run in headless Chrome.
 
 **With scripted serial bytes through the real session manager, parser and server:** everything else
 in this guide. That includes reports opened from `file://` in headless Chrome 156 and Edge 148 with
@@ -365,7 +366,8 @@ no console or content security policy errors, panels, units and Split channels o
 Chrome, a board going quiet ending its recording, and a
 250,000-sample run.
 
-**`[R]`, read but not run:**
+**`[R]`, read but not run.** [Windows verification](development/windows-verification.md) has the
+steps to check these on Windows:
 
 - A recording longer than 11 minutes on a real board.
 - Safari, and any browser other than Chrome and Edge. Chrome and Edge ran headless only.
