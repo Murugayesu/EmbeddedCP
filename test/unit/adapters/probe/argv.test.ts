@@ -13,9 +13,11 @@ import {
   assertSpeed,
   downloadArgv,
   infoArgv,
+  isSelector,
   listArgv,
   resetArgv,
   resolveAddress,
+  selectorSerial,
 } from '../../../../src/adapters/probe/argv.js';
 import { isEmbeddedError } from '../../../../src/core/errors.js';
 
@@ -62,6 +64,7 @@ describe('values that reach an argument', () => {
     expect(code(() => assertSerial('ABC 123'))).toBe('INVALID_ARGUMENT');
     expect(code(() => assertSerial('ABC;exit'))).toBe('INVALID_ARGUMENT');
     expect(assertSerial('066BFF4855')).toBe('066BFF4855');
+    expect(code(() => assertSerial(':aa'))).toBe('INVALID_ARGUMENT');
   });
 
   it('bounds the speed', () => {
@@ -206,5 +209,34 @@ describe('probe-rs argument vectors', () => {
     expect(code(() => infoArgv({ chip: '--chip-erase' }))).toBe('INVALID_ARGUMENT');
     expect(code(() => infoArgv({ selector: '--allow-erase-all' }))).toBe('INVALID_ARGUMENT');
     expect(code(() => infoArgv({ speedKHz: -1 }))).toBe('INVALID_ARGUMENT');
+  });
+});
+
+describe('a MAC-formatted serial, as probe-rs prints for Espressif USB-JTAG', () => {
+  const MAC = '11:22:33:44:55:66';
+
+  it('is a serial, not a selector', () => {
+    expect(assertSerial(MAC)).toBe(MAC);
+    expect(isSelector(MAC)).toBe(false);
+  });
+
+  it('keeps a selector built from it whole, with the MAC as the serial', () => {
+    const selector = `303a:1001:${MAC}`;
+    expect(assertSelector(selector)).toBe(selector);
+    expect(selectorSerial(selector)).toBe(MAC);
+    expect(selectorSerial(`303a:1001-1:${MAC}`)).toBe(MAC);
+    expect(selectorSerial('303a:1001')).toBeUndefined();
+  });
+
+  it('is passed to probe-rs as one argv element', () => {
+    const selector = `303a:1001:${MAC}`;
+    expect(infoArgv({ selector })).toEqual(['info', '--probe', selector, '--non-interactive']);
+    expect(resetArgv({ selector })).toEqual(['reset', '--probe', selector, '--non-interactive']);
+  });
+
+  it('still refuses what could be a flag or a second word', () => {
+    expect(code(() => assertSerial(`${MAC} x`))).toBe('INVALID_ARGUMENT');
+    expect(code(() => assertSerial(`${MAC};x`))).toBe('INVALID_ARGUMENT');
+    expect(code(() => assertSelector(`303a:1001:${MAC} x`))).toBe('INVALID_ARGUMENT');
   });
 });

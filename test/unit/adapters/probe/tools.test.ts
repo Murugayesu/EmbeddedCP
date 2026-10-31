@@ -680,3 +680,52 @@ describe('a probe nobody named', () => {
     },
   );
 });
+
+describe('a probe whose serial is a MAC address', () => {
+  const MAC_LISTING = () => baseRunner(probeRsFixture('list-esp-usb-jtag-mac.synthetic.txt'));
+  const SELECTOR = '303a:1001:11:22:33:44:55:66';
+
+  it('probe_list reports a selector that probe_info and probe_reset accept back', async () => {
+    const h = harness({ runner: MAC_LISTING() });
+    const listed = await call(h, 'probe_list');
+    const probes = (listed.envelope.data?.probes ?? []) as Array<{ selector: string }>;
+    const reported = probes[0]?.selector;
+    expect(reported).toBe(SELECTOR);
+
+    const runner = MAC_LISTING()
+      .on('probe-rs', ['info'])
+      .reply({ stdout: probeRsFixture('info-detected.synthetic.txt') })
+      .on('probe-rs', ['reset'])
+      .reply({ stdout: '' });
+    const h2 = harness({ runner });
+    const info = await call(h2, 'probe_info', { probe: reported });
+    const reset = await call(h2, 'probe_reset', { probe: reported });
+    expect(info.envelope.error).toBeUndefined();
+    expect(reset.envelope.error).toBeUndefined();
+    expect(toolCalls(h2, 'probe-rs')).toContainEqual([
+      'info',
+      '--probe',
+      SELECTOR,
+      '--non-interactive',
+    ]);
+    expect(toolCalls(h2, 'probe-rs')).toContainEqual([
+      'reset',
+      '--probe',
+      SELECTOR,
+      '--non-interactive',
+    ]);
+  });
+
+  it('is found by its bare serial too, and the whole selector is what reaches probe-rs', async () => {
+    const runner = MAC_LISTING().on('probe-rs', ['reset']).reply({ stdout: '' });
+    const h = harness({ runner });
+    const { envelope } = await call(h, 'probe_reset', { probe: '11:22:33:44:55:66' });
+    expect(envelope.error).toBeUndefined();
+    expect(toolCalls(h, 'probe-rs')).toContainEqual([
+      'reset',
+      '--probe',
+      SELECTOR,
+      '--non-interactive',
+    ]);
+  });
+});

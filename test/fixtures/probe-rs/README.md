@@ -27,3 +27,8 @@ without naming the probe.
 There is no JSON mode. `--format` was renamed `--binary-format` in 0.27 and selects
 the image format, not the output format, and `list`, `info`, `download` and `reset`
 print text.
+
+`source-2026-10/any/list-esp-usb-jtag-mac.synthetic.txt` is synthetic: the line shape of
+`list-one-stlink.synthetic.txt` with the MAC-formatted serial that probe-rs 0.32 was seen
+printing for an Espressif USB-JTAG probe on real hardware. The serial is a placeholder, not
+the real board's; the probe name and driver label are assumed.
