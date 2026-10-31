@@ -365,6 +365,19 @@ this process. The page and its data stay on your computer:
   redirects to the page. Until the browser uses that link, another user who read it from the
   process list could use it first, so on a shared computer open the returned URL by hand.
 
+### Saved telemetry files
+
+`telemetry_export` and `recordTo` write files only inside your project roots and never overwrite
+one. `recordTo` needs `confirm: true`, so nothing is saved unless a call asks for it.
+
+An HTML report is meant to be opened later and passed around, so it is built to be safe to open:
+its own content security policy lets it make no network connection, and text from the board stays
+as data rather than page content. A board cannot make the file run script, or reach out to
+anything.
+
+That protects the person opening the file, not what is in it. Reports and CSV files hold whatever
+the board printed, which can include Wi-Fi passwords or keys, so check a file before you share it.
+
 ## Troubleshooting
 
 Run the doctor first. It reports every location it searched, not only the result.

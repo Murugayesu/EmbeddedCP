@@ -49,12 +49,44 @@ tool, and the exceptions.
 
 | Tool | Tier | What it does |
 | --- | --- | --- |
-| `telemetry_start` | `none` | Starts turning an open session's numeric lines into channels. Parsing starts now and does not backfill. Can force a parser or name the channels. |
+| `telemetry_start` | `none`, or `local` with `recordTo` | Starts turning an open session's numeric lines into channels. Parsing starts now and does not backfill. Can force a parser or name the channels, and can record the run to a folder. |
 | `telemetry_read` | `none` | Returns samples since a cursor, with per-channel last, min and max. Can wait for new samples or lines, downsample, and page through a long run. `sinceSample` and `maxSamples` count samples and text lines together. |
-| `telemetry_stop` | `none` | Stops parsing. The buffer stays readable and exportable. |
-| `telemetry_export` | `local` | Writes the retained samples to a `.csv` file inside a project directory. Refuses to overwrite an existing file. |
+| `telemetry_stop` | `none` | Stops parsing and finishes any recording. The buffer stays readable and exportable. |
+| `telemetry_export` | `local` | Writes the retained samples to a new `.csv` file or a self-contained `.html` report inside a project directory. Refuses to overwrite an existing file. |
 
 Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
+
+### Keeping a run
+
+The buffer holds the latest 10,000 records, samples and lines together, which is about 100 seconds
+at 100 Hz. Two tools save data, and they differ in what they can save:
+
+- `telemetry_export` saves what the buffer holds now, on request. Anything already overwritten is
+  gone, and the file says how many records that was.
+- `recordTo` on `telemetry_start`, or on `serial_open` with `telemetry: true`, keeps the whole run.
+  Pass a folder inside a project root, with `confirm: true` because it writes files. Every record is
+  added to `<recordTo>/<label-or-sessionId>-<start time>.csv` as it arrives, so a long run is not
+  limited by the buffer. `telemetry_stop`, or the session ending, finishes the file and writes an
+  `.html` report beside it.
+
+The report needs nothing else to open: it works offline and in light and dark. It holds the chart,
+a table of minimum, maximum, mean, last value and count for each channel, the session's port, baud
+rate and times, and the lines that were not numbers. Port and baud show as `unknown` if the session
+has been cleared by then.
+
+A report holds at most 200,000 samples and the newest 20,000 lines, because a browser could not load
+more. A longer run shows reduced points, and says so, while its table still covers every sample.
+The CSV is always the complete record.
+
+In a recorded CSV, a line has the time it reached the recorder, so lines cannot be placed exactly
+among samples that arrived in the same USB packet. A channel first seen partway through takes a new
+column on the right, and earlier rows simply have fewer cells. The header is kept up to date as the
+run goes, so a run that ends without finishing still has every column name, but no report. It ends
+with one empty column, which is spare room for those names, so a spreadsheet shows a blank column
+on the right.
+
+Saved files hold whatever the board printed, which can include passwords. Check a file before you
+share it.
 
 ## Telemetry dashboard
 
@@ -71,12 +103,15 @@ An assistant cannot draw a live chart in chat, so this tool serves one. Call it 
 - `status` lists each session's URL and how many pages are connected.
 - `stop` stops the server and ends every link.
 
-The page plots each channel on one auto-scaling axis, with pause and resume, a toggle per channel,
+The page plots each channel on an auto-scaling axis, with pause and resume, a toggle per channel,
 a 10 s, 1 min or all window, the current value of each channel and CSV download. Beneath the
 chart it shows the lines that did not parse as numbers, such as boot messages. It is not the full
 serial log: read that with `serial_read`. The page keeps the latest 200,000 samples and works
 offline. It stops itself after ten minutes with no page connected, and keeping a page open
 counts as using the session, so the idle sweep leaves that session open.
+When channels differ in size by more than 100 times, the page stacks them in up to four panels
+over one time axis, so a small signal is not flattened by a large one. Units a board prints appear
+beside each value.
 See [Safety](../README.md#the-telemetry-dashboard) for how it is protected.
 
 A board that prints each reading on its own line, such as `temp:21` then `hum:40`, draws as joined

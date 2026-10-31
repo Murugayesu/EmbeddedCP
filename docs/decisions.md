@@ -333,3 +333,40 @@ first, because starting again with default options would discard a parser the us
 manager, `TelemetryHub` and server, with a scripted serial backend, from live to session closed,
 with no console or CSP errors. It has not run on a real board. Safari and opening a browser on
 Windows and Linux are `[R]`.
+
+## 18. Recordings stream to a file, and panels replace a second axis
+
+Dated 2026-11-01.
+
+The buffer holds 10,000 records, so an export taken after a long run has already lost its start,
+and a run nobody exports is gone. Keeping every run therefore means writing as data arrives. It is
+opt-in per call, with a confirmation, because a server that writes files without being asked is
+worse than one that needs asking.
+
+The CSV is the record and the HTML is a view of it. A day at 100 Hz is 8.6 million rows, which no
+browser will load, so a report embeds at most 200,000 points. Above that they are per-bucket
+minimums and maximums, labelled as reduced, and the summary table is computed from every record. A
+reduced report offers no CSV download, because those points are not readings.
+
+Every file is created through `createInsideRoots` and written only through its handle, which stays
+on that file whatever happens to the path. Reading the CSV back at the end would mean trusting the
+path again, and a swapped file could end up inside a report, so the report is built in memory as
+records arrive. This also keeps what the CSV cannot: a reported nan stays a gap, and log text stays
+as the board printed it, without the guard added for spreadsheets.
+
+The recorder uses one `subscribe` call and needs no hook in the hub. Channels are not known in
+advance and can appear partway through, and a file's first line cannot grow without moving
+everything after it. So the header is a fixed 8 KiB, padded by a final empty cell, and is
+overwritten in place when a channel appears. A killed run therefore keeps every column name, at
+the cost of one blank column. A long format with one reading per row would avoid this, but it is
+not what a person expects to open in a spreadsheet.
+
+A saved report has no server in front of it, so its protection has to travel with it: a content
+security policy in the file with no `connect-src`, and device text held in a JSON block that is
+escaped so a `</script>` in a log line stays data.
+
+Mixed scales get stacked panels on one time axis rather than a second Y axis. How two scales line
+up on one plot is arbitrary, so two axes imply correlations the data does not have, and they cannot
+handle three scales. The panel split has hysteresis, because a live signal crossing the threshold
+must not make the chart jump between frames.
+
