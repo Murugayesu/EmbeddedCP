@@ -11,9 +11,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { resolveInsideRoots } from '../adapters/arduino/paths.js';
 import type { Config } from '../core/config/schema.js';
 import { EmbeddedError } from '../core/errors.js';
+import { resolveInsideRoots } from '../core/paths.js';
 import type {
   TelemetryReadResult,
   TelemetrySample,
