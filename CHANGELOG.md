@@ -54,6 +54,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Arduino: `arduino_upload` to an ESP32 on its own USB (for example an ESP32-C3 running
+  MicroPython) failed with arduino-cli's bare `exit status 2`. When esptool reports "No serial
+  data received" or "Unable to verify flash chip connection" on a `303a` port, the error now
+  names the cause and points at `esp_flash` with `noStub: true` and the image offsets, or
+  download mode by hand. Seen on a XIAO ESP32-C3; the fixture is synthetic from that.
 - ESP: `esp_erase_flash` on a native-USB chip whose stub gets no data no longer retries on the
   ROM loader, which cannot erase ("ROM does not support function erase_flash"). It fails fast
   and says what works instead (`esp_flash` with images and `noStub`, or download mode by hand);
