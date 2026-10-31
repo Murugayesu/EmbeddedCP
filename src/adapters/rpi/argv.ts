@@ -177,6 +177,26 @@ export function assertLandingName(remotePath: string, name: string): void {
     throw loginPathRefused(`${remotePath}/${name}`, name);
 }
 
+/**
+ * Local names travel to the Pi inside scp's protocol, and an scp without SFTP mode
+ * hands them to a remote shell as well. A newline or escape in a name is the usual way
+ * to make that shell, or a terminal showing the listing, see something else.
+ */
+export function assertPlainNames(names: readonly string[]): void {
+  const bad = names.find((name) => [...name].some((ch) => isControl(ch.charCodeAt(0))));
+  if (bad === undefined) return;
+  throw new EmbeddedError(
+    'INVALID_ARGUMENT',
+    `A file name contains a control character (${JSON.stringify(bad).slice(0, 80)}), so nothing was copied.`,
+    {
+      remediation: ['Rename the file without newlines, tabs or other control characters.'],
+      details: { name: JSON.stringify(bad).slice(0, 200) },
+    },
+  );
+}
+
+const isControl = (code: number) => code < 32 || code === 127 || (code >= 128 && code < 160);
+
 /** True for `.env`, `.ssh/authorized_keys` or `app/.git/config`, but not `main.v2.py`. */
 export function isDotPath(relative: string): boolean {
   return relative.split('/').some((segment) => segment.startsWith('.'));

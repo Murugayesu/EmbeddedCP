@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertDestination,
   assertLandingName,
+  assertPlainNames,
   assertRemotePath,
   isDotPath,
   localArgument,
@@ -300,5 +301,15 @@ describe('login PATH directories', () => {
     expect(() => assertLandingName('~/app', 'bin')).not.toThrow();
     expect(() => assertLandingName('/opt/app', 'bin')).not.toThrow();
     expect(() => assertLandingName('~', 'app')).not.toThrow();
+  });
+});
+
+describe('assertPlainNames', () => {
+  it.each(['a\nb', 'a\tb', 'a\u001b[31m', 'a\u007f', 'a\u0085'])('refuses %j', (name) => {
+    expect(() => assertPlainNames(['ok.py', name])).toThrow(/control character/);
+  });
+
+  it('accepts spaces, unicode and dots', () => {
+    expect(() => assertPlainNames(['my app', 'caf\u00e9.py', 'main.v2.py'])).not.toThrow();
   });
 });

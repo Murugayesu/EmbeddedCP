@@ -394,6 +394,20 @@ describe('rpi_deploy', () => {
       expect(envelope.error).toBeUndefined();
     });
 
+    it.skipIf(process.platform === 'win32')(
+      'refuses a file whose name holds a control character, before building any scp command',
+      async () => {
+        const source = await tree('ctl', ['main.py']);
+        await fs.writeFile(path.join(source, 'a\nb.py'), 'x\n');
+        const h = deployHarness();
+        const { envelope } = await call(h, 'rpi_deploy', { ...args(), source });
+        expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+        expect(envelope.error?.message).toContain('control character');
+        expect(envelope.error?.message).not.toContain('\n');
+        expect(remoteCalls(h)).toEqual([]);
+      },
+    );
+
     it('refuses a folder named bin deployed into the home directory', async () => {
       const source = await tree('bin', ['tool.sh']);
       const h = deployHarness();

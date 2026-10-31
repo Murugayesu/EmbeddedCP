@@ -27,6 +27,7 @@ import { scanLocalTree } from '../../micropython/local-tree.js';
 import {
   assertDestination,
   assertLandingName,
+  assertPlainNames,
   assertRemotePath,
   isDotPath,
   localArgument,
@@ -103,6 +104,7 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
       }
       assertLandingName(remotePath, name);
       const tree = await scanLocalTree(source, roots, LIMITS);
+      assertPlainNames([name, ...tree.relativeFiles]);
       const hidden = tree.relativeFiles.filter(isDotPath);
       if (hidden.length > 0) throw hiddenFilesRefused(source, hidden);
       const scp = await runtime.requireScp();

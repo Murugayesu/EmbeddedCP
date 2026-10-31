@@ -46,6 +46,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Raspberry Pi: `rpi_deploy` passed file names with control characters to scp, whose
+  non-SFTP fallback hands them to a remote shell. Such names are refused before any command is
+  built.
 - Pico: `pico_flash` with picotool took any hex address for a `.bin`. It must now be in the
   flash window (`0x10000000` to `0x14000000`) or SRAM (`0x20000000` to `0x20082000`), as the
   probe and STM32 adapters already check theirs.
