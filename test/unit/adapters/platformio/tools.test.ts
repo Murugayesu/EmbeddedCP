@@ -228,6 +228,23 @@ describe('pio_build', () => {
     expect(summary).toContain('924 of 32256');
   });
 
+  it('refuses a build_dir from platformio.ini that leaves the roots, instead of reading its firmware', async () => {
+    const outside = await tempDir('embedded-mcp-pio-outside-');
+    try {
+      await fs.mkdir(path.join(outside, 'uno'), { recursive: true });
+      await fs.writeFile(path.join(outside, 'uno', 'firmware.bin'), 'not ours');
+      const config = configJson(
+        ['platformio', [['build_dir', outside]]],
+        envSection('uno', { platform: 'atmelavr', board: 'uno' }),
+      );
+      const { envelope } = await call(harness(config), 'pio_build', { dir: project });
+      expect(envelope.error?.code).toBe('PATH_NOT_ALLOWED');
+      expect(envelope.error?.message).toContain('build_dir');
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+
   it('honours a moved build directory when looking for the firmware', async () => {
     const moved = path.join(root, 'moved');
     await fs.mkdir(path.join(moved, 'uno'), { recursive: true });

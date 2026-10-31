@@ -7,6 +7,7 @@
  */
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseProjectConfig } from '../../../../src/adapters/platformio/config.js';
@@ -363,5 +364,43 @@ describe('manifests already on disk', () => {
       'boards/uno.json': { build: { extra_flags: '!cmd' } },
     });
     expect((await scan(uno(), { dir }))[0]).toMatchObject({ kind: 'shell-value', value: '!cmd' });
+  });
+});
+
+describe('folders the project names must stay inside the roots', () => {
+  const scanWithin = (extra: Record<string, unknown>, platformio?: [string, string][]) => {
+    const stdout = configJson(
+      ...(platformio ? [['platformio', platformio] as [string, [string, unknown][]]] : []),
+      envSection('uno', { platform: 'atmelavr', board: 'uno', ...extra }),
+    );
+    const config = parseProjectConfig(stdout);
+    return findProjectCode(osInfo(), { project, config }, config.environments, {
+      upload: false,
+      roots: [root],
+    });
+  };
+
+  it.each(['../../outside', path.join(path.parse(os.tmpdir()).root, 'etc')])(
+    'refuses lib_extra_dirs = %s',
+    async (value) => {
+      await expect(scanWithin({ lib_extra_dirs: [value] })).rejects.toMatchObject({
+        code: 'PATH_NOT_ALLOWED',
+      });
+    },
+  );
+
+  it.each(['boards_dir', 'lib_dir', 'libdeps_dir'])(
+    'refuses %s outside the roots',
+    async (option) => {
+      await expect(scanWithin({}, [[option, '../../outside']])).rejects.toMatchObject({
+        code: 'PATH_NOT_ALLOWED',
+      });
+    },
+  );
+
+  it('accepts the same options inside the project', async () => {
+    expect(await scanWithin({ lib_extra_dirs: ['vendor'] }, [['boards_dir', 'my-boards']])).toEqual(
+      [],
+    );
   });
 });

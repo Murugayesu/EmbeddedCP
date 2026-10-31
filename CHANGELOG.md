@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- PlatformIO: `build_dir`, `lib_dir`, `libdeps_dir`, `lib_extra_dirs` and `boards_dir` from
+  `platformio.ini` could point outside the project roots, so a build read manifests there and
+  uploaded firmware found there. They must now resolve inside the roots or the call fails with
+  `PATH_NOT_ALLOWED`. `PLATFORMIO_BUILD_DIR` from the user's environment is unchanged.
 - PlatformIO: `pio_build` and `pio_upload` ran a project's `lib_deps` git URL, download or local
   folder with no confirmation, although fetching one runs host Python. Such entries are now
   findings like `platform_packages`, and need `confirm: true`. Registry names, including
