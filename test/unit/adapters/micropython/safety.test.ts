@@ -48,8 +48,8 @@ const TOOL_CALLS: Array<[string, string, () => Record<string, unknown>]> = [
   ['mpy_put', 'a file', () => ({ source: script })],
   ['mpy_put', 'a folder with reset', () => ({ source: folder, destination: '/lib', reset: true })],
   ['mpy_run', 'a file', () => ({ file: script })],
-  ['mpy_run', 'a snippet', () => ({ code: 'print(1)' })],
-  ['mpy_run', 'without following', () => ({ code: 'print(1)', follow: false })],
+  ['mpy_run', 'a snippet', () => ({ confirm: true, code: 'print(1)' })],
+  ['mpy_run', 'without following', () => ({ confirm: true, code: 'print(1)', follow: false })],
 ];
 
 function isSafe(args: string[]): boolean {
@@ -112,7 +112,7 @@ describe('omitting the port', () => {
 
   it.each([
     ['mpy_put', () => ({ source: script })],
-    ['mpy_run', () => ({ code: 'print(1)' })],
+    ['mpy_run', () => ({ confirm: true, code: 'print(1)' })],
     ['mpy_ls', () => ({})],
   ])('makes %s refuse the only attached board rather than guess it', async (tool, args) => {
     const h = createHarness({

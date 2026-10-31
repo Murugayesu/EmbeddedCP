@@ -6,12 +6,16 @@
  */
 
 import type { Dirent } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   copyToVolume,
   detectVolumes,
   listVolume,
   parseBootOut,
+  realDriveIo,
   volumeCandidates,
 } from '../../../../src/adapters/micropython/drive.js';
 import { isEmbeddedError } from '../../../../src/core/errors.js';
@@ -64,16 +68,23 @@ describe('detectVolumes', () => {
     ]);
   });
 
-  it('accepts a labelled POSIX mount even when boot_out.txt cannot be read', async () => {
+  it('does not take a folder for a CircuitPython drive on its label alone', async () => {
     const io = {
       stat: async (file: string) => {
         if (file === '/media/ada/CIRCUITPY') return { isDirectory: () => true };
         throw new Error('missing');
       },
     };
-    expect(await detectVolumes(linux, driveOptions(io))).toEqual([
-      { path: '/media/ada/CIRCUITPY' },
-    ]);
+    expect(await detectVolumes(linux, driveOptions(io))).toEqual([]);
+  });
+
+  it('skips a CIRCUITPY root that is a symlink, even with a valid boot_out.txt', async () => {
+    const io = {
+      readFile: async () => BOOT_OUT,
+      isSymlink: async (file: string) => file === '/media/ada/CIRCUITPY',
+    };
+    const found = await detectVolumes(linux, driveOptions(io));
+    expect(found.map((v) => v.path)).not.toContain('/media/ada/CIRCUITPY');
   });
 
   it('survives every drive hanging, within about one deadline in total', async () => {
@@ -277,6 +288,35 @@ describe('copyToVolume', () => {
     expect(copies).toEqual([`${volume}/app/main.py`, `${volume}/app/sub/mod.py`]);
   });
 
+  const fileCopy = {
+    local: '/p/code.py',
+    tree: { kind: 'file' as const, files: 1, bytes: 9, relativeFiles: [] },
+    volume,
+    remotePath: '',
+    name: 'code.py',
+  };
+
+  it('refuses when the destination is a symlink, and writes nothing', async () => {
+    const copies: string[] = [];
+    const io = { ...live(copies), isSymlink: async (file: string) => file === `${volume}/code.py` };
+    await expect(copyToVolume(linux, fileCopy, driveOptions(io))).rejects.toSatisfy((err) =>
+      isEmbeddedError(err, 'PATH_NOT_ALLOWED'),
+    );
+    expect(copies).toEqual([]);
+  });
+
+  it('refuses when an intermediate directory or the volume root is a symlink', async () => {
+    const tree = { kind: 'directory' as const, files: 1, bytes: 9, relativeFiles: ['sub/mod.py'] };
+    for (const link of [`${volume}/app/sub`, volume]) {
+      const copies: string[] = [];
+      const io = { ...live(copies), isSymlink: async (file: string) => file === link };
+      await expect(
+        copyToVolume(linux, { ...fileCopy, tree, name: 'app', local: '/p/app' }, driveOptions(io)),
+      ).rejects.toSatisfy((err) => isEmbeddedError(err, 'PATH_NOT_ALLOWED'));
+      expect(copies).toEqual([]);
+    }
+  });
+
   it('times out on a drive that stops answering mid-copy', async () => {
     const copy = {
       local: '/p/code.py',
@@ -305,5 +345,38 @@ describe('copyToVolume', () => {
     await expect(copyToVolume(linux, copy, driveOptions(io))).rejects.toSatisfy((err) =>
       isEmbeddedError(err, 'FLASH_FAILED'),
     );
+  });
+});
+
+describe('the real drive io', () => {
+  const skip = process.platform === 'win32';
+
+  it.skipIf(skip)('never writes through a symlink at the destination', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cp-nofollow-'));
+    try {
+      const victim = path.join(dir, 'bashrc');
+      const source = path.join(dir, 'code.py');
+      await fs.writeFile(victim, 'precious');
+      await fs.writeFile(source, 'print(1)');
+      const link = path.join(dir, 'link.py');
+      await fs.symlink(victim, link);
+      await expect(realDriveIo.copyFile(source, link)).rejects.toMatchObject({ code: 'ELOOP' });
+      expect(await fs.readFile(victim, 'utf8')).toBe('precious');
+      await realDriveIo.copyFile(source, path.join(dir, 'plain.py'));
+      expect(await fs.readFile(path.join(dir, 'plain.py'), 'utf8')).toBe('print(1)');
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(skip)('reports a symlink, and not a missing path, with isSymlink', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cp-lstat-'));
+    try {
+      await fs.symlink(dir, path.join(dir, 'l'));
+      expect(await realDriveIo.isSymlink(path.join(dir, 'l'))).toBe(true);
+      expect(await realDriveIo.isSymlink(path.join(dir, 'nothing'))).toBe(false);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });

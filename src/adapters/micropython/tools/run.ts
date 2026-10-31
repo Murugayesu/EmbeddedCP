@@ -81,7 +81,7 @@ export function registerRunTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
     description:
       'Runs a local .py file from a project directory, or a short snippet, on the board without ' +
       'saving it there. The code is not filtered and can do anything Python can on that board, ' +
-      'including deleting files and writing registers. ' +
+      'including deleting files and writing registers, so the `code` form needs confirm: true. ' +
       'Returns what it printed and any traceback as file, line and exception. ' +
       'Stops whatever was running first. At the timeout mpremote is killed and the output so far ' +
       'is returned, but the script keeps running on the board. follow: false starts it and ' +
@@ -104,6 +104,13 @@ export function registerRunTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
         .describe('Wait for output. False starts the script and returns. Default true.'),
     }),
     destructive: 'normal',
+    // A snippet is arbitrary Python, with machine.mem32 and friends: it can reach the
+    // protections this server refuses to expose elsewhere (nRF UICR/APPROTECT, ESP
+    // eFuses, STM32 option bytes). A file in a project root was at least written to disk
+    // by a visible step first, so only `code` is gated like an erase.
+    tierForCall: (args) => (args.code !== undefined ? 'high' : 'normal'),
+    confirmHint:
+      'The `code` form runs unfiltered Python, which can write registers and reach protected settings.',
     summarize: (data: RunData) => summarizeRun(data),
     handler: async (args, tool): Promise<RunData> => {
       const source = await resolveSource(deps, args);

@@ -24,8 +24,8 @@ fixtures:
   plugged in but has no port, and tell a missing driver from a device taken by `brltty`.
   If its report looks wrong, use `lsusb` and `dmesg` to check.
 - **Stable port names.** `/dev/serial/by-id/...` and `/dev/serial/by-path/...` are
-  accepted, as well as `/dev/ttyUSB0` and udev symlinks directly under `/dev`, such as
-  `/dev/esp32`.
+  accepted (by-id is the recommended stable name), as well as `/dev/ttyUSB0` and the other
+  `tty` nodes. A udev symlink directly under `/dev`, such as `/dev/esp32`, is refused.
 
 ## 1. Install Node.js 22 or newer
 

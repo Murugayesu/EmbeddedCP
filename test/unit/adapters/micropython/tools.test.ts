@@ -204,6 +204,7 @@ describe('mpy_put', () => {
       source: main,
       port: 'COM250',
       reset: true,
+      confirm: true,
     });
     expect(String(envelope.data?.notes)).toContain('runs automatically on every boot');
     const argv = deviceCalls(h)[0] ?? [];
@@ -254,6 +255,7 @@ describe('mpy_put', () => {
         source: script,
         destination,
         port: 'COM250',
+        confirm: true,
       });
       expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
       expect(h.ports.calls).toEqual([]);
@@ -334,7 +336,7 @@ describe('mpy_put to a CircuitPython drive', () => {
     const code = path.join(root, 'code.py');
     await fs.writeFile(code, 'print(1)\n');
     const { h, volume, copies } = driveHarness();
-    const { envelope } = await call(h, 'mpy_put', { source: code, drive: volume });
+    const { envelope } = await call(h, 'mpy_put', { source: code, drive: volume, confirm: true });
     expect(envelope.ok).toBe(true);
     expect(envelope.data?.via).toBe('drive');
     expect(copies).toHaveLength(1);
@@ -368,7 +370,7 @@ describe('mpy_put to a CircuitPython drive', () => {
 
   it('points mpy_run at code.py rather than trying mpremote against CircuitPython', async () => {
     const { h } = driveHarness();
-    const { envelope } = await call(h, 'mpy_run', { code: 'print(1)' });
+    const { envelope } = await call(h, 'mpy_run', { confirm: true, code: 'print(1)' });
     expect(envelope.error?.code).toBe('UNSUPPORTED_PLATFORM');
     expect(envelope.error?.remediation?.join(' ')).toContain('code.py');
   });
@@ -408,7 +410,7 @@ describe('mpy_run', () => {
 
   it('labels a snippet’s traceback as the snippet', async () => {
     const h = harness({ code: 1, stdout: fixture('run-syntax-error.handwritten.txt') });
-    const { envelope } = await call(h, 'mpy_run', { code: 'def (', port: 'COM250' });
+    const { envelope } = await call(h, 'mpy_run', { confirm: true, code: 'def (', port: 'COM250' });
     expect(envelope.data?.diagnostics).toEqual([
       expect.objectContaining({ file: '<snippet>', line: 1 }),
     ]);
@@ -416,7 +418,11 @@ describe('mpy_run', () => {
 
   it('treats a non-zero exit with no traceback as mpremote failing', async () => {
     const h = harness({ code: 1, stderr: fixture('sim-silent-device.stderr.txt') });
-    const { envelope } = await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250' });
+    const { envelope } = await call(h, 'mpy_run', {
+      confirm: true,
+      code: 'print(1)',
+      port: 'COM250',
+    });
     expect(envelope.error?.code).toBe('TARGET_NOT_FOUND');
   });
 
@@ -450,14 +456,19 @@ describe('mpy_run', () => {
 
   it('passes the caller’s timeout to the runner, so a loop cannot hang the tool', async () => {
     const h = harness();
-    await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250', timeoutSeconds: 7 });
+    await call(h, 'mpy_run', {
+      confirm: true,
+      code: 'print(1)',
+      port: 'COM250',
+      timeoutSeconds: 7,
+    });
     const sent = h.runner.calls.find((c) => c.args[2] === 'exec');
     expect(sent?.options.timeoutMs).toBe(7000);
   });
 
   it('applies a timeout even when none was asked for', async () => {
     const h = harness();
-    await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250' });
+    await call(h, 'mpy_run', { confirm: true, code: 'print(1)', port: 'COM250' });
     expect(h.runner.calls.find((c) => c.args[2] === 'exec')?.options.timeoutMs).toBe(30_000);
   });
 
@@ -490,7 +501,7 @@ describe('mpy_run', () => {
     ['both', { file: 'a.py', code: 'print(1)' }],
   ])('needs exactly one of file and code: %s', async (_label, args) => {
     const h = harness();
-    const { envelope } = await call(h, 'mpy_run', { ...args, port: 'COM250' });
+    const { envelope } = await call(h, 'mpy_run', { confirm: true, ...args, port: 'COM250' });
     expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
   });
 
@@ -506,7 +517,7 @@ describe('mpy_run', () => {
 
   it.each(['+', '-c'])('refuses the snippet %j', async (code) => {
     const h = harness();
-    const { envelope } = await call(h, 'mpy_run', { code, port: 'COM250' });
+    const { envelope } = await call(h, 'mpy_run', { confirm: true, code, port: 'COM250' });
     expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
     expect(deviceCalls(h)).toEqual([]);
   });
@@ -540,7 +551,7 @@ describe('with a monitor open on the port', () => {
   }
 
   it.each([
-    ['mpy_run', () => ({ code: 'print(1)', port: 'COM250' })],
+    ['mpy_run', () => ({ confirm: true, code: 'print(1)', port: 'COM250' })],
     ['mpy_put', () => ({ source: script, port: 'COM250' })],
     ['mpy_info', () => ({ port: 'COM250' })],
     ['mpy_ls', () => ({ port: 'COM250' })],
@@ -562,7 +573,7 @@ describe('with a monitor open on the port', () => {
   it('gives it back when the command fails', async () => {
     const { h, sessions } = leaseHarness({ code: 1, stderr: 'mpremote: boom' });
     await sessions.open('COM250', { baud: 115_200 });
-    await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250' });
+    await call(h, 'mpy_run', { confirm: true, code: 'print(1)', port: 'COM250' });
     expect(sessions.list()[0]?.state).toBe('open');
     await sessions.closeAll();
   });
@@ -642,5 +653,47 @@ describe('two CircuitPython drives mounted at once (macOS naming)', () => {
     const { h } = twoBoards();
     const { envelope } = await call(h, 'mpy_ls', { drive: first });
     expect(envelope.data?.notes).toEqual([]);
+  });
+});
+
+describe('the confirmation gate on code that runs unfiltered', () => {
+  it('refuses mpy_run with `code` without confirm, but not a dry run or a file', async () => {
+    const h = harness();
+    const refused = await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250' });
+    expect(refused.envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(deviceCalls(h)).toEqual([]);
+
+    const dry = await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250', dryRun: true });
+    expect(dry.envelope.error).toBeUndefined();
+
+    const file = await call(h, 'mpy_run', { file: script, port: 'COM250' });
+    expect(file.envelope.error?.code).not.toBe('CONFIRMATION_REQUIRED');
+  });
+
+  it.each([
+    ['boot.py', undefined],
+    ['main.py', undefined],
+    ['code.py', undefined],
+    ['code.txt', undefined],
+    ['main.txt', undefined],
+    ['other.txt', '/boot.py'],
+  ])('refuses mpy_put of %s (to %s) without confirm', async (name, destination) => {
+    const dir = await fs.mkdtemp(path.join(root, 'boot-'));
+    const source = path.join(dir, name);
+    await fs.writeFile(source, 'print(1)\n');
+    const h = harness();
+    const { envelope } = await call(h, 'mpy_put', {
+      source,
+      ...(destination ? { destination } : {}),
+      port: 'COM250',
+    });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(deviceCalls(h)).toEqual([]);
+  });
+
+  it('does not gate an ordinary file copy', async () => {
+    const h = harness();
+    const { envelope } = await call(h, 'mpy_put', { source: script, port: 'COM250' });
+    expect(envelope.error?.code).not.toBe('CONFIRMATION_REQUIRED');
   });
 });

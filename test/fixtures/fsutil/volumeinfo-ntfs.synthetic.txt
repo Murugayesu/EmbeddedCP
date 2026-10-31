@@ -1,0 +1,6 @@
+Volume Name : Data
+Volume Serial Number : 0x00000000
+Max Component Length : 255
+File System Name : NTFS
+Is ReadWrite
+Supports Object Identifiers

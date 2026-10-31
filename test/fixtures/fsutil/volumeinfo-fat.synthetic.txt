@@ -1,0 +1,6 @@
+Volume Name : RPI-RP2
+Volume Serial Number : 0x00000000
+Max Component Length : 255
+File System Name : FAT
+Is ReadWrite
+Supports Case-sensitive filenames

@@ -100,7 +100,10 @@ export function registerBuildTool(reg: ToolRegistrar, deps: PioToolDeps): void {
       // Every environment, not only the chosen one: this is a statement about the project.
       assertSafeTargets(loaded.config.environments);
 
-      const found = await findProjectCode(deps.ctx.os, loaded, chosen, { upload: false });
+      const found = await findProjectCode(deps.ctx.os, loaded, chosen, {
+        upload: false,
+        roots: deps.ctx.config.projectRoots,
+      });
       requireCodeConfirmation(deps.ctx, 'pio_build', found, args);
 
       const executed = args.dryRun !== true;

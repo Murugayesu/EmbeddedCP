@@ -55,6 +55,23 @@ function harness(config: string, configOverrides?: Record<string, unknown>) {
 const uno = (extra: Record<string, unknown> = {}) =>
   configJson(envSection('uno', { platform: 'atmelavr', board: 'uno', ...extra }));
 
+describe('pio_build with a git lib_deps', () => {
+  const git = uno({ lib_deps: ['https://github.com/someone/lib.git'] });
+
+  it('refuses before anything runs, and runs once confirmed', async () => {
+    const h = harness(git);
+    const refused = await call(h, 'pio_build', { dir: project });
+    expect(refused.envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(refused.envelope.error?.message).toContain(
+      'lib_deps = https://github.com/someone/lib.git',
+    );
+    expect(runCalls(h)).toEqual([]);
+
+    const ok = await call(harness(git), 'pio_build', { dir: project, confirm: true });
+    expect(ok.envelope.ok).toBe(true);
+  });
+});
+
 describe('pio_build', () => {
   const risky = uno({ extra_scripts: ['pre:gen.py'], build_flags: ['!echo -DX'] });
 

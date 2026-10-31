@@ -109,6 +109,40 @@ describe('port filtering', () => {
     expect(isValidPortName(port)).toBe(true);
   });
 
+  it.each([
+    '/dev/null',
+    '/dev/zero',
+    '/dev/mem',
+    '/dev/sda',
+    '/dev/disk0',
+    '/dev/random',
+    '/dev/tty',
+    '/dev/console',
+    '/dev/serial',
+    '/dev/cu.',
+  ])('refuses %s, which is under /dev but not a serial port', (port) => {
+    expect(isValidPortName(port)).toBe(false);
+  });
+
+  it.each([
+    '/dev/ttyUSB0',
+    '/dev/ttyACM1',
+    '/dev/ttyS0',
+    '/dev/ttyTHS1',
+    '/dev/rfcomm0',
+    '/dev/serial0',
+    '/dev/cu.usbmodem101',
+    '/dev/tty.usbserial-0001',
+    '/dev/cu.Bluetooth-Incoming-Port',
+  ])('still accepts the serial node %s', (port) => {
+    expect(isValidPortName(port)).toBe(true);
+  });
+
+  it('refuses = anywhere in a stable name', () => {
+    expect(isValidPortName('/dev/serial/by-id/usb-x=y-if00')).toBe(false);
+    expect(isValidPortName('/dev/serial/by-path/a=b')).toBe(false);
+  });
+
   it.each(['COM5', 'com5', 'COM250', '\\\\.\\COM10'])('accepts the Windows port %s', (port) => {
     expect(isValidPortName(port)).toBe(true);
   });

@@ -79,6 +79,7 @@ describe('esp32 upload on a native-USB port', () => {
     const { envelope } = await call(h, 'arduino_upload', { sketch, fqbn: FQBN, port: PORT });
     expect(envelope.error?.code).toBe('TOOL_FAILED');
     expect(envelope.error?.details).toMatchObject({ reason: 'esp-stub-silent' });
+    expect(String(envelope.error?.details?.cliMessage)).not.toBe('');
     const steps = envelope.error?.remediation?.join('\n') ?? '';
     expect(steps).toContain('esp_flash');
     expect(steps).toContain('noStub: true');

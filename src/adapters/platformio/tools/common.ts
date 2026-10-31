@@ -15,6 +15,7 @@ import type { PioEnvironment, ProjectConfig } from '../config.js';
 import { longPathSteps } from '../errors.js';
 import type { RunOutcome } from '../parse.js';
 import { missingHeader, PIO_CODES, parseRunOutput } from '../parse.js';
+import { assertInsideRoots } from '../project-code.js';
 import type { PioRuntime } from '../runtime.js';
 
 export interface PioToolDeps {
@@ -75,9 +76,18 @@ export function buildDirFor(
   config: ProjectConfig,
   env: string,
 ): string {
-  const p = deps.ctx.os.path;
-  const base = deps.ctx.os.env.PLATFORMIO_BUILD_DIR ?? config.buildDir ?? p.join('.pio', 'build');
-  return p.join(p.resolve(project, base), env);
+  const { os } = deps.ctx;
+  const p = os.path;
+  const own = os.env.PLATFORMIO_BUILD_DIR;
+  // The environment variable is the user's. A value from platformio.ini is the project's,
+  // and the firmware found there gets uploaded, so it must stay inside the roots.
+  const base =
+    own !== undefined
+      ? p.resolve(project, own)
+      : config.buildDir !== undefined
+        ? assertInsideRoots(os, project, 'build_dir', config.buildDir, deps.ctx.config.projectRoots)
+        : p.resolve(project, p.join('.pio', 'build'));
+  return p.join(base, env);
 }
 
 /**

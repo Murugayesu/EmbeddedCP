@@ -5,8 +5,10 @@
  * also lets a drive hang on cue.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { VolumeFs } from '../../../../src/adapters/pico/volumes.js';
+import { parseFsutilFileSystem, parseMountOutput } from '../../../../src/adapters/pico/runtime.js';
+import type { VolumeFs, VolumeScannerOptions } from '../../../../src/adapters/pico/volumes.js';
 import {
   mountRemediation,
   parseProcMounts,
@@ -62,9 +64,15 @@ function scanner(
   platform: PlatformId,
   fs: VolumeFs,
   env: Record<string, string> = {},
-  options: { probeTimeoutMs?: number; deadlineMs?: number } = {},
+  options: Partial<VolumeScannerOptions> = {},
 ): VolumeScanner {
-  return new VolumeScanner({ os: buildOsInfo(platform, { env }), fs, ...options });
+  return new VolumeScanner({
+    os: buildOsInfo(platform, { env }),
+    fs,
+    mountTypes: async () => new Map([['/Volumes/RPI-RP2', 'msdos']]),
+    volumeFileSystem: async () => 'FAT32',
+    ...options,
+  });
 }
 
 describe('Windows', () => {
@@ -75,11 +83,45 @@ describe('Windows', () => {
     expect(volumes[0]?.board.chip).toBe('RP2040');
   });
 
-  it('tries every letter, leaving the floppy letters until last', async () => {
+  it('tries every letter but C, leaving the floppy letters until last', async () => {
     const { searched } = await scanner('win32', memoryFs({})).scan();
-    expect(searched).toHaveLength(26);
-    expect(searched[0]).toBe('C:\\');
+    expect(searched).toHaveLength(25);
+    expect(searched).not.toContain('C:\\');
+    expect(searched[0]).toBe('D:\\');
     expect(searched.at(-1)).toBe('B:\\');
+  });
+
+  it.each(['NTFS', 'ReFS', 'CSVFS'])(
+    'ignores a drive holding %s, even with INFO_UF2.TXT',
+    async (type) => {
+      const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+      const scan = await scanner('win32', fs, {}, { volumeFileSystem: async () => type }).scan();
+      expect(scan.volumes).toEqual([]);
+    },
+  );
+
+  it.each(['FAT', 'FAT32', 'exFAT'])('accepts a %s drive', async (type) => {
+    const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+    const scan = await scanner('win32', fs, {}, { volumeFileSystem: async () => type }).scan();
+    expect(scan.volumes.map((v) => v.path)).toEqual(['H:\\']);
+  });
+
+  it('accepts no drive when the filesystem cannot be read', async () => {
+    const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+    for (const volumeFileSystem of [
+      async () => undefined,
+      async () => Promise.reject(new Error('x')),
+    ]) {
+      expect((await scanner('win32', fs, {}, { volumeFileSystem }).scan()).volumes).toEqual([]);
+    }
+  });
+
+  it('parses fsutil output', () => {
+    const read = (name: string) =>
+      readFileSync(new URL(`../../../fixtures/fsutil/${name}`, import.meta.url), 'utf8');
+    expect(parseFsutilFileSystem(read('volumeinfo-fat.synthetic.txt'))).toBe('FAT');
+    expect(parseFsutilFileSystem(read('volumeinfo-ntfs.synthetic.txt'))).toBe('NTFS');
+    expect(parseFsutilFileSystem('')).toBeUndefined();
   });
 
   it('does not hang on a drive that never answers, and still finds the board', async () => {
@@ -105,7 +147,7 @@ describe('Windows', () => {
   });
 
   it('holds no more stuck calls than it has workers, however many drives hang', async () => {
-    const letters = [...'CDEFGHIJKLMNOPQRSTUVWXYZAB'].map((l) => `${l}:\\`);
+    const letters = [...'DEFGHIJKLMNOPQRSTUVWXYZAB'].map((l) => `${l}:\\`);
     const fs = memoryFs({ hung: letters });
     const subject = scanner('win32', fs, {}, { probeTimeoutMs: 5, deadlineMs: 1 });
     await subject.scan();
@@ -114,7 +156,7 @@ describe('Windows', () => {
   });
 
   it('gives up on the remaining drives at the scan deadline, and says so', async () => {
-    const fs = memoryFs({ hung: ['C:\\', 'D:\\', 'E:\\'] });
+    const fs = memoryFs({ hung: ['D:\\', 'F:\\', 'E:\\'] });
     const scan = await scanner('win32', fs, {}, { probeTimeoutMs: 30, deadlineMs: 1 }).scan();
     expect(scan.skipped.some((s) => s.reason === 'scan-deadline')).toBe(true);
   });
@@ -133,20 +175,119 @@ describe('macOS', () => {
     const { volumes } = await scanner('darwin', fs).scan();
     expect(volumes).toMatchObject([{ path: '/Volumes/RPI-RP2', label: 'RPI-RP2' }]);
   });
+
+  it('ignores a volume that is not FAT even when it carries INFO_UF2.TXT', async () => {
+    const fs = memoryFs({
+      dirs: { '/Volumes': ['Evil', 'RPI-RP2'] },
+      files: {
+        '/Volumes/Evil/INFO_UF2.TXT': RP2040_INFO,
+        '/Volumes/RPI-RP2/INFO_UF2.TXT': RP2040_INFO,
+      },
+    });
+    const { volumes } = await scanner(
+      'darwin',
+      fs,
+      {},
+      {
+        mountTypes: async () =>
+          new Map([
+            ['/Volumes/Evil', 'hfs'],
+            ['/Volumes/RPI-RP2', 'msdos'],
+          ]),
+      },
+    ).scan();
+    expect(volumes.map((v) => v.path)).toEqual(['/Volumes/RPI-RP2']);
+  });
+
+  it('accepts no volume when the mount types cannot be read', async () => {
+    const fs = memoryFs({
+      dirs: { '/Volumes': ['RPI-RP2'] },
+      files: { '/Volumes/RPI-RP2/INFO_UF2.TXT': RP2040_INFO },
+    });
+    const { volumes } = await scanner(
+      'darwin',
+      fs,
+      {},
+      { mountTypes: async () => undefined },
+    ).scan();
+    expect(volumes).toEqual([]);
+  });
+
+  it('fails closed when a volume name injects a line into the mount table', () => {
+    // A volume called "X\n/dev/disk9s1 on /Volumes/Evil (msdos, local)" on an HFS+ disk.
+    const forged = [
+      '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)',
+      '/dev/disk4s1 on /Volumes/X',
+      '/dev/disk9s1 on /Volumes/Evil (msdos, local) (hfs, local, journaled)',
+      '',
+    ].join('\n');
+    expect(parseMountOutput(forged).size).toBe(0);
+  });
+
+  it('fails closed on any line it does not recognise', () => {
+    expect(parseMountOutput('/dev/disk3s1s1 on / (apfs, local)\nsomething else\n').size).toBe(0);
+  });
+
+  it('parses the system mount table', () => {
+    const types = parseMountOutput(
+      '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, nosuid, noowners)\n',
+    );
+    expect(types.get('/Volumes/RPI-RP2')).toBe('msdos');
+    expect(types.get('/')).toBe('apfs');
+  });
 });
 
 describe('Linux', () => {
   it.each([
-    ['/media/me', '/media/me/RPI-RP2'],
-    ['/run/media/me', '/run/media/me/RPI-RP2'],
-    ['/mnt', '/mnt/RPI-RP2'],
-  ])('looks in %s', async (parent, mount) => {
+    ['/media/me/RPI-RP2', 'vfat'],
+    ['/run/media/me/RPI-RP2', 'msdos'],
+    ['/mnt/RPI-RP2', 'exfat'],
+  ])('finds the FAT mount %s (%s) through /proc/mounts', async (mount, type) => {
     const fs = memoryFs({
-      dirs: { [parent]: ['RPI-RP2'] },
-      files: { [`${mount}/INFO_UF2.TXT`]: RP2040_INFO },
+      files: {
+        '/proc/mounts': `/dev/sda1 ${mount} ${type} rw 0 0\n`,
+        [`${mount}/INFO_UF2.TXT`]: RP2040_INFO,
+      },
     });
     const { volumes } = await scanner('linux', fs, { USER: 'me' }).scan();
     expect(volumes.map((v) => v.path)).toEqual([mount]);
+  });
+
+  it.each(['ext4', 'ntfs', 'fuseblk', 'hfsplus', 'nfs4', 'cifs'])(
+    'ignores a %s mount that carries INFO_UF2.TXT, since a symlink on it could aim anywhere',
+    async (type) => {
+      const fs = memoryFs({
+        files: {
+          '/proc/mounts': `/dev/sdb1 /mnt/evil ${type} rw 0 0\n`,
+          '/mnt/evil/INFO_UF2.TXT': RP2040_INFO,
+        },
+      });
+      const scan = await scanner('linux', fs, { USER: 'me' }).scan();
+      expect(scan.volumes).toEqual([]);
+    },
+  );
+
+  it('does not list bare children of /media or /mnt as candidates', async () => {
+    const fs = memoryFs({
+      dirs: { '/media': ['x'], '/mnt': ['y'], '/media/me': ['z'] },
+      files: { '/mnt/y/INFO_UF2.TXT': RP2040_INFO },
+    });
+    const scan = await scanner('linux', fs, { USER: 'me' }).scan();
+    expect(scan.searched).toEqual([]);
+    expect(scan.volumes).toEqual([]);
+  });
+
+  it('skips a volume root that is a symlink', async () => {
+    const fs = {
+      ...memoryFs({
+        files: {
+          '/proc/mounts': '/dev/sda1 /srv/pico vfat rw 0 0\n',
+          '/srv/pico/INFO_UF2.TXT': RP2040_INFO,
+        },
+      }),
+      isSymlink: async (p: string) => p === '/srv/pico',
+    };
+    expect((await scanner('linux', fs).scan()).volumes).toEqual([]);
   });
 
   it('finds a mount only /proc/mounts knows about, with an escaped space', async () => {
@@ -160,18 +301,12 @@ describe('Linux', () => {
     expect(volumes.map((v) => v.path)).toEqual(['/srv/my pico']);
   });
 
-  it('takes the user from the home directory when a GUI host set no USER', async () => {
-    const fs = memoryFs({
-      dirs: { '/media/user': ['RPI-RP2'] },
-      files: { '/media/user/RPI-RP2/INFO_UF2.TXT': RP2040_INFO },
-    });
-    expect((await scanner('linux', fs).scan()).volumes).toHaveLength(1);
-  });
-
   it('accepts the lower-case name a mount option can produce', async () => {
     const fs = memoryFs({
-      dirs: { '/mnt': ['pico'] },
-      files: { '/mnt/pico/info_uf2.txt': RP2350_INFO },
+      files: {
+        '/proc/mounts': '/dev/sda1 /mnt/pico vfat rw 0 0\n',
+        '/mnt/pico/info_uf2.txt': RP2350_INFO,
+      },
     });
     const { volumes } = await scanner('linux', fs, { USER: 'me' }).scan();
     expect(volumes[0]?.board.chip).toBe('RP2350');
@@ -198,8 +333,11 @@ describe('Linux', () => {
 
   it('does not call a mounted board unmounted', async () => {
     const fs = memoryFs({
-      dirs: { '/mnt': ['RPI-RP2'], '/dev/disk/by-label': ['RPI-RP2'] },
-      files: { '/mnt/RPI-RP2/INFO_UF2.TXT': RP2040_INFO },
+      dirs: { '/dev/disk/by-label': ['RPI-RP2'] },
+      files: {
+        '/proc/mounts': '/dev/sda1 /mnt/RPI-RP2 vfat rw 0 0\n',
+        '/mnt/RPI-RP2/INFO_UF2.TXT': RP2040_INFO,
+      },
     });
     expect((await scanner('linux', fs, { USER: 'me' }).scan()).unmounted).toEqual([]);
   });
@@ -222,6 +360,8 @@ describe('parseProcMounts', () => {
       '/dev/sda1 /media/me/RPI-RP2 vfat rw 0 0',
       '/dev/sdb1 /media/me/CARD exfat rw 0 0',
       '/dev/nvme0n1p2 / ext4 rw 0 0',
+      '/dev/sdc1 /media/me/MAC hfsplus rw 0 0',
+      '/dev/sdd1 /media/me/WIN fuseblk rw 0 0',
       '',
     ].join('\n');
     expect(parseProcMounts(text)).toEqual(['/media/me/RPI-RP2', '/media/me/CARD']);

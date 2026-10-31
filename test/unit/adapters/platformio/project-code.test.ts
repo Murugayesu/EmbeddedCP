@@ -7,6 +7,7 @@
  */
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseProjectConfig } from '../../../../src/adapters/platformio/config.js';
@@ -108,6 +109,48 @@ describe('classifying a project', () => {
       ['platform_packages', 'framework-arduinoespressif32 @ https://github.com/someone/fork.git'],
       ['platform_packages', 'toolchain-x@file://./tc'],
     ]);
+  });
+
+  it.each([
+    'https://github.com/someone/lib.git',
+    'git+https://github.com/someone/lib.git#v1',
+    'Lib=https://example.com/lib.zip',
+    'Lib@https://example.com/lib.zip',
+    'file://./lib',
+    'symlink://../lib',
+    './lib',
+    '../lib',
+    '/opt/lib',
+    'C:\\lib',
+  ])('reports the lib_deps spec %s, whose fetch runs host Python', async (spec) => {
+    const found = await scan(uno({ lib_deps: ['bblanchon/ArduinoJson@^7', spec] }));
+    expect(pairs(found)).toEqual([['lib_deps', spec]]);
+    expect(found[0]?.kind).toBe('custom-package');
+  });
+
+  it.each([
+    'ArduinoJson',
+    'bblanchon/ArduinoJson@^7',
+    'Adafruit GFX Library',
+    'x/y@>=1.0,<2',
+    '64',
+  ])('leaves the registry library %s alone', async (spec) => {
+    const lib = spec === 'Adafruit GFX Library' ? 'Adafruit-GFX' : spec;
+    expect(await scan(uno({ lib_deps: [lib] }))).toEqual([]);
+  });
+
+  it('treats a slashless lib_deps name as local when a project folder has that name', async () => {
+    const dir = path.join(root, 'slashless');
+    await fs.mkdir(path.join(dir, 'Foo'), { recursive: true });
+    const stdout = uno({ lib_deps: ['Foo', 'Bar'] });
+    expect(pairs(await scan(stdout, { dir }))).toEqual([['lib_deps', 'Foo']]);
+    expect(await scan(stdout)).toEqual([]);
+  });
+
+  it('still needs a slash before a platform name counts as a path', async () => {
+    const dir = path.join(root, 'slashless-platform');
+    await fs.mkdir(path.join(dir, 'atmelavr'), { recursive: true });
+    expect(await scan(uno({ platform: 'atmelavr' }), { dir })).toEqual([]);
   });
 
   it('treats a registry-looking name as local when that folder exists', async () => {
@@ -335,5 +378,43 @@ describe('manifests already on disk', () => {
       'boards/uno.json': { build: { extra_flags: '!cmd' } },
     });
     expect((await scan(uno(), { dir }))[0]).toMatchObject({ kind: 'shell-value', value: '!cmd' });
+  });
+});
+
+describe('folders the project names must stay inside the roots', () => {
+  const scanWithin = (extra: Record<string, unknown>, platformio?: [string, string][]) => {
+    const stdout = configJson(
+      ...(platformio ? [['platformio', platformio] as [string, [string, unknown][]]] : []),
+      envSection('uno', { platform: 'atmelavr', board: 'uno', ...extra }),
+    );
+    const config = parseProjectConfig(stdout);
+    return findProjectCode(osInfo(), { project, config }, config.environments, {
+      upload: false,
+      roots: [root],
+    });
+  };
+
+  it.each(['../../outside', path.join(path.parse(os.tmpdir()).root, 'etc')])(
+    'refuses lib_extra_dirs = %s',
+    async (value) => {
+      await expect(scanWithin({ lib_extra_dirs: [value] })).rejects.toMatchObject({
+        code: 'PATH_NOT_ALLOWED',
+      });
+    },
+  );
+
+  it.each(['boards_dir', 'lib_dir', 'libdeps_dir'])(
+    'refuses %s outside the roots',
+    async (option) => {
+      await expect(scanWithin({}, [[option, '../../outside']])).rejects.toMatchObject({
+        code: 'PATH_NOT_ALLOWED',
+      });
+    },
+  );
+
+  it('accepts the same options inside the project', async () => {
+    expect(await scanWithin({ lib_extra_dirs: ['vendor'] }, [['boards_dir', 'my-boards']])).toEqual(
+      [],
+    );
   });
 });

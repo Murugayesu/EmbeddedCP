@@ -14,7 +14,7 @@
 
 import { EmbeddedError, isEmbeddedError } from '../../core/errors.js';
 import type { RunResult } from '../../core/process/runner.js';
-import { displayCommand } from '../../core/process/runner.js';
+import { displayCommand, markResolved } from '../../core/process/runner.js';
 import type { LocatedTool } from '../../core/toolchain/locator.js';
 import type { AdapterContext } from '../types.js';
 import { infoArgv } from './argv.js';
@@ -69,7 +69,13 @@ export class PicoRuntime {
     readonly ctx: AdapterContext,
     readonly platform: PicoPlatform,
   ) {
-    this.scanner = new VolumeScanner({ os: ctx.os, fs: platform.volumeFs, now: platform.now });
+    this.scanner = new VolumeScanner({
+      os: ctx.os,
+      fs: platform.volumeFs,
+      now: platform.now,
+      mountTypes: () => this.macMountTypes(),
+      volumeFileSystem: (root) => this.windowsFileSystem(root),
+    });
   }
 
   picotool(options: { refresh?: boolean } = {}): Promise<LocatedTool | undefined> {
@@ -80,6 +86,38 @@ export class PicoRuntime {
     const tool = await this.picotool();
     if (tool) return tool;
     throw picotoolNotFound(this.ctx, why);
+  }
+
+  /**
+   * Mount point to filesystem type on macOS, from the system's own `mount`. The path
+   * is a constant, never an input; this is the one place an executable is named
+   * without the locator, because there is nothing to locate on a Mac.
+   */
+  private async macMountTypes(): Promise<Map<string, string> | undefined> {
+    if (this.ctx.os.platform !== 'darwin') return undefined;
+    const result = await this.ctx.runner
+      .run(markResolved('/sbin/mount'), [], { timeoutMs: 5000 })
+      .catch(() => undefined);
+    return result?.code === 0 ? parseMountOutput(result.stdout) : undefined;
+  }
+
+  /**
+   * `fsutil fsinfo volumeinfo D:` prints `File System Name : FAT32`. A constant system
+   * path, never an input. [R] The output shape is from Microsoft's documentation and
+   * memory of the tool; it has not been run here, and it may need no elevation.
+   */
+  private async windowsFileSystem(root: string): Promise<string | undefined> {
+    const drive = /^([A-Za-z]):/.exec(root)?.[1];
+    if (this.ctx.os.platform !== 'win32' || !drive) return undefined;
+    const system = this.ctx.os.env.SystemRoot ?? this.ctx.os.env.windir ?? 'C:\\Windows';
+    const result = await this.ctx.runner
+      .run(
+        markResolved(this.ctx.os.path.join(system, 'System32', 'fsutil.exe')),
+        ['fsinfo', 'volumeinfo', `${drive.toUpperCase()}:`],
+        { timeoutMs: 5000 },
+      )
+      .catch(() => undefined);
+    return result?.code === 0 ? parseFsutilFileSystem(result.stdout) : undefined;
   }
 
   scanVolumes(): Promise<VolumeScan> {
@@ -203,4 +241,28 @@ export function picotoolNotFound(ctx: AdapterContext, why: string): EmbeddedErro
   return new EmbeddedError('TOOLCHAIN_NOT_FOUND', `picotool was not found, and ${why}.`, {
     remediation: installSteps(ctx),
   });
+}
+
+/** `/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, ...)` */
+const MOUNT_LINE = /^\S+ on (.+) \(([a-z0-9_]+)(?:,[^)]*)?\)$/;
+
+/**
+ * A volume can be named with a newline, and `mount` prints the name raw, so a volume
+ * called `X\n/dev/disk9s1 on /Volumes/Y (msdos, local)` forges a line. Any line that
+ * is not the expected shape means that happened or the format changed, and either way
+ * nothing printed can be trusted: the result is empty, which accepts no volume.
+ */
+export function parseMountOutput(text: string): Map<string, string> {
+  const types = new Map<string, string>();
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue;
+    const m = MOUNT_LINE.exec(line);
+    if (!m?.[1] || !m[2]) return new Map();
+    types.set(m[1], m[2]);
+  }
+  return types;
+}
+
+export function parseFsutilFileSystem(text: string): string | undefined {
+  return /^\s*File System Name\s*:\s*(\S+)\s*$/im.exec(text)?.[1];
 }
