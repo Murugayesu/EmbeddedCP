@@ -61,6 +61,15 @@ async function rig() {
     const result = await tool.call(args);
     return (result.structuredContent as { data: Record<string, unknown> }).data;
   };
+  const text = async (name: string, args: Record<string, unknown>) => {
+    const tool = fake.tools.get(name);
+    if (!tool) throw new Error(`${name} was not registered`);
+    const result = await tool.call(args);
+    return {
+      data: (result.structuredContent as { data: Record<string, unknown> }).data,
+      text: result.content[0]?.text ?? '',
+    };
+  };
   const refusal = async (name: string, args: Record<string, unknown>) => {
     const result = await fake.tools.get(name)?.call(args);
     return (result?.structuredContent as { error?: { code: string } } | undefined)?.error?.code;
@@ -69,6 +78,7 @@ async function rig() {
     sessionId,
     hub,
     call,
+    text,
     refusal,
     finish: async () => {
       await sessions.closeAll();
@@ -170,6 +180,86 @@ describe('telemetry_export across its pages', () => {
     expect(expected.length).toBeGreaterThan(4096);
     expect(data.samples).toBe(expected.length);
     expect(embedded(await fs.readFile(target, 'utf8')).samples).toEqual(expected);
+    await r.finish();
+  });
+});
+
+describe('what an export of a wrapped buffer says it lost', () => {
+  const CAPACITY = 50;
+  const TOTAL = 300;
+
+  async function wrapped() {
+    const r = await rig();
+    await r.call('telemetry_start', {
+      sessionId: r.sessionId,
+      capacity: CAPACITY,
+      channelNames: ['a', 'b'],
+      parser: 'csv',
+    });
+    r.emit(Array.from({ length: TOTAL }, (_, i) => `${i},${i * 2}\n`).join(''));
+    return r;
+  }
+
+  const save = (r: Awaited<ReturnType<typeof rig>>, name: string, extra = {}) =>
+    r.text('telemetry_export', {
+      sessionId: r.sessionId,
+      path: path.join(root, name),
+      format: name.endsWith('.html') ? 'html' : 'csv',
+      confirm: true,
+      ...extra,
+    });
+
+  it('reports the whole session in a plain html export, with the banner', async () => {
+    const r = await wrapped();
+    const { data, text } = await save(r, 'plain.html');
+    const html = await fs.readFile(path.join(root, 'plain.html'), 'utf8');
+
+    expect(data).toMatchObject({ dropped: TOTAL - CAPACITY, droppedFrom: 'session', samples: 50 });
+    expect(embedded(html).dropped).toBe(TOTAL - CAPACITY);
+    expect(html).toContain('Data lost');
+    expect(html).toContain('250 records were lost');
+    expect(text).toContain('250 record(s) of this session had been overwritten');
+    await r.finish();
+  });
+
+  it('reports the whole session in a plain csv export', async () => {
+    const r = await wrapped();
+    const { data, text } = await save(r, 'plain.csv');
+
+    expect(data).toMatchObject({ dropped: TOTAL - CAPACITY, droppedFrom: 'session', samples: 50 });
+    expect(text).toContain('250 record(s) of this session had been overwritten');
+    await r.finish();
+  });
+
+  it('reports only what follows the cursor when one is given', async () => {
+    const r = await wrapped();
+    const { data, text } = await save(r, 'from-100.csv', { sinceSample: 100 });
+
+    expect(data).toMatchObject({ dropped: 150, droppedFrom: 'cursor' });
+    expect(text).toContain('150 record(s) after sinceSample had been overwritten');
+    await r.finish();
+  });
+
+  it('reports nothing for a cursor inside the buffer, whatever went before it', async () => {
+    const r = await wrapped();
+    const { data, text } = await save(r, 'recent.html', { sinceSample: 280 });
+    const html = await fs.readFile(path.join(root, 'recent.html'), 'utf8');
+
+    expect(data).toMatchObject({ dropped: 0, droppedFrom: 'cursor', samples: 20 });
+    expect(embedded(html).dropped).toBe(0);
+    expect(html).not.toContain('<strong>Data lost');
+    expect(text).not.toContain('overwritten');
+    await r.finish();
+  });
+
+  it('says nothing was lost when nothing was', async () => {
+    const r = await rig();
+    await r.call('telemetry_start', { sessionId: r.sessionId, parser: 'csv' });
+    r.emit('1,2\n3,4\n5,6\n');
+    const { data, text } = await save(r, 'whole.html');
+
+    expect(data).toMatchObject({ dropped: 0, droppedFrom: 'session' });
+    expect(text).not.toContain('overwritten');
     await r.finish();
   });
 });

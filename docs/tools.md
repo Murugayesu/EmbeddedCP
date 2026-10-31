@@ -66,8 +66,8 @@ By default the buffer holds the latest 10,000 records, which is about 100 second
 tools save data, and they differ in what they can save:
 
 - `telemetry_export` saves what the buffer holds now, on request. Anything already overwritten is
-  gone, and a plain export does not say so. It counts lost records only for a `sinceSample` older
-  than the buffer.
+  gone. The result and an HTML report say how many records that was: all the session has lost or,
+  with `sinceSample`, those after it. `droppedFrom` says which.
 - `recordTo` on `telemetry_start`, or on `serial_open` with `telemetry: true`, keeps the whole run.
   Pass the absolute path of a folder inside a project root, with `confirm: true` because it writes
   files. Every record is

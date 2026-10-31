@@ -280,11 +280,14 @@ user who read it from the process list could use it first, so on a shared comput
 `format` is `csv`, the default, or `html`. The path must be absolute, inside a project root, and end
 in the matching extension, and an existing file is never overwritten.
 
-This saves what the buffer holds now. Anything already overwritten is gone, and **the file does not
-tell you**: a plain export reports nothing lost, even if the buffer has wrapped. `telemetry_read`
-reports `windowStartT`, the time of the oldest record held, so check that if the start of the run
-matters, or use `recordTo` from the start. The export counts lost records only if you pass a
-`sinceSample` older than what the buffer holds.
+This saves what the buffer holds now, so anything already overwritten is gone. Use `recordTo` from
+the start if you need the whole run. The result and the report say what is missing, and the result's
+`droppedFrom` says which of two figures it is:
+
+- With no `sinceSample`, `session`: every record this session has overwritten. An HTML report shows
+  this in its **Data lost** banner.
+- With a `sinceSample`, `cursor`: only the records after that point that were overwritten. Records
+  before it do not count, because you did not ask for them.
 
 If the session closes while a CSV is being written, the file keeps what was read and the result says
 `truncated: true`.
@@ -305,7 +308,7 @@ Up to three banners appear above the chart, and only when they apply:
 
 | Banner | What it means | What to do |
 | --- | --- | --- |
-| **Data lost** | N records were lost before they could be saved | For a recording, the disk could not keep up. For an export, you asked for a `sinceSample` older than the buffer holds |
+| **Data lost** | N records were lost before they could be saved | For a recording, the disk could not keep up. For an export, the buffer had overwritten them, so use `recordTo` next time or raise `capacity` |
 | **Reduced points** | The run was too long to embed, so the chart shows each period's minimum and maximum, not raw readings. The table still covers every sample | Use the CSV for raw data. The report offers no download in this case, because these points are not readings |
 | **Lines left out** | N older text lines are not in this report | A recording's CSV has them all. An export has what the buffer held |
 

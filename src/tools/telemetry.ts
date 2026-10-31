@@ -57,6 +57,8 @@ interface ExportData {
   channels: string[];
   bytes: number;
   dropped: number;
+  /** `session` counts everything this session has overwritten, `cursor` only what follows sinceSample. */
+  droppedFrom: 'session' | 'cursor';
   /** The session went away part way, so the file holds only what was read until then. */
   truncated?: boolean;
 }
@@ -289,7 +291,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
     summarize: (data: ExportData) =>
       `Wrote ${data.format === 'html' ? 'an HTML report of ' : ''}${data.samples} sample(s) of ` +
       `${data.channels.length} channel(s) to ${data.path} (${data.bytes} bytes).` +
-      (data.dropped > 0 ? ` ${data.dropped} earlier record(s) had been overwritten.` : '') +
+      droppedText(data) +
       (data.truncated ? ' The session closed part way, so the file stops early.' : ''),
     handler: async (args): Promise<ExportData> => {
       const format = args.format ?? 'csv';
@@ -317,6 +319,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       // the buffer itself. The end is fixed now, so a running board cannot extend the
       // export for ever, and every channel in that range is already known.
       const end = deps.telemetry.status(args.sessionId).cursor;
+      const lostEarlier = lostBeforeExport(deps, args.sessionId, args.sinceSample);
       let page = deps.telemetry.retained(args.sessionId, args.sinceSample, EXPORT_PAGE_RECORDS);
       const { channels, units } = page;
       let dropped = page.dropped;
@@ -374,11 +377,38 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         samples,
         channels,
         bytes,
-        dropped,
+        // Paging counts only what went while it ran, which `lostEarlier` cannot include.
+        dropped: lostEarlier + dropped,
+        droppedFrom: droppedScope(args.sinceSample),
         ...(truncated ? { truncated } : {}),
       };
     },
   });
+}
+
+function droppedScope(since: number | undefined): ExportData['droppedFrom'] {
+  return since === undefined ? 'session' : 'cursor';
+}
+
+/**
+ * What a plain export has already lost.
+ *
+ * An omitted cursor starts at the oldest record still held, so a read finds nothing
+ * skipped however much went before it, and a file missing the start of a run would
+ * not say so. Given a cursor, the read itself reports what was skipped after it.
+ */
+function lostBeforeExport(
+  deps: TelemetryToolDeps,
+  sessionId: string,
+  since: number | undefined,
+): number {
+  return since === undefined ? deps.telemetry.status(sessionId).dropped : 0;
+}
+
+function droppedText(data: ExportData): string {
+  if (data.dropped === 0) return '';
+  const whose = data.droppedFrom === 'session' ? 'of this session' : 'after sinceSample';
+  return ` ${data.dropped} record(s) ${whose} had been overwritten and are not in this file.`;
 }
 
 /**
@@ -396,7 +426,7 @@ async function exportReport(
   const end = deps.telemetry.status(sessionId).cursor;
   const report = new ReportAccumulator();
   let cursor = since;
-  let dropped = 0;
+  let dropped = lostBeforeExport(deps, sessionId, since);
   let parser: TelemetryReadResult['parser'] = 'csv';
   for (;;) {
     const page = deps.telemetry.read(sessionId, cursor, EXPORT_PAGE_RECORDS);
@@ -438,6 +468,7 @@ async function exportReport(
     channels,
     bytes: Buffer.byteLength(html),
     dropped,
+    droppedFrom: droppedScope(since),
   };
 }
 
