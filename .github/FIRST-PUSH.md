@@ -80,8 +80,9 @@ repository's other branches keep the old commits. **From here on you work in tha
 and everything is pushed from it. Never push from the old checkout: that would publish
 the old history.**
 
-**run** on macOS, on an independent clone of 66 commits. It took 3 seconds, left the final
-tree identical and left only noreply identities.
+**run** on macOS: this step and steps 1 to 3 were pasted from this file, on a copy of a
+66-commit branch. The rewrite took 3 seconds, left the final tree identical and left only
+noreply identities.
 
 The clone does not inherit this repository's git identity, so a commit made there would
 use your global one, which may be a personal address. Those lines copy it across. The
@@ -125,9 +126,11 @@ EMBEDDED_MCP_PREFLIGHT_DENY="$NAMES,Your Name,you@example.com" npm run preflight
 ```
 
 It must refuse the four owner items and report no `[leak]` line. A finding names its
-commit, and the last `[leak]` line lists every commit still to rewrite. **run** on macOS
-with that result, using the two names. Only the line with your own name and email is
-**[R]**. Then install the dependencies for the gates:
+commit, and the last `[leak]` line lists every commit still to rewrite. Each word of five
+letters or more in a name is searched for on its own, so a name that is also an everyday
+word will match ordinary text: read what those findings point at before believing them.
+
+Then install the dependencies for the gates:
 
 ```bash
 npm ci
@@ -147,8 +150,7 @@ It must end with `Nothing is still refused.` before the commit. It commits nothi
 itself, which is why the commit is here, and the `&&` skips it if anything was refused.
 In that case `git restore .` undoes the changes.
 
-**run** on macOS, with a made-up owner, on a full copy of this tree in a new repository.
-The commit in that block is **[R]**.
+**run** on macOS, with a made-up owner, including the commit.
 
 ## 2. Run the gates
 
@@ -160,8 +162,8 @@ npm run lint && npm run typecheck && npm run build && npm test && npm run test:m
 npm run preflight
 ```
 
-**run** on macOS, on that same copy after step 1: the gates passed, and preflight passed
-with nothing refused and no warnings.
+**run** on macOS, after step 1: the gates passed, and preflight passed with nothing
+refused and no warnings.
 
 ## 3. Make it main
 
