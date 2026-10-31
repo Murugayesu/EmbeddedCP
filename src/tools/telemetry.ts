@@ -10,7 +10,7 @@
 
 import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
-import { EmbeddedError } from '../core/errors.js';
+import { EmbeddedError, isEmbeddedError } from '../core/errors.js';
 import { createInsideRoots, resolveInsideRoots } from '../core/paths.js';
 import type {
   TelemetryReadResult,
@@ -38,6 +38,8 @@ interface ExportData {
   channels: string[];
   bytes: number;
   dropped: number;
+  /** The session went away part way, so the file holds only what was read until then. */
+  truncated?: boolean;
 }
 
 interface StopData extends TelemetryStatus {
@@ -209,7 +211,8 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
     summarize: (data: ExportData) =>
       `Wrote ${data.samples} sample(s) of ${data.channels.length} channel(s) to ${data.path} ` +
       `(${data.bytes} bytes).` +
-      (data.dropped > 0 ? ` ${data.dropped} earlier record(s) had been overwritten.` : ''),
+      (data.dropped > 0 ? ` ${data.dropped} earlier record(s) had been overwritten.` : '') +
+      (data.truncated ? ' The session closed part way, so the file stops early.' : ''),
     handler: async (args): Promise<ExportData> => {
       // Stops a model being talked into overwriting a source file.
       if (!args.path.toLowerCase().endsWith('.csv')) {
@@ -245,6 +248,7 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       });
       let samples = 0;
       let bytes = 0;
+      let truncated = false;
       const write = async (text: string) => {
         await created.handle.appendFile(text, 'utf8');
         bytes += Buffer.byteLength(text);
@@ -256,17 +260,33 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
           samples += page.samples.length;
           if (page.cursor >= end) break;
           const left = end - page.cursor;
-          page = deps.telemetry.retained(
-            args.sessionId,
-            page.cursor,
-            Math.min(left, EXPORT_PAGE_RECORDS),
-          );
+          try {
+            page = deps.telemetry.retained(
+              args.sessionId,
+              page.cursor,
+              Math.min(left, EXPORT_PAGE_RECORDS),
+            );
+          } catch (err) {
+            // The session can be swept between pages. What was read is good data,
+            // and nothing can safely unlink the file, so it is finished and flagged.
+            if (!isEmbeddedError(err, 'SESSION_NOT_FOUND')) throw err;
+            truncated = true;
+            break;
+          }
           dropped += page.dropped;
         }
       } finally {
         await created.handle.close();
       }
-      return { sessionId: args.sessionId, path: created.path, samples, channels, bytes, dropped };
+      return {
+        sessionId: args.sessionId,
+        path: created.path,
+        samples,
+        channels,
+        bytes,
+        dropped,
+        ...(truncated ? { truncated } : {}),
+      };
     },
   });
 }

@@ -337,6 +337,69 @@ describe('clear', () => {
 });
 
 describe('resized', () => {
+  /** What a resize must hold: the newest records that fit, read one by one. */
+  const expectedAfter = (b: RecordBuffer, capacity: number) => {
+    const first = Math.max(b.oldest, b.cursor - capacity);
+    return Array.from({ length: b.cursor - first }, (_, i) => b.at(first + i));
+  };
+
+  it.each([
+    [10, 4],
+    [5000, 4096],
+    [5000, 4097],
+    [9000, 13_000],
+    [4096, 8192],
+    [13_000, 5000],
+    [1, 3],
+    [3, 1],
+  ])('copies a wrapped buffer of %i into %i exactly', (from, to) => {
+    const b = new RecordBuffer(from, Number.MAX_SAFE_INTEGER);
+    for (let i = 0; i < from + 37; i++) {
+      if (i % 7 === 3) b.pushLine(`line ${i}`, i);
+      else b.pushSample({ t: i, values: i % 2 ? { a: i } : { a: null, b: -i } });
+    }
+    const expected = expectedAfter(b, to);
+    const next = b.resized(to);
+    expect(next.oldest).toBe(b.cursor - expected.length);
+    expect(next.cursor).toBe(b.cursor);
+    expect(expected.map((_, i) => next.at(next.oldest + i))).toEqual(expected);
+    expect(next.timeAt(next.cursor - 1)).toBe(b.timeAt(b.cursor - 1));
+  });
+
+  it('keeps working after the copy, with channels and slots intact', () => {
+    const b = new RecordBuffer(5000);
+    for (let i = 0; i < 6000; i++) b.pushSample({ t: i, values: { a: i } });
+    const next = b.resized(4500);
+    for (let i = 0; i < 6000; i++) next.pushSample({ t: i, values: { fresh: i } });
+    expect(next.read().samples[0]).toEqual({ t: 1500, values: { fresh: 1500 } });
+    expect(next.length).toBe(4500);
+  });
+
+  it('applies the smaller line budget of the new capacity', () => {
+    const b = new RecordBuffer(100);
+    for (let i = 0; i < 10; i++) b.pushLine('x'.repeat(1000), i);
+    const next = b.resized(10);
+    // 10 x 128 bytes holds one 1000-byte line, and the newest stays.
+    expect(next.length).toBe(1);
+    expect(next.read().lines).toHaveLength(1);
+    expect(next.cursor).toBe(10);
+  });
+
+  it('builds no records, and copies a full million of 8 channels well inside a second', () => {
+    const b = new RecordBuffer(1_000_000);
+    const values = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`ch${i}`, i * 0.5]));
+    for (let i = 0; i < 1_000_000; i++) b.pushSample({ t: i, values });
+
+    const at = vi.spyOn(b, 'at');
+    const started = performance.now();
+    const next = b.resized(999_983);
+    const elapsed = performance.now() - started;
+
+    expect(at).not.toHaveBeenCalled();
+    expect(elapsed).toBeLessThan(1000);
+    expect(next.read(999_999).samples).toEqual([{ t: 999_999, values }]);
+  }, 30_000);
+
   it('keeps every record and cursor when it grows', () => {
     const b = new RecordBuffer(5);
     fill(b, 7);

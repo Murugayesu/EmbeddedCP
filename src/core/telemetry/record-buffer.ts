@@ -208,19 +208,53 @@ export class RecordBuffer {
    * A buffer of another capacity holding the newest records that fit.
    *
    * Absolute cursors carry over, so a reader holding one is unaffected, and what no
-   * longer fits counts as evicted.
+   * longer fits counts as evicted. Columns are copied as runs, never through record
+   * objects: a resize happens on a running session, and rebuilding a full buffer
+   * would block the data path for seconds with both copies alive.
    */
   resized(capacity: number): RecordBuffer {
     const next = new RecordBuffer(capacity);
-    const first = Math.max(this.start, this.end - next.capacity);
-    next.start = first;
-    next.end = first;
-    for (let c = first; c < this.end; c++) {
-      const record = this.at(c);
-      if (record?.kind === 'sample') next.pushSample(record.sample);
-      else if (record) next.pushLine(record.line, this.timeAt(c));
+    next.channelIds = new Map(this.channelIds);
+    next.channelNames = [...this.channelNames];
+    next.start = Math.max(this.start, this.end - next.capacity);
+    next.end = this.end;
+
+    for (let c = next.start; c < this.end; ) {
+      const run = Math.min(this.end - c, this.contiguousFrom(c), next.contiguousFrom(c));
+      this.copyRun(c, run, next);
+      c += run;
     }
+    while (next.lineBytes > next.maxLineBytes && next.start < next.end) next.evictOldest();
     return next;
+  }
+
+  /** How many records from `cursor` sit side by side in one chunk. */
+  private contiguousFrom(cursor: number): number {
+    const position = cursor % this.capacity;
+    return Math.min(this.capacity - position, CHUNK_RECORDS - (position % CHUNK_RECORDS));
+  }
+
+  private copyRun(cursor: number, run: number, into: RecordBuffer): void {
+    const source = this.slot(cursor);
+    const from = this.chunks[source.index];
+    if (!from) return;
+    const target = into.slot(cursor);
+    const to = into.chunkAt(target.index);
+    const range = (array: Float64Array) => array.subarray(source.offset, source.offset + run);
+
+    to.t.set(range(from.t), target.offset);
+    from.columns.forEach((column, id) => {
+      if (!column) return;
+      const copy = to.columns[id] ?? into.addColumn(to, id);
+      copy.set(range(column), target.offset);
+    });
+    for (let i = 0; i < run; i++) {
+      const line = from.lines?.[source.offset + i];
+      if (line === undefined) continue;
+      to.lines ??= new Array<string | undefined>(CHUNK_RECORDS).fill(undefined);
+      to.lines[target.offset + i] = line;
+      into.lineBytes += Buffer.byteLength(line);
+    }
   }
 
   private locate(cursor: number): { chunk: Chunk; offset: number } | undefined {
@@ -240,16 +274,21 @@ export class RecordBuffer {
     // with the one being written, and evicting afterwards would clear the new one.
     if (this.end - this.start >= this.capacity) this.evictOldest();
     const { index, offset } = this.slot(this.end);
-    let chunk = this.chunks[index];
-    if (!chunk) {
-      chunk = { t: new Float64Array(CHUNK_RECORDS), columns: [] };
-      this.chunks[index] = chunk;
-    }
+    const chunk = this.chunkAt(index);
     chunk.t[offset] = t;
     // The slot may hold an evicted record, which must not show through this one.
     for (const column of chunk.columns) if (column) column[offset] = ABSENT;
     this.end += 1;
     return { chunk, offset };
+  }
+
+  private chunkAt(index: number): Chunk {
+    let chunk = this.chunks[index];
+    if (!chunk) {
+      chunk = { t: new Float64Array(CHUNK_RECORDS), columns: [] };
+      this.chunks[index] = chunk;
+    }
+    return chunk;
   }
 
   private channelId(name: string): number {

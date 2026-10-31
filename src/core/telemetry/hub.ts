@@ -18,7 +18,7 @@ import type { SerialSessionManager } from '../serial/manager.js';
 import { MAX_WAIT_MS } from '../serial/session.js';
 import type { SessionEvent, SessionState, SessionTapHandle } from '../serial/types.js';
 import { estimateRateHz } from './csv.js';
-import { downsampleRange } from './downsample.js';
+import { downsample, downsampleRange } from './downsample.js';
 import { BoundedLineSplitter } from './line-splitter.js';
 import { MAX_CHANNELS, TelemetryLineParser, validateTelemetryOptions } from './parser.js';
 import type { RecordRange } from './record-buffer.js';
@@ -473,17 +473,18 @@ export class TelemetryHub implements TelemetrySource {
     maxChars: number | undefined,
   ): TelemetryReadResult {
     const { records } = pipeline;
-    const count = range.cursor - range.from;
-    const reduce = (points: number) =>
-      downsampleRange(count, points, (i) => {
-        const record = records.at(range.from + i);
-        return record?.kind === 'sample' ? record.sample : undefined;
-      });
-
-    let points = reduce(target);
+    let points = downsampleRange(range.cursor - range.from, target, (i) => {
+      const record = records.at(range.from + i);
+      return record?.kind === 'sample' ? record.sample : undefined;
+    });
     let size = serializedSize(points);
     if (maxChars !== undefined && size > maxChars) {
-      points = reduce(Math.max(MIN_DOWNSAMPLE_TARGET, Math.floor((target * maxChars) / size)));
+      // From the points, not the window: they still hold every extreme, and walking
+      // a full buffer a second time costs as much as the read did.
+      points = downsample(
+        points,
+        Math.max(MIN_DOWNSAMPLE_TARGET, Math.floor((target * maxChars) / size)),
+      );
       size = serializedSize(points);
     }
     // Newest first, so a line budget keeps the end of the log, not its start.

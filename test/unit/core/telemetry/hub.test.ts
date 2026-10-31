@@ -13,6 +13,7 @@ import { FakeSerialBackend } from '../../../../src/core/serial/backends/fake.js'
 import { SerialSessionManager } from '../../../../src/core/serial/manager.js';
 import { TelemetryHub } from '../../../../src/core/telemetry/hub.js';
 import { MAX_CHANNELS } from '../../../../src/core/telemetry/parser.js';
+import { RecordBuffer } from '../../../../src/core/telemetry/record-buffer.js';
 import type {
   TelemetryOptions,
   TelemetryReadResult,
@@ -402,6 +403,24 @@ describe('a read of a large buffer', () => {
     entries.mockRestore();
     expect(result.samples).toHaveLength(5);
     expect(built).toBe(5);
+  });
+
+  it('walks a window once when the character budget forces fewer points', async () => {
+    const { hub, id, emit } = await setup({ capacity: 2000 });
+    hub.start(id, AB);
+    const lines: string[] = [];
+    for (let i = 0; i < 2000; i++) lines.push(i === 700 ? '999,0\n' : `${i % 10},0\n`);
+    emit(lines.join(''));
+
+    const at = vi.spyOn(RecordBuffer.prototype, 'at');
+    const result = await hub.readWait(id, { sinceSample: 0, downsampleTo: 1000, maxChars: 4000 });
+    const walked = at.mock.calls.length;
+    at.mockRestore();
+
+    expect(walked).toBeLessThanOrEqual(2000);
+    expect(result.samples.length).toBeGreaterThan(1);
+    expect(JSON.stringify(result).length).toBeLessThanOrEqual(4000);
+    expect(Math.max(...result.samples.map((s) => s.values.a ?? 0))).toBe(999);
   });
 
   it('downsamples a whole window, keeps its spike, and returns the text in it', async () => {

@@ -2,8 +2,10 @@
  * What a million records really cost.
  *
  * Held as objects they took about 260 MB, so this runs the probe in a clean child
- * process and holds the buffer to a figure objects could not reach. A small CI
- * runner still runs it, for the record count, but cannot give a meaningful RSS.
+ * process. It asserts on the heap and the typed arrays, which are what the buffer
+ * holds. RSS also carries Node and the TypeScript loader and moves with the
+ * machine, so it only gets a loose sanity check. A small machine still runs this,
+ * for the record count, but cannot give a meaningful figure.
  */
 
 import { execFile } from 'node:child_process';
@@ -14,12 +16,13 @@ import { describe, expect, it } from 'vitest';
 
 const run = promisify(execFile);
 const probe = fileURLToPath(new URL('../../../helpers/telemetry-memory-probe.ts', import.meta.url));
-const RSS_LIMIT_MB = 200;
-const SMALL_RUNNER_BYTES = 2 * 1024 * 1024 * 1024;
-const smallRunner = process.env.CI !== undefined && os.totalmem() < SMALL_RUNNER_BYTES;
+const HELD_LIMIT_MB = 120;
+const RSS_SANITY_MB = 256;
+const SMALL_MACHINE_BYTES = 2 * 1024 * 1024 * 1024;
+const smallMachine = os.totalmem() < SMALL_MACHINE_BYTES;
 
 describe('a telemetry session at full capacity', () => {
-  it('holds a million three-channel records in under 200 MB of RSS', async () => {
+  it('holds a million three-channel records in under 120 MB', async () => {
     const { stdout } = await run(process.execPath, ['--import', 'tsx', probe], {
       timeout: 120_000,
       maxBuffer: 1024 * 1024,
@@ -29,6 +32,8 @@ describe('a telemetry session at full capacity', () => {
       returned: number;
       last: Record<string, number>;
       rssMb: number;
+      heapMb: number;
+      arrayBuffersMb: number;
     };
     console.error(`[memory] ${stdout.trim()}`);
 
@@ -36,6 +41,8 @@ describe('a telemetry session at full capacity', () => {
     expect(result.returned).toBe(100);
     // Line 999999, so a miscounted or overwritten record cannot pass.
     expect(result.last).toEqual({ a: 999_999 % 1024, b: 0, c: 24.75 });
-    if (!smallRunner) expect(result.rssMb).toBeLessThan(RSS_LIMIT_MB);
+    if (smallMachine) return;
+    expect(result.heapMb + result.arrayBuffersMb).toBeLessThan(HELD_LIMIT_MB);
+    expect(result.rssMb).toBeLessThan(RSS_SANITY_MB);
   }, 150_000);
 });

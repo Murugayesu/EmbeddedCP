@@ -10,8 +10,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigSchema } from '../../../src/core/config/schema.js';
+import { EmbeddedError } from '../../../src/core/errors.js';
 import { silentLogger } from '../../../src/core/logging.js';
 import { FakeSerialBackend } from '../../../src/core/serial/backends/fake.js';
 import { SerialSessionManager } from '../../../src/core/serial/manager.js';
@@ -430,6 +431,53 @@ describe('telemetry_export', () => {
     expect(values).toEqual(expected);
     expect(out.samples).toBe(total - 1);
     expect(out.bytes).toBe(Buffer.byteLength(csv));
+  });
+
+  it('finishes the file and says so when the session goes away part way', async () => {
+    const { backend, call, data, open, telemetry, text } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    backend.latest().emit(`${Array.from({ length: 6000 }, (_, i) => `${i}\n`).join('')}`);
+
+    const real = telemetry.retained.bind(telemetry);
+    let pages = 0;
+    const retained = vi.spyOn(telemetry, 'retained').mockImplementation((...args) => {
+      if (++pages === 2) {
+        throw new EmbeddedError('SESSION_NOT_FOUND', 'gone');
+      }
+      return real(...args);
+    });
+
+    const file = path.join(root, 'cut.csv');
+    const result = await call('telemetry_export', { sessionId, path: file, confirm: true });
+    retained.mockRestore();
+
+    const out = data<{ samples: number; truncated?: boolean }>(result);
+    expect(out.truncated).toBe(true);
+    expect(out.samples).toBe(4096);
+    expect(text(result)).toContain('stops early');
+    const rows = (await fs.readFile(file, 'utf8')).trimEnd().split('\n');
+    expect(rows).toHaveLength(4097);
+  });
+
+  it('reports a failure that is not the session going away', async () => {
+    const { backend, call, errorCode, open, telemetry } = setup();
+    const sessionId = await open();
+    await call('telemetry_start', { sessionId, parser: 'csv', channelNames: ['n'] });
+    backend.latest().emit(`${Array.from({ length: 6000 }, (_, i) => `${i}\n`).join('')}`);
+    const real = telemetry.retained.bind(telemetry);
+    let pages = 0;
+    const retained = vi.spyOn(telemetry, 'retained').mockImplementation((...args) => {
+      if (++pages === 2) throw new EmbeddedError('INVALID_ARGUMENT', 'something else');
+      return real(...args);
+    });
+    const result = await call('telemetry_export', {
+      sessionId,
+      path: path.join(root, 'bad.csv'),
+      confirm: true,
+    });
+    retained.mockRestore();
+    expect(errorCode(result)).toBe('INVALID_ARGUMENT');
   });
 
   it('carries on past a whole page of text in the middle of a run', async () => {
