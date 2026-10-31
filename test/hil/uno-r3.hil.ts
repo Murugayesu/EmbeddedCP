@@ -21,7 +21,9 @@
  *   EMBEDDED_MCP_HIL_FQBN     arduino:avr:uno
  *   EMBEDDED_MCP_HIL_PORT2    a second board's port. Without it (and FQBN2) the
  *                             steps that need two boards skip
- *   EMBEDDED_MCP_HIL_FQBN2    the second board's FQBN, e.g. esp32:esp32:XIAO_ESP32C3
+ *   EMBEDDED_MCP_HIL_FQBN2    the second board's FQBN: esp32:esp32:XIAO_ESP32C3 or
+ *                             arduino:avr:uno. Any other value stops the suite, because
+ *                             a board it cannot verify must not be flashed
  *
  * What it writes:
  *
@@ -63,12 +65,12 @@ import {
   requireBoard,
   sampleFirehose,
   secondBoardGate,
+  secondBoardIdentity,
   sessionIdOf,
   toolchainGap,
   UNO_BOARD,
   UNO_FQBN,
   withSession,
-  XIAO_BOARD,
   XIAO_FQBN,
 } from './support.js';
 
@@ -159,6 +161,7 @@ describe.skipIf(gate)(
     let servoSketch: string | undefined;
     let unoOnTelemetry = false;
     let secondOnTelemetry = false;
+    let secondVerified = false;
 
     // Held in suite variables so afterAll can close them if an assertion throws.
     let unoSession: string | undefined;
@@ -191,8 +194,17 @@ describe.skipIf(gate)(
               `${data.ports.map((p) => p.path).join(', ')}. Nothing was written.`,
           );
         }
-        // Step 11 writes to this board, so a known one is held to its identity too.
-        if (env.fqbn2 === XIAO_FQBN) await requireBoard(bench.server, env.port2, XIAO_BOARD);
+        // Step 11 writes to this board, so it has to prove what it is, which only
+        // works for a board this suite knows how to recognise.
+        const identity = secondBoardIdentity(env.fqbn2);
+        if (!identity) {
+          throw new Error(
+            `EMBEDDED_MCP_HIL_FQBN2 is ${env.fqbn2}, which this suite cannot verify. ` +
+              `Use ${XIAO_FQBN} or ${UNO_FQBN}. Nothing was written.`,
+          );
+        }
+        await requireBoard(bench.server, env.port2, identity);
+        secondVerified = true;
       }
       arduinoGap = await toolchainGap(bench.server, 'arduino-cli');
       pioGap = await toolchainGap(bench.server, 'pio');
@@ -452,6 +464,7 @@ describe.skipIf(gate)(
       async ({ skip }) => {
         if (secondGate) skip(secondGate);
         if (arduinoGap) skip(arduinoGap);
+        if (!secondVerified) skip('the second board was not verified, so it is not written to.');
         const { server, sketches } = benchOf();
         // The campaign script assumed an earlier run had left this sketch here.
         // This is the only step that writes to the second board.

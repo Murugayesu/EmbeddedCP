@@ -31,14 +31,44 @@ export const UNO_FQBN = 'arduino:avr:uno';
 export interface BoardIdentity {
   label: string;
   usb: readonly string[];
+  /** Vendors that prove nothing alone, so arduino-cli has to name the board as well. */
+  bridgeVendors?: readonly string[];
 }
 
+/**
+ * WCH, Silicon Labs and FTDI sell generic USB bridges, found on AVR clones and on
+ * ESP32 dev boards alike, so their vendor id cannot tell the two apart. Accepting
+ * one needs arduino-cli to name an AVR board on the port as well. The trade-off is
+ * that arduino-cli rarely identifies a bridge, so most clones are refused here:
+ * for a suite that writes to the board, that is the failure to prefer.
+ */
+const GENERIC_BRIDGE_VENDORS = ['1a86', '10c4', '0403'];
+
+/**
+ * Every native-USB ESP32-C3, S3, C6 and H2 reports this id, so it narrows the chip
+ * only to a family. `requireEspTarget` is what confirms a C3.
+ */
 export const XIAO_BOARD: BoardIdentity = { label: 'a XIAO ESP32-C3', usb: ['303a:1001'] };
-/** Clones replace the 16U2 with a bridge chip, so the vendor alone is the useful test. */
 export const UNO_BOARD: BoardIdentity = {
   label: 'an Arduino UNO or clone',
-  usb: ['2341', '2a03', '1a86', '10c4', '0403'],
+  usb: ['2341', '2a03', ...GENERIC_BRIDGE_VENDORS],
+  bridgeVendors: GENERIC_BRIDGE_VENDORS,
 };
+export const AVR_BOARD: BoardIdentity = { ...UNO_BOARD, label: 'an AVR Arduino or clone' };
+
+/** The identity a second board must prove. Only boards a suite knows how to check qualify. */
+export function secondBoardIdentity(fqbn: string): BoardIdentity | undefined {
+  if (fqbn === XIAO_FQBN) return XIAO_BOARD;
+  if (fqbn === UNO_FQBN) return UNO_BOARD;
+  return undefined;
+}
+
+/** The identity the serial echo suite must see, for the FQBNs it can check. */
+export function echoBoardIdentity(fqbn: string): BoardIdentity | undefined {
+  if (fqbn === XIAO_FQBN) return XIAO_BOARD;
+  if (fqbn.startsWith('arduino:avr:')) return AVR_BOARD;
+  return undefined;
+}
 
 export interface HilEnv {
   port: string;
@@ -98,6 +128,7 @@ export interface PortRow {
   productId?: string;
   friendlyName?: string;
   chip?: string;
+  serialNumber?: string;
 }
 
 export function findPort<T extends PortRow>(ports: readonly T[], port: string): T | undefined {
@@ -119,6 +150,29 @@ export function identityProblem(
   return `${port} is ${id}, which is not ${expected.label}. Nothing was written.`;
 }
 
+export interface DetectedBoard {
+  port: string;
+  fqbn?: string;
+  name?: string;
+}
+
+/** Whether this port's vendor is one that proves nothing without arduino-cli's word. */
+export function reliesOnBridge(row: PortRow | undefined, expected: BoardIdentity): boolean {
+  return row?.vendorId !== undefined && (expected.bridgeVendors ?? []).includes(row.vendorId);
+}
+
+/** What is wrong with a bridge port, or undefined when arduino-cli names an AVR board on it. */
+export function bridgeProblem(boards: readonly DetectedBoard[], port: string): string | undefined {
+  const wanted = portKey(port);
+  const rows = boards.filter((b) => portKey(b.port) === wanted);
+  if (rows.some((b) => b.fqbn?.startsWith('arduino:avr:'))) return undefined;
+  const named = rows.flatMap((b) => (b.fqbn ? [b.fqbn] : []));
+  return (
+    `${port} is a generic USB bridge, and arduino-cli names ${named.join(', ') || 'no board'} ` +
+    'on it rather than an AVR board, so it could be anything. Nothing was written.'
+  );
+}
+
 /** Throws before any write if the port does not hold the board this suite is for. */
 export async function requireBoard(
   server: ServerHarness,
@@ -128,6 +182,78 @@ export async function requireBoard(
   const data = await server.callOk<{ ports: PortRow[] }>('port_list', { refresh: true });
   const problem = identityProblem(data.ports, port, expected);
   if (problem) throw new Error(problem);
+  if (!reliesOnBridge(findPort(data.ports, port), expected)) return;
+  const listed = await server.callOk<{ boards: DetectedBoard[] }>('arduino_list_boards');
+  const bridge = bridgeProblem(listed.boards, port);
+  if (bridge) throw new Error(bridge);
+}
+
+/** What is wrong with the chip esptool reported, or undefined when it is the wanted one. */
+export function espTargetProblem(
+  port: string,
+  wanted: string,
+  target: string | undefined,
+): string | undefined {
+  if (target === wanted) return undefined;
+  return `${port} is ${target ?? 'a chip esptool could not name'}, not ${wanted}. Nothing was written.`;
+}
+
+/**
+ * Throws unless esptool confirms the chip, because a USB id only narrows it to a
+ * family and these suites write at 0x0. A missing esptool throws rather than
+ * skips: without this check the suite cannot be safe, so it must not start.
+ */
+export async function requireEspTarget(
+  server: ServerHarness,
+  port: string,
+  wanted: string,
+): Promise<void> {
+  const gap = await toolchainGap(server, 'esptool');
+  if (gap) throw new Error(`Cannot confirm the chip on ${port}: ${gap} Nothing was written.`);
+  const info = await server.callOk<{ target?: string }>(
+    'esp_chip_info',
+    { port },
+    { timeoutMs: 90_000 },
+  );
+  const problem = espTargetProblem(port, wanted, info.target);
+  if (problem) throw new Error(problem);
+}
+
+/** The serial in a probe selector, which reads VID:PID[-IF][:SERIAL]. A MAC serial keeps its colons. */
+export function probeSerial(selector: string): string | undefined {
+  const serial = selector.split(':').slice(2).join(':');
+  return serial === '' ? undefined : serial;
+}
+
+const comparableSerial = (serial: string) => serial.toLowerCase().replace(/[^0-9a-z]/g, '');
+
+/**
+ * Picks the probe that is the board on this suite's port, or says why none is.
+ *
+ * A reset or a chip read must not reach another board that shares the USB id. A
+ * selector with no serial cannot be compared, so it is accepted only when it is
+ * the sole candidate; the same goes when the port itself has no serial to compare.
+ */
+export function chooseProbe(
+  selectors: readonly string[],
+  portSerial: string | undefined,
+): { selector: string } | { why: string } {
+  if (selectors.length === 0) return { why: 'no matching probe was listed.' };
+  if (portSerial) {
+    const wanted = comparableSerial(portSerial);
+    const same = selectors.filter((s) => {
+      const serial = probeSerial(s);
+      return serial !== undefined && comparableSerial(serial) === wanted;
+    });
+    const selector = same[0];
+    if (same.length === 1 && selector) return { selector };
+    if (selectors.some((s) => probeSerial(s) !== undefined)) {
+      return { why: `no probe has the port's serial ${portSerial}: ${selectors.join(', ')}.` };
+    }
+  }
+  const sole = selectors[0];
+  if (selectors.length === 1 && sole) return { selector: sole };
+  return { why: `several probes match and none can be tied to the port: ${selectors.join(', ')}.` };
 }
 
 export type Toolchain = 'arduino-cli' | 'esptool' | 'pio' | 'mpremote' | 'probe-rs';

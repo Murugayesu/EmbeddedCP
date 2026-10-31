@@ -33,8 +33,10 @@
  * the erase never runs. The PlatformIO upload comes before that step and does
  * replace the sketch.
  *
- * The identity check runs in beforeAll, before any step, so a stale port name
- * that now belongs to another device fails there and no step runs.
+ * The identity checks run in beforeAll, before any step: the USB id, and then
+ * esptool's word on the chip, because that id is shared by every native-USB
+ * ESP32-C3, S3, C6 and H2 and this suite erases at 0x0. If either fails, or esptool
+ * is missing, it throws and no step runs. That esptool query resets the board once.
  *
  *   EMBEDDED_MCP_HIL=1 EMBEDDED_MCP_HIL_PORT=<port> \
  *     EMBEDDED_MCP_HIL_FQBN=esp32:esp32:XIAO_ESP32C3 \
@@ -45,11 +47,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Bench, FlashImage, ReadData } from './support.js';
+import type { Bench, FlashImage, PortRow, ReadData } from './support.js';
 import {
   boardGate,
   buildEspImages,
+  chooseProbe,
   findBootApp0,
+  findPort,
   head,
   mpyFirmwareGate,
   NO_BOOT_APP0,
@@ -58,6 +62,7 @@ import {
   readHilEnv,
   readUntil,
   requireBoard,
+  requireEspTarget,
   toolchainGap,
   withSession,
   XIAO_BOARD,
@@ -159,6 +164,8 @@ describe.skipIf(gate)(
       // Before any step: if this throws vitest runs none, which is what stops a
       // stale port name from being erased.
       await requireBoard(bench.server, env.port, XIAO_BOARD);
+      // The USB id is shared across the ESP32 family, and this suite erases at 0x0.
+      await requireEspTarget(bench.server, env.port, 'esp32c3');
       pioGap = await toolchainGap(bench.server, 'pio');
       probeGap = await toolchainGap(bench.server, 'probe-rs');
       mpremoteGap = await toolchainGap(bench.server, 'mpremote');
@@ -277,13 +284,17 @@ describe.skipIf(gate)(
         expect(probes.length, outcome.text).toBeGreaterThan(0);
 
         // The listing carries `selector` (VID:PID[-IF][:SERIAL]), not separate
-        // vendorId, productId or serial fields. Only the C3's own probe is used:
-        // the first of several could be another device, and a reset or a chip
-        // read must never reach one that was not meant.
-        probeSelector = probes.find((p) => C3_JTAG_SELECTOR.test(p.selector))?.selector;
-        if (!probeSelector) {
-          probeWhy = `no probe matching 303a:1001 was listed: ${probes.map((p) => p.selector).join(', ')}.`;
-        }
+        // vendorId, productId or serial fields. A second native-USB ESP32 reports
+        // the same ids, so the probe is tied to this suite's port by its serial.
+        const ports = await benchOf().server.callOk<{ ports: PortRow[] }>('port_list', {
+          refresh: true,
+        });
+        const choice = chooseProbe(
+          probes.map((p) => p.selector).filter((s) => C3_JTAG_SELECTOR.test(s)),
+          findPort(ports.ports, env.port)?.serialNumber,
+        );
+        if ('selector' in choice) probeSelector = choice.selector;
+        else probeWhy = choice.why;
         log(`probes: ${probes.map((p) => `${p.selector} (${p.name})`).join('; ')}`);
       }, 150_000);
 

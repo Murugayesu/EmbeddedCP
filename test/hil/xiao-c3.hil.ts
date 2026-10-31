@@ -31,9 +31,11 @@
  *
  * Steps are ordered and depend on each other. A step whose prerequisite did not
  * happen (a missing toolchain, or a build that failed) skips with its reason
- * rather than failing a second time for the same cause. The identity check
- * runs in beforeAll, before any step: if the port is not a XIAO ESP32-C3 it
- * throws, so no step runs and nothing is written to whatever is there.
+ * rather than failing a second time for the same cause. The identity checks
+ * run in beforeAll, before any step: the USB id, and then esptool's word on the
+ * chip, because that id is shared by every native-USB ESP32-C3, S3, C6 and H2. If
+ * either fails, or esptool is missing, it throws, so no step runs and nothing is
+ * written. That esptool query resets the board once.
  */
 
 import path from 'node:path';
@@ -52,6 +54,7 @@ import {
   readHilEnv,
   readUntil,
   requireBoard,
+  requireEspTarget,
   sampleFirehose,
   sessionIdOf,
   toolchainGap,
@@ -154,6 +157,7 @@ describe.skipIf(gate)(
       bench = await openBench();
       // Before any step: a stale port name must fail here, not after a flash.
       await requireBoard(bench.server, env.port, XIAO_BOARD);
+      await requireEspTarget(bench.server, env.port, 'esp32c3');
       arduinoGap = await toolchainGap(bench.server, 'arduino-cli');
       esptoolGap = await toolchainGap(bench.server, 'esptool');
     }, 240_000);

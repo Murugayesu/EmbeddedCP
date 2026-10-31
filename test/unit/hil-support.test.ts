@@ -12,15 +12,23 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HilEnv } from '../hil/support.js';
 import {
+  AVR_BOARD,
   boardGate,
+  bridgeProblem,
+  chooseProbe,
+  echoBoardIdentity,
   emptyFirehoseStats,
+  espTargetProblem,
   findBootApp0,
   firehoseChecksum,
   firehoseMissing,
   identityProblem,
   mpyFirmwareGate,
+  probeSerial,
   readHilEnv,
+  reliesOnBridge,
   secondBoardGate,
+  secondBoardIdentity,
   tallyFirehose,
   UNO_BOARD,
   UNO_FQBN,
@@ -111,6 +119,99 @@ describe('identityProblem', () => {
   it('matches a bare vendor id whole, not as a prefix of a longer id', () => {
     const near = [{ path: 'COM7', vendorId: '23411', productId: '0043' }];
     expect(identityProblem(near, 'COM7', UNO_BOARD)).toBeDefined();
+  });
+});
+
+describe('boards a suite can verify', () => {
+  it('accepts only the XIAO and the UNO as a second board', () => {
+    expect(secondBoardIdentity(XIAO_FQBN)).toBe(XIAO_BOARD);
+    expect(secondBoardIdentity(UNO_FQBN)).toBe(UNO_BOARD);
+    expect(secondBoardIdentity('arduino:avr:mega')).toBeUndefined();
+    expect(secondBoardIdentity('esp32:esp32:esp32s3')).toBeUndefined();
+    expect(secondBoardIdentity('')).toBeUndefined();
+  });
+
+  it('keys the echo suite off the FQBN and refuses what it cannot check', () => {
+    expect(echoBoardIdentity('arduino:avr:mega')).toBe(AVR_BOARD);
+    expect(echoBoardIdentity(UNO_FQBN)).toBe(AVR_BOARD);
+    expect(echoBoardIdentity(XIAO_FQBN)).toBe(XIAO_BOARD);
+    expect(echoBoardIdentity('esp32:esp32:esp32s3')).toBeUndefined();
+    expect(echoBoardIdentity('rp2040:rp2040:rpipico')).toBeUndefined();
+    expect(echoBoardIdentity('arduino:avrx:uno')).toBeUndefined();
+    expect(echoBoardIdentity('')).toBeUndefined();
+  });
+});
+
+describe('a generic USB bridge', () => {
+  it('needs arduino-cli to vouch for it, and a genuine board does not', () => {
+    expect(reliesOnBridge({ path: 'COM7', vendorId: '1a86' }, UNO_BOARD)).toBe(true);
+    expect(reliesOnBridge({ path: 'COM7', vendorId: '10c4' }, UNO_BOARD)).toBe(true);
+    expect(reliesOnBridge({ path: 'COM7', vendorId: '0403' }, UNO_BOARD)).toBe(true);
+    expect(reliesOnBridge({ path: 'COM7', vendorId: '2341' }, UNO_BOARD)).toBe(false);
+    expect(reliesOnBridge({ path: 'COM7', vendorId: '303a' }, XIAO_BOARD)).toBe(false);
+    expect(reliesOnBridge(undefined, UNO_BOARD)).toBe(false);
+  });
+
+  it('passes only when arduino-cli names an AVR board on that very port', () => {
+    const avr = [{ port: 'COM7', fqbn: 'arduino:avr:nano' }];
+    expect(bridgeProblem(avr, 'COM7')).toBeUndefined();
+    expect(bridgeProblem(avr, 'COM8')).toContain('no board');
+  });
+
+  it('refuses a bridge named as an ESP32, or not named at all', () => {
+    expect(bridgeProblem([{ port: 'COM7', fqbn: 'esp32:esp32:esp32' }], 'COM7')).toContain(
+      'esp32:esp32:esp32',
+    );
+    expect(bridgeProblem([{ port: 'COM7' }], 'COM7')).toContain('no board');
+    expect(bridgeProblem([], 'COM7')).toContain('Nothing was written');
+  });
+
+  it('matches the port under its other macOS name', () => {
+    const avr = [{ port: '/dev/cu.usbserial-1', fqbn: 'arduino:avr:uno' }];
+    expect(bridgeProblem(avr, '/dev/tty.usbserial-1')).toBeUndefined();
+  });
+});
+
+describe('espTargetProblem', () => {
+  it('accepts only the exact chip, since the USB id is shared across the family', () => {
+    expect(espTargetProblem('COM7', 'esp32c3', 'esp32c3')).toBeUndefined();
+    expect(espTargetProblem('COM7', 'esp32c3', 'esp32s3')).toContain('esp32s3');
+    expect(espTargetProblem('COM7', 'esp32c3', 'esp32c6')).toContain('Nothing was written');
+  });
+
+  it('treats a chip esptool could not name as a refusal, not a pass', () => {
+    expect(espTargetProblem('COM7', 'esp32c3', undefined)).toContain('could not name');
+  });
+});
+
+describe('tying a probe to the port', () => {
+  const mac = '303a:1001:A0:76:4E:5A:E4:88';
+  const other = '303a:1001:A0:76:4E:11:22:33';
+
+  it('reads a serial that holds colons, and an interface suffix, from a selector', () => {
+    expect(probeSerial(mac)).toBe('A0:76:4E:5A:E4:88');
+    expect(probeSerial('303a:1001-00:ABC')).toBe('ABC');
+    expect(probeSerial('303a:1001')).toBeUndefined();
+  });
+
+  it('picks the probe with the serial of the port, however its separators are written', () => {
+    expect(chooseProbe([other, mac], 'A0:76:4E:5A:E4:88')).toEqual({ selector: mac });
+    expect(chooseProbe([other, mac], 'a0764e5ae488')).toEqual({ selector: mac });
+  });
+
+  it('refuses a probe that has a different serial from the port', () => {
+    expect(chooseProbe([other], 'A0:76:4E:5A:E4:88')).toHaveProperty('why');
+  });
+
+  it('accepts a sole probe when a serial is missing from either side', () => {
+    expect(chooseProbe([mac], undefined)).toEqual({ selector: mac });
+    expect(chooseProbe(['303a:1001'], 'A0:76')).toEqual({ selector: '303a:1001' });
+  });
+
+  it('refuses to guess between several probes it cannot compare', () => {
+    expect(chooseProbe([mac, other], undefined)).toHaveProperty('why');
+    expect(chooseProbe(['303a:1001', '303a:1001-01'], 'A0:76')).toHaveProperty('why');
+    expect(chooseProbe([], 'A0:76')).toHaveProperty('why');
   });
 });
 
