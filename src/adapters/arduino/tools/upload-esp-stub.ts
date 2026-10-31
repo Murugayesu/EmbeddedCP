@@ -46,7 +46,16 @@ export async function explainEspStubSilence(
       ],
       retryable: true,
       ...(err.stderrTail ? { stderrTail: err.stderrTail } : {}),
-      details: { ...(err.details ?? {}), reason: 'esp-stub-silent', evidence, port, fqbn },
+      details: {
+        ...(err.details ?? {}),
+        reason: 'esp-stub-silent',
+        evidence,
+        port,
+        fqbn,
+        // What arduino-cli itself said, which the explanation above replaces.
+        cliMessage: err.message,
+        ...(err.hint ? { cliHint: err.hint } : {}),
+      },
       cause: err,
     },
   );
