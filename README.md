@@ -56,6 +56,9 @@ and `pio_boards` read the live lists, which are much longer.
 
 The server has 58 tools. [docs/tools.md](docs/tools.md) lists each one.
 
+To chart, record or save what a board prints, start with the
+[telemetry guide](docs/telemetry.md).
+
 ## Quick start
 
 `embedded-mcp` is not on npm yet, so `npm install` and `npx` return a 404. Install from a
@@ -350,7 +353,8 @@ What the server does guarantee:
 ### The telemetry dashboard
 
 `telemetry_dashboard` serves a live chart of a serial session from a small web server inside
-this process. The page and its data stay on your computer:
+this process. The page and its data stay on your computer. The
+[telemetry guide](docs/telemetry.md#how-the-page-is-protected) covers this in more detail:
 
 - It listens on `127.0.0.1` only, so nothing else on your network can reach it. It never binds
   another address, and the port is chosen at random.
