@@ -119,6 +119,14 @@ support function erase_flash"), so the erase tool needs a clear refusal on that 
 by hand exits 0, and the tool's error carried no detail; auto-detect never locks on a sketch
 that alternates `temp:21` / `hum:40` line by line (forcing `parser: "labelled"` works).
 
+Done 2 Nov 04:00: the three gated suites ran on the boards from the merged tree: `xiao-c3.hil.ts`
+21/21; `xiao-c3-adapters.hil.ts` 21 passed, 1 skipped, 1 failed (the restore step called
+`esp_erase_flash` while MicroPython ran, and the new fail-fast refused correctly: this chip
+cannot be erased from that state, so the suite will restore with `esp_flash` + `noStub` instead);
+`uno-r3.hil.ts` 19 passed, 1 skipped (after the XIAO was restored; a first run failed step 11
+because the XIAO still ran MicroPython, which arduino-cli's own esptool cannot reset). Logs in
+`private-notes/hardware-runs/2026-11-01/07-hil-*.txt` and `08-hil-uno-r3-rerun.txt`.
+
 Done 2 Nov 03:39: both boards opened with `telemetry: true`; auto-detect locked `labelled` at
 10 Hz on each; two dashboards served from one loopback server; snapshots answered; CSVs
 exported (691 and 675 samples); headless Chrome screenshots and SVG charts kept under
