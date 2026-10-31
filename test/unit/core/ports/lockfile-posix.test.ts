@@ -17,7 +17,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { silentLogger } from '../../../../src/core/logging.js';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
-import { PortLockFiles } from '../../../../src/core/ports/lockfile.js';
+import { asideFor, PortLockFiles } from '../../../../src/core/ports/lockfile.js';
 import type { LockHolder } from '../../../../src/core/ports/types.js';
 
 const BY_ID = '/dev/serial/by-id/usb-Arduino_REDACTED-if00';
@@ -29,6 +29,13 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const dir of dirs.splice(0)) await fs.rm(dir, { recursive: true, force: true });
 });
+
+/** A file both clocks agree is old, as `utimes` sets what `stat` reads back. */
+async function backdated(file: string, content: string): Promise<void> {
+  await fs.writeFile(file, content);
+  const longAgo = new Date(Date.now() - 60_000);
+  await fs.utimes(file, longAgo, longAgo);
+}
 
 async function makeDir(): Promise<string> {
   const dir = await fs.mkdtemp(path.join(nodeOs.tmpdir(), 'embedded-mcp-posix-'));
@@ -475,9 +482,63 @@ describe('the breaker file', () => {
 
   it('is swept when it is older than any break takes, even if the pid is alive', async () => {
     const locks = makeLocks(await makeDir(), { isAlive: () => true });
-    await fs.writeFile(breakerFor(locks), stamp(4242, Date.now() - 60_000));
+    await backdated(breakerFor(locks), stamp(4242, Date.now() - 60_000));
     const lock = await locks.acquire(key, 'flash');
     expect(lock.path).toBe(locks.pathFor(key));
+  });
+
+  it('is not condemned by this machine alone when the filesystem clock disagrees', async () => {
+    // On a network volume a fresh file can look old to a machine whose clock is ahead.
+    const locks = makeLocks(await makeDir(), { isAlive: () => false });
+    await backdated(breakerFor(locks), '');
+    const realStat = fs.stat;
+    vi.spyOn(fs, 'stat').mockImplementation(async (file, ...rest) => {
+      const stat = await realStat(file, ...(rest as []));
+      return String(file).endsWith('.clock') ? { ...stat, mtimeMs: Date.now() - 80_000 } : stat;
+    });
+    await expect(locks.acquire(key, 'flash')).rejects.toMatchObject({ code: 'PORT_BUSY_EXTERNAL' });
+  });
+
+  it('is swept when empty only once both clocks call it old', async () => {
+    const locks = makeLocks(await makeDir(), { isAlive: () => false });
+    await backdated(breakerFor(locks), '');
+    const lock = await locks.acquire(key, 'flash');
+    expect(lock.path).toBe(locks.pathFor(key));
+  });
+
+  it('cannot sweep for ever on a wrong answer about who is alive', async () => {
+    // Every sweep "succeeds" and the file is back at once, as if its live holder kept
+    // recreating it, so only the deadline can end this loop.
+    const locks = makeLocks(await makeDir(), { isAlive: () => false });
+    const realOpen = fs.open;
+    vi.spyOn(fs, 'open').mockImplementation((file, flags, ...rest) => {
+      if (flags === 'wx' && String(file).endsWith('.break')) {
+        writeFileSync(breakerFor(locks), stamp(4242, Date.now()));
+        return Promise.reject(Object.assign(new Error('EEXIST'), { code: 'EEXIST' }));
+      }
+      return realOpen(file, flags, ...(rest as []));
+    });
+    await expect(locks.acquire(key, 'flash')).rejects.toMatchObject({ code: 'PORT_BUSY_EXTERNAL' });
+  });
+
+  describe('from another host', () => {
+    const foreign = (since: number) =>
+      JSON.stringify({ pid: 4242, purpose: 'probe', since, host: 'elsewhere' });
+
+    it('is waited for, because a pid from there says nothing here', async () => {
+      const locks = makeLocks(await makeDir(), { isAlive: () => false, host: 'here' });
+      await fs.writeFile(breakerFor(locks), foreign(Date.now()));
+      await expect(locks.acquire(key, 'flash')).rejects.toMatchObject({
+        code: 'PORT_BUSY_EXTERNAL',
+      });
+    });
+
+    it('is swept once it has aged out', async () => {
+      const locks = makeLocks(await makeDir(), { isAlive: () => true, host: 'here' });
+      await backdated(breakerFor(locks), foreign(Date.now() - 60_000));
+      const lock = await locks.acquire(key, 'flash');
+      expect(lock.path).toBe(locks.pathFor(key));
+    });
   });
 
   it('is waited for when empty, because it may be in the middle of being written', async () => {
@@ -508,6 +569,118 @@ describe('the breaker file', () => {
     const lock = await locks.acquire(key, 'flash');
     expect(lock.path).toBe(locks.pathFor(key));
   });
+
+  it('says so whenever an acquire goes ahead without one', async () => {
+    const warn = vi.fn();
+    const locks = makeLocks(await makeDir(), {
+      isAlive: () => false,
+      logger: { ...silentLogger(), warn, child: () => silentLogger() } as never,
+    });
+    await fs.writeFile(breakerFor(locks), stamp(4242, Date.now()));
+    vi.spyOn(fs, 'rename').mockRejectedValueOnce(
+      Object.assign(new Error('EPERM'), { code: 'EPERM' }),
+    );
+    await locks.acquire(key, 'flash');
+    expect(warn).toHaveBeenCalledWith('a port lock breaker cannot be removed', expect.anything());
+  });
+});
+
+describe('choosing the directory before the breaker', () => {
+  const key = 'dev:ttyusb0';
+  const readOnly = (root: string) => {
+    const realOpen = fs.open;
+    vi.spyOn(fs, 'open').mockImplementation((file, ...rest) =>
+      String(file).startsWith(root)
+        ? Promise.reject(Object.assign(new Error('EROFS'), { code: 'EROFS' }))
+        : realOpen(file, ...(rest as [])),
+    );
+  };
+
+  it('takes the breaker in the fallback, not in the directory that refused', async () => {
+    const primary = await makeDir();
+    const runtime = await makeDir();
+    const warn = vi.fn();
+    const os = buildOsInfo('linux', { env: { XDG_RUNTIME_DIR: runtime } });
+    let during: string[] = [];
+    const fallback = path.join(runtime, 'embedded-mcp', 'locks');
+    const locks = makeLocks(primary, {
+      os,
+      logger: { ...silentLogger(), warn, child: () => silentLogger() } as never,
+      isAlive: () => false,
+      pauseAt: async () => {
+        during = await fs.readdir(fallback);
+      },
+    });
+    readOnly(primary);
+    await fs.mkdir(fallback, { recursive: true });
+    const stale = locks.pathFor(key).replace(primary, fallback);
+    await fs.writeFile(stale, JSON.stringify({ pid: 4242, purpose: 'flash', since: Date.now() }));
+
+    const lock = await locks.acquire(key, 'flash');
+
+    expect(path.dirname(lock.path)).toBe(fallback);
+    expect(during.filter((name) => name.endsWith('.break'))).toHaveLength(1);
+    expect(await fs.readdir(primary)).toEqual([]);
+    expect(warn).toHaveBeenCalledWith('port lock directory is not usable', expect.anything());
+  });
+
+  it('holds nothing, with a warning, when no directory is left', async () => {
+    const primary = await makeDir();
+    const warn = vi.fn();
+    const locks = makeLocks(primary, {
+      logger: { ...silentLogger(), warn, child: () => silentLogger() } as never,
+    });
+    readOnly(primary);
+    const lock = await locks.acquire(key, 'flash');
+    expect(lock.path).toBe('');
+    expect(warn).toHaveBeenCalledWith('port lock directory is not usable', expect.anything());
+  });
+});
+
+describe('releasing a lock', () => {
+  const key = 'dev:ttyusb0';
+
+  it('removes nothing when its file has gone, as one may be on its way', async () => {
+    const dir = await makeDir();
+    const locks = makeLocks(dir);
+    const lock = await locks.acquire(key, 'flash');
+    await fs.rm(lock.path);
+    const remove = vi.spyOn(fs, 'rm');
+    await lock.release();
+    expect(remove.mock.calls.map(([file]) => file)).not.toContain(lock.path);
+  });
+
+  it('waits for the breaker, so a create in progress is not removed', async () => {
+    const locks = makeLocks(await makeDir(), { isAlive: () => true });
+    const lock = await locks.acquire(key, 'flash');
+    const breaker = `${lock.path}.break`;
+    await fs.writeFile(breaker, JSON.stringify({ pid: 4242, purpose: 'probe', since: Date.now() }));
+    const freed = setTimeout(() => void fs.rm(breaker), 150);
+    const started = Date.now();
+    await lock.release();
+    clearTimeout(freed);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(100);
+    await expect(fs.stat(lock.path)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('never fails, and still removes its own lock, if the breaker is stuck', async () => {
+    const warn = vi.fn();
+    const locks = makeLocks(await makeDir(), {
+      isAlive: () => true,
+      logger: { ...silentLogger(), warn, child: () => silentLogger() } as never,
+    });
+    const lock = await locks.acquire(key, 'flash');
+    await fs.writeFile(
+      `${lock.path}.break`,
+      JSON.stringify({ pid: 4242, purpose: 'probe', since: Date.now() }),
+    );
+    await expect(lock.release()).resolves.toBeUndefined();
+    await expect(fs.stat(lock.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(warn).toHaveBeenCalledWith(
+      'releasing a port lock without its breaker',
+      expect.anything(),
+    );
+  });
 });
 
 describe('files left aside by a process that died', () => {
@@ -515,10 +688,10 @@ describe('files left aside by a process that died', () => {
 
   it('are swept when their pid is dead, and kept while it is alive', async () => {
     const dir = await makeDir();
-    const locks = makeLocks(dir, { isAlive: (pid) => pid === 5150 });
-    const orphan = `${locks.pathFor(key)}.4242.deadbeef.stale`;
-    const working = `${locks.pathFor(key)}.5150.cafef00d.stale`;
-    const otherPort = `${locks.pathFor('dev:ttyusb1')}.4242.deadbeef.stale`;
+    const locks = makeLocks(dir, { isAlive: (pid) => pid === 5150, host: 'here' });
+    const orphan = asideFor(locks.pathFor(key), 'here', 4242);
+    const working = asideFor(locks.pathFor(key), 'here', 5150);
+    const otherPort = asideFor(locks.pathFor('dev:ttyusb1'), 'here', 4242);
     await Promise.all([orphan, working, otherPort].map((file) => fs.writeFile(file, '{}')));
 
     await locks.acquire(key, 'flash');
@@ -527,6 +700,25 @@ describe('files left aside by a process that died', () => {
     expect(names).not.toContain(path.basename(orphan));
     expect(names).toContain(path.basename(working));
     expect(names).toContain(path.basename(otherPort));
+  });
+
+  it('are kept when they came from another host, until they age out', async () => {
+    const dir = await makeDir();
+    const locks = makeLocks(dir, { isAlive: () => false, host: 'here' });
+    const recent = asideFor(locks.pathFor(key), 'elsewhere', 4242);
+    const old = asideFor(locks.pathFor(key), 'elsewhere', 4243);
+    await Promise.all([recent, old].map((file) => fs.writeFile(file, '{}')));
+    const realStat = fs.stat;
+    vi.spyOn(fs, 'stat').mockImplementation(async (file, ...rest) => {
+      const stat = await realStat(file, ...(rest as []));
+      return file === old ? { ...stat, ctimeMs: Date.now() - 60_000 } : stat;
+    });
+
+    await locks.acquire(key, 'flash');
+
+    const names = await fs.readdir(dir);
+    expect(names).toContain(path.basename(recent));
+    expect(names).not.toContain(path.basename(old));
   });
 });
 

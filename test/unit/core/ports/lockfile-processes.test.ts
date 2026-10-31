@@ -36,6 +36,7 @@ interface Contender {
 }
 
 let dir: string;
+const running = new Set<ChildProcess>();
 
 function start(env: Record<string, string> = {}): Contender {
   const child = spawn(process.execPath, ['--import', 'tsx', contender, dir, KEY], {
@@ -43,13 +44,15 @@ function start(env: Record<string, string> = {}): Contender {
     env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
+  running.add(child);
+  child.once('close', () => running.delete(child));
   const events: Event[] = [];
   let buffered = '';
   child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
     buffered += chunk;
     const lines = buffered.split('\n');
     buffered = lines.pop() ?? '';
-    for (const line of lines) events.push(JSON.parse(line) as Event);
+    for (const line of lines) events.push(parseEvent(line));
   });
   const finished = new Promise<void>((resolve) => child.once('close', () => resolve()));
   return { child, events, finished };
@@ -59,6 +62,15 @@ async function untilSaid(who: Contender, event: string): Promise<void> {
   while (!who.events.some((e) => e.event === event)) {
     if (who.child.exitCode !== null) throw new Error(`exited before saying ${event}`);
     await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** tsx or node can print a warning here, and that must not crash the stream handler. */
+function parseEvent(line: string): Event {
+  try {
+    return JSON.parse(line) as Event;
+  } catch {
+    return { event: 'other', detail: line };
   }
 }
 
@@ -83,7 +95,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(dir, { recursive: true, force: true });
+  // A failed assertion must not leave a contender holding the directory open.
+  for (const child of running) child.kill();
+  running.clear();
+  await fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 describe('two processes and one stale lock', () => {

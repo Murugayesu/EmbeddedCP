@@ -14,7 +14,13 @@
  * Taking one over is a sequence of file operations, and two processes doing it at
  * once could each end up believing they own the port. So everything from creating a
  * lock to breaking one happens under a short-lived `.break` file for that port, which
- * also stops a lock being read as empty while its owner is still writing it.
+ * also stops a lock being read as empty while its owner is still writing it. Releasing
+ * takes it too, so a release cannot remove a lock created a moment earlier.
+ *
+ * The breaker has one window of its own. Sweeping an abandoned breaker moves it aside
+ * without a breaker to protect that step, so two processes could both create one after
+ * it. That needs a holder stuck for over 15 seconds with a live pid, or a dead one,
+ * inside an operation that takes milliseconds, and rename-aside still reports it.
  *
  * Being advisory also decides what happens when the filesystem refuses. A
  * read-only root, a full disk or a directory owned by another user must not stop
@@ -73,6 +79,16 @@ interface Breaker {
 }
 
 const NO_BREAKER: Breaker = { release: async () => undefined };
+
+/** A name for a file moved out of the way, saying which process on which host did it. */
+export function asideFor(path: string, host: string, pid: number): string {
+  return `${path}.${hostTag(host)}.${pid}.${randomBytes(4).toString('hex')}${ASIDE_SUFFIX}`;
+}
+
+/** A hash because a host name can hold the dots these file names are split on. */
+function hostTag(host: string): string {
+  return createHash('sha256').update(host).digest('hex').slice(0, 8);
+}
 
 /** The moments a process can stall inside a break, so tests can line up a collision. */
 export type LockPause = 'judged' | 'moved';
@@ -178,7 +194,8 @@ export class PortLockFiles {
 
     const holder: LockHolder = { pid: this.pid, purpose, since: this.now(), host: this.host };
 
-    const breaker = await this.takeBreaker(key, canonical);
+    const breaker = await this.breakerInUsableDir(key, canonical);
+    if (!breaker) return this.holdWithoutFile(key, canonical, holder);
     try {
       await this.sweepAsides(canonical);
       return await this.placeOrBreak(key, canonical, holder);
@@ -259,19 +276,30 @@ export class PortLockFiles {
     const lock = this.held.get(canonical);
     this.held.delete(canonical);
     if (!lock || lock.path === '') return;
-    const current = await this.inspect(canonical);
-    // Only remove a file that is still ours: if ours was broken as stale and
-    // another process wrote its own, deleting it would strand that process.
-    const ours =
-      current === undefined ||
-      (current.holder.pid === lock.holder.pid && current.holder.since === lock.holder.since);
-    if (!ours) return;
-    await fs.rm(lock.path, { force: true }).catch((err: unknown) => {
-      this.options.logger.debug('removing a port lock failed', {
+    const breaker = await this.takeBreaker(key, lock.path).catch((err: unknown) => {
+      // Releasing must never fail, and the check below still protects another owner.
+      this.options.logger.warn('releasing a port lock without its breaker', {
         key,
         error: err instanceof Error ? err.message : String(err),
       });
+      return NO_BREAKER;
     });
+    try {
+      const current = await this.inspect(canonical);
+      // Nothing there means nothing to do. Only remove a file that is still ours: if
+      // ours was broken as stale and another process wrote its own, deleting it would
+      // strand that process.
+      if (current?.holder.pid !== lock.holder.pid) return;
+      if (current.holder.since !== lock.holder.since) return;
+      await fs.rm(lock.path, { force: true }).catch((err: unknown) => {
+        this.options.logger.debug('removing a port lock failed', {
+          key,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    } finally {
+      await breaker.release();
+    }
   }
 
   async releaseAll(): Promise<void> {
@@ -292,12 +320,11 @@ export class PortLockFiles {
    * would carry on believing it held the port. This file closes the gap. It is held
    * for the few file operations of one acquire, so it is only waited on briefly.
    *
-   * A directory that cannot hold it gets no breaker rather than an error: `place`
-   * then reports that directory and moves on, which is the existing fallback.
+   * The deadline is checked first, so a wrong `isAlive` cannot sweep live breakers for
+   * ever. Throws when the file cannot be written, which is how a directory is refused.
    */
-  private async takeBreaker(key: string, canonical: string): Promise<Breaker> {
-    await this.prepareForBreaker();
-    const path = `${this.pathFor(canonical)}${BREAKER_SUFFIX}`;
+  private async takeBreaker(key: string, lockPath: string): Promise<Breaker> {
+    const path = `${lockPath}${BREAKER_SUFFIX}`;
     const stamp: LockHolder = {
       pid: this.pid,
       purpose: 'probe',
@@ -306,12 +333,9 @@ export class PortLockFiles {
     };
     const deadline = Date.now() + MAX_BREAKER_WAIT_MS;
     for (;;) {
-      try {
-        if (await createExclusive(path, stamp)) {
-          return { release: () => fs.rm(path, { force: true }).catch(() => undefined) };
-        }
-      } catch {
-        return NO_BREAKER;
+      if (Date.now() >= deadline) throw lockContended(key, path);
+      if (await createExclusive(path, stamp)) {
+        return { release: () => fs.rm(path, { force: true }).catch(() => undefined) };
       }
       const abandoned = await this.abandonedBreaker(path);
       if (abandoned) {
@@ -321,20 +345,15 @@ export class PortLockFiles {
         this.options.logger.warn('a port lock breaker cannot be removed', { key, path });
         return NO_BREAKER;
       }
-      if (Date.now() >= deadline) throw lockContended(key, path);
       await delay(BREAKER_POLL_MS);
     }
-  }
-
-  private async prepareForBreaker(): Promise<void> {
-    const dir = this.dirs[0];
-    if (dir) await this.prepareDir(dir).catch(() => undefined);
   }
 
   /**
    * What is left of a breaker whose holder is gone, or undefined while it may still
    * be in use. Unreadable does not mean abandoned here, unlike a lock: a breaker is
-   * empty for a moment after it is created, so only age can condemn an empty one.
+   * empty for a moment after it is created, so only age can condemn an empty one. A
+   * breaker from another host has a pid that means nothing here, so the same applies.
    */
   private async abandonedBreaker(path: string): Promise<LockHolder | undefined> {
     const raw = await readLockFile(path);
@@ -344,23 +363,55 @@ export class PortLockFiles {
     const holder = parseHolder(raw.text);
     const owner = this.options.os.platform === 'win32' ? undefined : this.options.os.uid;
     if (owner !== undefined && raw.uid !== owner) return holder ?? unreadable;
-    if (!holder) return Date.now() - raw.mtimeMs > MAX_BREAKER_AGE_MS ? unreadable : undefined;
-    const old = this.now() - holder.since > MAX_BREAKER_AGE_MS;
-    return old || !this.isAlive(holder.pid) ? holder : undefined;
+    const local = holder && (holder.host ?? this.host) === this.host;
+    if (holder && local && !this.isAlive(holder.pid)) return holder;
+    if (holder && this.now() - holder.since <= MAX_BREAKER_AGE_MS) return undefined;
+    return (await this.isAgedOut(path, raw.mtimeMs)) ? (holder ?? unreadable) : undefined;
   }
 
-  /** Clears what a process left when it died between moving a file aside and removing it. */
+  /**
+   * Whether a file is old by this machine's clock and by the filesystem's own. On a
+   * network volume the two can disagree by more than the limit, and a fresh file must
+   * not be condemned because either clock is wrong, so both have to agree.
+   */
+  private async isAgedOut(path: string, changedAtMs: number): Promise<boolean> {
+    if (Date.now() - changedAtMs <= MAX_BREAKER_AGE_MS) return false;
+    const probe = `${path}.${this.pid}.${randomBytes(4).toString('hex')}.clock`;
+    try {
+      await fs.writeFile(probe, '', { flag: 'wx' });
+      const { mtimeMs } = await fs.stat(probe);
+      return mtimeMs - changedAtMs > MAX_BREAKER_AGE_MS;
+    } catch {
+      return false;
+    } finally {
+      await fs.rm(probe, { force: true }).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Clears what a process left when it died between moving a file aside and removing
+   * it. A pid from another host means nothing here, so such a file can only age out,
+   * and by `ctime`, because `rename` keeps the `mtime` the file already had.
+   */
   private async sweepAsides(canonical: string): Promise<void> {
     const { path } = this.options.os;
     const lock = this.pathFor(canonical);
+    const folder = path.dirname(lock);
     const prefix = `${path.basename(lock)}.`;
-    const names = await fs.readdir(path.dirname(lock)).catch(() => [] as string[]);
+    const names = await fs.readdir(folder).catch(() => [] as string[]);
     for (const name of names) {
       if (!name.startsWith(prefix) || !name.endsWith(ASIDE_SUFFIX)) continue;
-      const pid = Number(name.split('.').at(-3));
-      if (Number.isInteger(pid) && pid > 0 && pid !== this.pid && !this.isAlive(pid)) {
-        await fs.rm(path.join(path.dirname(lock), name), { force: true }).catch(() => undefined);
-      }
+      const [tag, pidText] = name.split('.').slice(-4, -2);
+      const file = path.join(folder, name);
+      const pid = Number(pidText);
+      const mine = tag === hostTag(this.host);
+      const gone = mine
+        ? Number.isInteger(pid) && pid > 0 && pid !== this.pid && !this.isAlive(pid)
+        : await fs.stat(file).then(
+            ({ ctimeMs }) => this.isAgedOut(file, ctimeMs),
+            () => false,
+          );
+      if (gone) await fs.rm(file, { force: true }).catch(() => undefined);
     }
   }
 
@@ -372,7 +423,7 @@ export class PortLockFiles {
    * judged. Resolves false when the file cannot be moved.
    */
   private async breakStale(path: string, judged: LockHolder): Promise<boolean> {
-    const aside = `${path}.${this.pid}.${randomBytes(4).toString('hex')}${ASIDE_SUFFIX}`;
+    const aside = asideFor(path, this.host, this.pid);
     try {
       await fs.rename(path, aside);
     } catch (err) {
@@ -445,25 +496,45 @@ export class PortLockFiles {
   }
 
   /** Tries the current directory, then each fallback, and stays on the first that works. */
-  private async place(
-    canonical: string,
-    holder: LockHolder,
-  ): Promise<'created' | 'exists' | 'unwritable'> {
+  /**
+   * Picks the directory and takes the breaker in it, in that order, so a directory
+   * that is refused never gets a breaker and a fallback never goes without one. An
+   * unusable directory is only found by writing to it: `mkdir` succeeds on a read-only
+   * volume where the directory already exists. Undefined means no directory is left.
+   */
+  private async breakerInUsableDir(key: string, canonical: string): Promise<Breaker | undefined> {
     while (this.dirs.length > 0) {
       const dir = this.dirs[0] ?? '';
       try {
         await this.prepareDir(dir);
-        return (await createExclusive(this.pathFor(canonical), holder)) ? 'created' : 'exists';
+        return await this.takeBreaker(key, this.pathFor(canonical));
       } catch (err) {
+        if (err instanceof LockContended) throw err;
         this.options.logger.warn('port lock directory is not usable', {
           dir,
           error: err instanceof Error ? err.message : String(err),
         });
-        if (this.dirs.length === 1) return 'unwritable';
+        if (this.dirs.length === 1) return undefined;
         this.dirs.shift();
       }
     }
-    return 'unwritable';
+    return undefined;
+  }
+
+  /** The directory was chosen before the breaker was taken, so a failure here is final. */
+  private async place(
+    canonical: string,
+    holder: LockHolder,
+  ): Promise<'created' | 'exists' | 'unwritable'> {
+    try {
+      return (await createExclusive(this.pathFor(canonical), holder)) ? 'created' : 'exists';
+    } catch (err) {
+      this.options.logger.warn('port lock cannot be written', {
+        dir: this.dirs[0],
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return 'unwritable';
+    }
   }
 
   private async prepareDir(dir: string): Promise<void> {
@@ -516,8 +587,11 @@ export class PortLockFiles {
  * last-writer-wins note. It also refuses a symlink planted at this name in a
  * shared directory, because O_EXCL does not follow one.
  */
-function lockContended(key: string, path: string): EmbeddedError {
-  return new EmbeddedError('PORT_BUSY_EXTERNAL', `Could not take the lock on ${key}.`, {
+/** Its own class because a refused directory is an EmbeddedError too, and is handled apart. */
+class LockContended extends EmbeddedError {}
+
+function lockContended(key: string, path: string): LockContended {
+  return new LockContended('PORT_BUSY_EXTERNAL', `Could not take the lock on ${key}.`, {
     hint: 'Another process took it in the moment between checking and creating.',
     remediation: ['Try again in a second.'],
     details: { key, path },
