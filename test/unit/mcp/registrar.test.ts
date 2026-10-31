@@ -326,3 +326,80 @@ describe('portability constraints', () => {
     expect(result?.content[0]?.text).toBe('the answer');
   });
 });
+
+describe('per-call confirmation tiers', () => {
+  function mixedTool(overrides: Record<string, unknown> = {}, confirmHint?: string) {
+    const { fake, reg } = setup(overrides);
+    let runs = 0;
+    reg.tool({
+      name: 'test_mixed',
+      title: 'T',
+      description: 'd',
+      input: z.object({ action: z.enum(['look', 'change']) }),
+      destructive: 'local',
+      tierForCall: (args) => (args.action === 'change' ? 'local' : 'none'),
+      ...(confirmHint === undefined ? {} : { confirmHint }),
+      summarize: () => 's',
+      handler: async () => {
+        runs += 1;
+        return {};
+      },
+    });
+    const tool = fake.tools.get('test_mixed');
+    if (!tool) throw new Error('the tool was not registered');
+    return { tool, runs: () => runs };
+  }
+
+  it('runs a call whose own tier is none without confirm, though the tool is local', async () => {
+    const { tool, runs } = mixedTool();
+    const result = await tool.call({ action: 'look' });
+    expect(result.isError ?? false).toBe(false);
+    expect(runs()).toBe(1);
+  });
+
+  it('refuses a call whose own tier is local on the same tool, without running it', async () => {
+    const { tool, runs } = mixedTool();
+    const result = await tool.call({ action: 'change' });
+    expect(result.isError).toBe(true);
+    expect(runs()).toBe(0);
+  });
+
+  it('still publishes the confirm field, since the schema follows the tool tier', () => {
+    const { tool } = mixedTool();
+    const schema = tool.config.inputSchema as z.ZodObject;
+    expect(Object.keys(schema.shape)).toContain('confirm');
+  });
+
+  it('lets a per-call local tier through under the never policy', async () => {
+    const { tool, runs } = mixedTool({ safety: { confirm: 'never' } });
+    const result = await tool.call({ action: 'change' });
+    expect(result.isError ?? false).toBe(false);
+    expect(runs()).toBe(1);
+  });
+
+  it('carries confirmHint into the error in place of the default', async () => {
+    const { tool } = mixedTool({}, 'Starts a local server.');
+    const result = await tool.call({ action: 'change' });
+    const err = (result.structuredContent as { error: { hint?: string } }).error;
+    expect(err.hint).toBe('Starts a local server.');
+    expect(result.content[0]?.text).not.toContain('installed software');
+  });
+
+  it('keeps the default hint for a tool that sets neither field', async () => {
+    const { fake, reg } = setup();
+    reg.tool({
+      name: 'test_plain',
+      title: 'T',
+      description: 'd',
+      input: z.object({}),
+      destructive: 'local',
+      summarize: () => 's',
+      handler: async () => ({}),
+    });
+    const tool = fake.tools.get('test_plain');
+    if (!tool) throw new Error('the tool was not registered');
+    const result = await tool.call({});
+    const err = (result.structuredContent as { error: { hint?: string } }).error;
+    expect(err.hint).toBe('This changes installed software or project files.');
+  });
+});
