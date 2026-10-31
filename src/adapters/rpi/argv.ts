@@ -53,6 +53,14 @@ const ALLOWED_ABSOLUTE_ROOTS = [
 /** `/home/<user>/<folder>`: anything shorter is a home directory, not an application's own. */
 const MIN_HOME_SEGMENTS = 3;
 
+/**
+ * Directories that sit on a login PATH by default (`~/bin`, `~/.local/bin`, or
+ * `/home/<u>/bin`): a file copied there is executed the next time its name is typed
+ * or a script calls it. `.local` is also refused by SEGMENT; it stays listed so the
+ * reason is on record.
+ */
+const LOGIN_PATH_DIRS = new Set(['bin', 'sbin', '.local']);
+
 export interface Destination {
   host: string;
   user?: string;
@@ -137,7 +145,36 @@ export function assertRemotePath(value: string): string {
       },
     );
   }
+  const underHome = home
+    ? segments
+    : absolute
+      ? segments[0] === 'home'
+        ? segments.slice(2)
+        : undefined
+      : segments;
+  if (underHome?.[0] !== undefined && LOGIN_PATH_DIRS.has(underHome[0])) {
+    throw loginPathRefused(value, underHome[0]);
+  }
   return trimmed;
+}
+
+function loginPathRefused(value: string, segment: string): EmbeddedError {
+  return new EmbeddedError('NEVER_ALLOWED', `\`${value}\` is on a login PATH (\`${segment}\`).`, {
+    hint: 'A program copied into ~/bin or ~/.local/bin runs the next time anything calls it by name. /opt and /var/www are not refused, but a service may execute what lands there.',
+    remediation: ['Deploy to a folder of its own, such as ~/app, and run the program from there.'],
+    details: { value, segment },
+  });
+}
+
+/**
+ * The folder or file name lands inside the remote path, so deploying `bin` to `~`
+ * (or to a user's own folder) puts it at `~/bin` just the same.
+ */
+export function assertLandingName(remotePath: string, name: string): void {
+  const home = remotePath === '~' || remotePath === '~/';
+  const own = /^\/home\/[^/]+\/?$/.test(remotePath);
+  if ((home || own) && LOGIN_PATH_DIRS.has(name))
+    throw loginPathRefused(`${remotePath}/${name}`, name);
 }
 
 /** True for `.env`, `.ssh/authorized_keys` or `app/.git/config`, but not `main.v2.py`. */

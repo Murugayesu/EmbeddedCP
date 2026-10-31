@@ -24,7 +24,14 @@ import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
 import { scanLocalTree } from '../../micropython/local-tree.js';
-import { assertDestination, assertRemotePath, isDotPath, localArgument, scpArgv } from '../argv.js';
+import {
+  assertDestination,
+  assertLandingName,
+  assertRemotePath,
+  isDotPath,
+  localArgument,
+  scpArgv,
+} from '../argv.js';
 import { sshFailure } from '../errors.js';
 import type { RpiRuntime } from '../runtime.js';
 import { portField } from './common.js';
@@ -62,7 +69,8 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
       'files of the same name. It only copies: nothing is run or restarted on the Pi. A folder ' +
       'holding any hidden file or folder, such as .env or .git, is refused. The remote path must ' +
       'be ~/ or a folder under it, a folder below /home/<user>/, or under /opt, /srv, /tmp, /mnt, ' +
-      '/media or /var/www, and its parent must exist. Key-based login is required. Call with ' +
+      '/media or /var/www, and its parent must exist. ~/bin, ~/sbin and ~/.local are refused as they ' +
+      'are on the login PATH; /opt and /var/www may be executed by services. Key-based login is required. Call with ' +
       'dryRun: true first.',
     input: z.object({
       source: z.string().min(1).describe('File or folder inside a project directory.'),
@@ -93,6 +101,7 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
           details: { source },
         });
       }
+      assertLandingName(remotePath, name);
       const tree = await scanLocalTree(source, roots, LIMITS);
       const hidden = tree.relativeFiles.filter(isDotPath);
       if (hidden.length > 0) throw hiddenFilesRefused(source, hidden);

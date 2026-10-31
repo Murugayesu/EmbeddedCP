@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertDestination,
+  assertLandingName,
   assertRemotePath,
   isDotPath,
   localArgument,
@@ -264,5 +265,40 @@ describe('scpSupportsSftp', () => {
 
   it('assumes nothing from unrelated text', () => {
     expect(scpSupportsSftp('')).toBe(false);
+  });
+});
+
+describe('login PATH directories', () => {
+  it.each([
+    '~/bin',
+    '~/bin/tools',
+    '~/sbin',
+    '/home/pi/bin',
+    '/home/pi/bin/x',
+    'bin',
+    '~/.local/bin',
+  ])('refuses %s as a destination', (value) => {
+    expect(() => assertRemotePath(value)).toThrow(/NEVER_ALLOWED|login PATH|not allowed/);
+  });
+
+  it.each(['~/app/bin', '/opt/bin', '/var/www/bin', '/home/pi/app/bin', '/srv/bin'])(
+    'accepts %s, where bin is not on a login PATH',
+    (value) => {
+      expect(assertRemotePath(value)).toBe(value);
+    },
+  );
+
+  it.each([
+    ['~', 'bin'],
+    ['~/', 'sbin'],
+    ['/home/pi', 'bin'],
+  ])('refuses deploying a folder into %s named %s', (remote, name) => {
+    expect(() => assertLandingName(remote, name)).toThrow(/login PATH/);
+  });
+
+  it('allows a folder named bin anywhere that is not a home directory', () => {
+    expect(() => assertLandingName('~/app', 'bin')).not.toThrow();
+    expect(() => assertLandingName('/opt/app', 'bin')).not.toThrow();
+    expect(() => assertLandingName('~', 'app')).not.toThrow();
   });
 });

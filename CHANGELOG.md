@@ -46,6 +46,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Raspberry Pi: `rpi_deploy` could plant executables on the login PATH by deploying to `~/bin`
+  or a folder named `bin` to `~`. `bin`, `sbin` and `.local` directly under `~` or
+  `/home/<user>` are now refused. `/opt` and `/var/www` remain allowed and are documented as
+  places a service may execute.
 - MicroPython and Raspberry Pi: a symlink with an ordinary name inside a deploy folder, whose
   target is a hidden file under the same root (`config.txt -> ../.env`), was copied because only
   the link's name was checked for a leading dot. `mpy_put` and `rpi_deploy` now refuse such a

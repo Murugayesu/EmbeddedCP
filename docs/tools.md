@@ -206,4 +206,4 @@ is flashed.
 | Tool | Tier | What it does |
 | --- | --- | --- |
 | `rpi_info` | `none` | Reports model, OS, temperature, throttling, memory, disk and enabled interfaces, locally or by one fixed script over SSH. |
-| `rpi_deploy` | `normal` | Copies a file or folder to a Pi with `scp`. Runs and restarts nothing. |
+| `rpi_deploy` | `normal` | Copies a file or folder to a Pi with `scp`. Runs and restarts nothing. Refuses `~/bin`, `~/sbin`, `~/.local` and a folder named `bin` deployed into a home directory, because those are on the login PATH. `/opt` and `/var/www` are allowed, but a service may execute what lands there. |

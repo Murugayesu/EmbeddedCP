@@ -394,6 +394,22 @@ describe('rpi_deploy', () => {
       expect(envelope.error).toBeUndefined();
     });
 
+    it('refuses a folder named bin deployed into the home directory', async () => {
+      const source = await tree('bin', ['tool.sh']);
+      const h = deployHarness();
+      const { envelope } = await call(h, 'rpi_deploy', { ...args(), source, remotePath: '~' });
+      expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+      expect(envelope.error?.message).toContain('login PATH');
+      expect(remoteCalls(h)).toEqual([]);
+    });
+
+    it('refuses ~/bin as a destination', async () => {
+      const h = deployHarness();
+      const { envelope } = await call(h, 'rpi_deploy', { ...args(), remotePath: '~/bin' });
+      expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+      expect(remoteCalls(h)).toEqual([]);
+    });
+
     it('refuses a clean folder copied to /home, which merges into every home directory', async () => {
       const h = deployHarness();
       const { envelope } = await call(h, 'rpi_deploy', { ...args(), remotePath: '/home' });
