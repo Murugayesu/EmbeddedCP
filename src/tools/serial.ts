@@ -17,18 +17,21 @@ import type {
   SerialSessionManager,
   SessionInfo,
 } from '../core/serial/types.js';
+import type { TelemetryHub } from '../core/telemetry/index.js';
 import type { ToolRegistrar } from '../mcp/registrar.js';
 
 export interface SerialToolDeps {
   sessions: SerialSessionManager;
   config: Config;
+  telemetry?: TelemetryHub;
 }
 
 interface OpenData {
   session?: SessionInfo;
   /** False only when the caller asked for DTR to stay low, which avoids the reset. */
   resetLikely?: boolean;
-  dryRun?: { port: string; baud: number; dtr?: boolean; rts?: boolean };
+  dryRun?: { port: string; baud: number; dtr?: boolean; rts?: boolean; telemetry?: boolean };
+  telemetry?: boolean;
 }
 
 interface WriteData {
@@ -69,6 +72,13 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       newline: NEWLINE.optional().describe('Line ending appended by serial_write. Defaults to lf.'),
       encoding: z.enum(['utf8', 'latin1', 'hex']).optional(),
       label: z.string().max(80).optional().describe('A name for this session in serial_list.'),
+      telemetry: z
+        .boolean()
+        .optional()
+        .describe(
+          'Start parsing numeric telemetry from the first line, so boot-time samples are not ' +
+            'missed. Use telemetry_start to force a parser or name channels.',
+        ),
     }),
     summarize: (data: OpenData) => {
       if (data.dryRun) {
@@ -79,6 +89,9 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       return [
         `Session ${session.sessionId} is open on ${session.port} at ${session.baud} baud.`,
         `Read from it with serial_read using sessionId ${session.sessionId}.`,
+        ...(data.telemetry
+          ? ['Telemetry is running. Read samples with telemetry_read using the same sessionId.']
+          : []),
         ...(data.resetLikely
           ? [
               'Opening the port usually resets a board with a USB-serial chip; native USB boards keep running.',
@@ -96,11 +109,19 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
           ],
         });
       }
+      if (args.telemetry === true && deps.telemetry === undefined) {
+        throw new EmbeddedError('INVALID_ARGUMENT', 'Telemetry is not available on this server.', {
+          remediation: [
+            'Call serial_open without `telemetry`, then read the raw lines with serial_read.',
+          ],
+        });
+      }
       const baud = args.baud ?? deps.config.defaults.baud;
       if (isDryRun(args)) {
         const plan: NonNullable<OpenData['dryRun']> = { port, baud };
         if (args.dtr !== undefined) plan.dtr = args.dtr;
         if (args.rts !== undefined) plan.rts = args.rts;
+        if (args.telemetry === true) plan.telemetry = true;
         return { dryRun: plan };
       }
 
@@ -110,8 +131,13 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
       if (args.newline !== undefined) options.newline = args.newline;
       if (args.encoding !== undefined) options.encoding = args.encoding;
       if (args.label !== undefined) options.label = args.label;
+      const session = await deps.sessions.open(port, options);
+      // No await may sit between open and start, or a data event could land
+      // before the parser is attached and the first line would be lost.
+      if (args.telemetry === true && deps.telemetry) deps.telemetry.start(session.sessionId);
       return {
-        session: await deps.sessions.open(port, options),
+        session,
+        ...(args.telemetry === true ? { telemetry: true } : {}),
         // DTR is asserted on open unless asked otherwise, and on most boards it
         // is wired to reset, so the caller should expect a fresh boot log.
         resetLikely: args.dtr !== false,

@@ -21,6 +21,7 @@ import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
 import { NativeSerialBackend } from './core/serial/backends/native.js';
 import { SerialPortEnumerator } from './core/serial/enumerator.js';
 import { SerialSessionManager } from './core/serial/manager.js';
+import { TelemetryHub } from './core/telemetry/index.js';
 import { ARDUINO_CLI } from './core/toolchain/candidates.js';
 import { ToolchainLocator } from './core/toolchain/locator.js';
 import { createRegistrar } from './mcp/registrar.js';
@@ -28,6 +29,7 @@ import { registerBoardTools } from './tools/boards.js';
 import { registerDoctorTools } from './tools/doctor.js';
 import { registerPortTools } from './tools/ports.js';
 import { registerSerialTools } from './tools/serial.js';
+import { registerTelemetryTools } from './tools/telemetry.js';
 
 export const SERVER_NAME = 'embedded-mcp';
 
@@ -48,6 +50,8 @@ export interface ServerContext {
   locator: ToolchainLocator;
   enumerator: SerialPortEnumerator;
   sessions: SerialSessionManager;
+  /** One hub for the process: it taps sessions, so it must share their lifetime. */
+  telemetry: TelemetryHub;
   ports: PortCoordinator;
   nativeSerial: NativeSerialBackend;
   adapters: readonly ToolchainAdapter[];
@@ -83,6 +87,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     backends: [nativeSerial, cliMonitor],
     autoSweep: true,
   });
+  const telemetry = new TelemetryHub({ sessions, logger: deps.logger });
 
   const locks = new PortLockFiles({ os: deps.os, logger: deps.logger, dir: deps.config.lockDir });
   const ports = new PortCoordinator({
@@ -114,6 +119,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     locator,
     enumerator,
     sessions,
+    telemetry,
     ports,
     nativeSerial,
     adapters,
@@ -173,7 +179,12 @@ export function createServer(ctx: ServerContext): McpServer {
   });
   registerPortTools(reg, { enumerator: ctx.enumerator });
   registerBoardTools(reg, { os: ctx.os });
-  registerSerialTools(reg, { sessions: ctx.sessions, config: ctx.config });
+  registerSerialTools(reg, {
+    sessions: ctx.sessions,
+    config: ctx.config,
+    telemetry: ctx.telemetry,
+  });
+  registerTelemetryTools(reg, { telemetry: ctx.telemetry, config: ctx.config });
 
   for (const adapter of ctx.adapters) {
     // Each adapter gets a registrar locked to its own namespace, so a bug in one

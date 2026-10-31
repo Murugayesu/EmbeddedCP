@@ -16,8 +16,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
 
-const PORT = process.argv[2];
-const LOG = process.argv[3];
+const PORT = process.argv[2] ?? '';
+const LOG = process.argv[3] ?? '';
 if (!PORT || !LOG) throw new Error('usage: campaign-xiao-c3.ts <port> <log.json>');
 const FQBN = 'esp32:esp32:XIAO_ESP32C3';
 const BOOT_APP0 = path.join(
@@ -163,7 +163,7 @@ try {
   // Copy the images into the project root, where a user's own build would be.
   const imgDir = path.join(dir, 'images');
   await fs.mkdir(imgDir, { recursive: true });
-  const inRoot = [];
+  const inRoot: Array<{ offset: string; path: string }> = [];
   for (const im of images) {
     const dest = path.join(imgDir, path.basename(im.path));
     await fs.copyFile(im.path, dest);

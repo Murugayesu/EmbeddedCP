@@ -7,6 +7,13 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
+  turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
+  `serial_open` takes `telemetry: true` to start from the first line. Tested only against the
+  scripted serial backend, never on a board. 57 tools.
+
 ### Fixed
 
 - macOS: the USB probe found no devices on macOS 27, where `SPUSBDataType` is empty even

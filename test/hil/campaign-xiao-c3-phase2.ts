@@ -17,7 +17,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
 
-const [PORT, LOG, MPY_BIN, IMAGES_DIR] = process.argv.slice(2);
+const [PORT = '', LOG = '', MPY_BIN = '', IMAGES_DIR = ''] = process.argv.slice(2);
 if (!PORT || !LOG || !MPY_BIN || !IMAGES_DIR) {
   throw new Error('usage: phase2 <port> <log.json> <mpy-firmware.bin> <arduino-images-dir>');
 }
@@ -243,13 +243,13 @@ try {
   });
 
   // ---- back to Arduino telemetry for the dashboard test ------------------------
-  const imgs = [
+  const imgs: Array<[string, string]> = [
     ['0x0', 'AnalogTelemetry.ino.bootloader.bin'],
     ['0x8000', 'AnalogTelemetry.ino.partitions.bin'],
     ['0xe000', 'boot_app0.bin'],
     ['0x10000', 'AnalogTelemetry.ino.bin'],
   ];
-  const inRoot = [];
+  const inRoot: Array<{ offset: string; path: string }> = [];
   for (const [offset, name] of imgs) {
     const dest = path.join(dir, 'images', name);
     await fs.copyFile(path.join(IMAGES_DIR, name), dest);

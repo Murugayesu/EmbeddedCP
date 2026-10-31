@@ -28,6 +28,8 @@ import type {
   SerialReadResult,
   SerialSessionManager as SerialSessionManagerApi,
   SessionInfo,
+  SessionTap,
+  SessionTapHandle,
 } from './types.js';
 
 const TERMINATORS: Record<NewlineStyle, string> = {
@@ -165,6 +167,15 @@ export class SerialSessionManager implements SerialSessionManagerApi {
     return [...this.sessions.values()].map((s) => s.info());
   }
 
+  tap(sessionId: string, tap: SessionTap): SessionTapHandle {
+    return this.require(sessionId).tap(tap);
+  }
+
+  /** Cheap on purpose: a dashboard calls it on every stream tick. */
+  touch(sessionId: string): void {
+    this.require(sessionId).touch();
+  }
+
   findByPortKey(key: string): SessionInfo | undefined {
     return this.liveSessions()
       .find((s) => s.portKey === key)
@@ -184,6 +195,7 @@ export class SerialSessionManager implements SerialSessionManagerApi {
     const sessions = [...this.sessions.values()];
     this.sessions.clear();
     await Promise.all(sessions.map((s) => s.close('the server is shutting down')));
+    for (const session of sessions) session.retire();
   }
 
   /**
@@ -200,6 +212,7 @@ export class SerialSessionManager implements SerialSessionManagerApi {
       if (now - session.idleSince < ttl) continue;
       if (session.currentState === 'closed') {
         this.sessions.delete(id);
+        session.retire();
         continue;
       }
       this.deps.logger.info('closing an idle serial session', { sessionId: id, idleTtlMs: ttl });
