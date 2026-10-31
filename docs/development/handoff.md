@@ -173,9 +173,10 @@ findings are listed here with what was done about them.
 
 ## Decisions taken for push day (2 Nov, for the owner to confirm)
 
-- The history is rewritten once more before the first push, to remove two headset model
-  names that an arduino-cli capture carried in older commits (low sensitivity, product
-  names); the tree is already clean. Preflight's history scan is the gate.
+- The history is rewritten once more before the first push (FIRST-PUSH.md step 0, in a
+  publish clone): two headset model names in older commits, and the placeholder profile
+  `C:\Users\Jane Doe` in three commits of 2 Nov (9b5e9a6, ca1dc66, 5d6bc74), which the
+  identity scan reads as a name. The tree is clean; preflight's history scan names the commits.
 - One full CI run on a private repository first (estimated $8-14 of Actions minutes on a
   free plan; all six runner labels work privately). Rulesets, environments, vulnerability
   reporting and npm provenance need the repository public, so no tag before going public.
