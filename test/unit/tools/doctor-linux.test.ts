@@ -145,6 +145,13 @@ describe('a Raspberry Pi host', () => {
     expect(steps).toContain('ARMv6');
     expect(steps).toContain('Node 22');
   });
+
+  it('names the config file for images on both sides of Bookworm', async () => {
+    const { byId } = await doctor(await hostFs('host-pi-zero-no-serial0.json'), {}, 'arm');
+    const steps = byId('linux-host-board')?.remediation?.join(' ');
+    expect(steps).toContain('/boot/firmware/config.txt');
+    expect(steps).toContain('/boot/config.txt');
+  });
 });
 
 describe('the doctor on other platforms', () => {

@@ -26,7 +26,7 @@ import type { AdapterContext } from '../types.js';
 import { buildChildEnv } from './env.js';
 import { stripAnsi } from './parse-build.js';
 import type { FailureContext } from './parse-esptool.js';
-import { classifyEsptoolFailure } from './parse-esptool.js';
+import { classifyEsptoolFailure, isStubSilence } from './parse-esptool.js';
 import { ESP_NATIVE_USB_VENDOR, isEspBridge } from './ports.js';
 import type { Esptool } from './runtime.js';
 
@@ -55,6 +55,10 @@ export interface DeviceRun {
   suspendedSessions: SuspendedSession[];
   /** Set when the board came back on a different port from the one it was run on. */
   portAfter?: string;
+  /** The argv that actually succeeded, which is not `request.argv` after a ROM-loader retry. */
+  argv: string[];
+  /** Set when the first attempt failed and the ROM-loader retry is what worked. */
+  romLoaderRetry?: { reason: string };
 }
 
 export interface DeviceRunRequest {
@@ -65,7 +69,17 @@ export interface DeviceRunRequest {
   timeoutMs: number;
   operation: FailureContext['operation'];
   baud?: number;
+  /**
+   * The same command with `--no-stub --before usb-reset`. Run once, and only
+   * when the chip is on its own USB and the first attempt got no serial data.
+   * Left out when the caller already chose the ROM loader or a manual reset.
+   */
+  romLoaderArgv?: string[];
 }
+
+/** Why the ROM loader was used, for the result text. */
+export const ROM_LOADER_REASON =
+  'esptool got no serial data from the flasher stub on this native-USB port, so the command was repeated once with --no-stub --before usb-reset (ROM loader only).';
 
 /** Listing is advice here: a failed enumeration must never fail a flash that worked. */
 async function listPorts(ctx: AdapterContext): Promise<PortEntry[]> {
@@ -140,16 +154,33 @@ export async function runOnDevice(
   // esptool needs none of ESP-IDF's environment, but a PYTHONHOME or MSYS
   // marker inherited by the host still breaks the venv console-script copy.
   const env = buildChildEnv(ctx.os, ctx.os.env, { vars: {}, pathEntries: [] });
+  const execute = (argv: string[]) =>
+    ctx.runner.run(request.esptool.tool.path, argv, {
+      env,
+      timeoutMs: request.timeoutMs,
+      signal: tool.signal,
+      maxOutputBytes: 1024 * 1024,
+    });
+  let argvUsed = request.argv;
+  let retried = false;
   const result = await ctx.ports.withPort(
     request.port,
     request.purpose,
-    () =>
-      ctx.runner.run(request.esptool.tool.path, request.argv, {
-        env,
-        timeoutMs: request.timeoutMs,
-        signal: tool.signal,
-        maxOutputBytes: 1024 * 1024,
-      }),
+    async () => {
+      const first = await execute(request.argv);
+      if (
+        first.code === 0 ||
+        !nativeUsb ||
+        !request.romLoaderArgv ||
+        !isStubSilence(stripAnsi(`${first.stdout}\n${first.stderr}`))
+      ) {
+        return first;
+      }
+      // Inside the lease, so a suspended monitor stays suspended across both attempts.
+      retried = true;
+      argvUsed = request.romLoaderArgv;
+      return execute(request.romLoaderArgv);
+    },
     // Suspension is the default only for 'flash'; a probe resets the chip too
     // and needs the port just as exclusively.
     { timeoutMs: DEVICE_PORT_WAIT_MS, suspendSessions: true },
@@ -175,9 +206,11 @@ export async function runOnDevice(
       exitCode: result.code,
       display: result.display,
       nativeUsb,
+      ...(retried ? { romLoaderTried: true } : {}),
       ...(request.baud !== undefined ? { baud: request.baud } : {}),
     });
     if (error.details) {
+      if (retried) Object.assign(error.details, { romLoaderRetry: true });
       if (suspendedSessions.length > 0) Object.assign(error.details, { suspendedSessions });
       if (portAfter) Object.assign(error.details, { portAfter });
     }
@@ -185,7 +218,18 @@ export async function runOnDevice(
       error.remediation?.unshift(`The board is now on ${portAfter}; retry on that port.`);
     throw error;
   }
-  return { result, output, suspendedSessions, ...(portAfter ? { portAfter } : {}) };
+  return {
+    result,
+    output,
+    suspendedSessions,
+    argv: argvUsed,
+    ...(portAfter ? { portAfter } : {}),
+    ...(retried ? { romLoaderRetry: { reason: ROM_LOADER_REASON } } : {}),
+  };
+}
+
+export function describeRomLoader(run: Pick<DeviceRun, 'romLoaderRetry'>): string[] {
+  return run.romLoaderRetry ? [`The ROM loader was used: ${run.romLoaderRetry.reason}`] : [];
 }
 
 export function describePortMove(port: string, portAfter: string | undefined): string[] {

@@ -12,10 +12,10 @@
 import { z } from 'zod';
 import { toCliPath } from '../../../core/os/ports.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
-import { flashIdArgv } from '../argv.js';
+import { flashIdArgv, romLoaderConnection } from '../argv.js';
 import { assertResetModes, chipFromDescription, ESP8266_NOT_IDF_REMEDIATION } from '../chips.js';
 import type { SuspendedSession } from '../device.js';
-import { describePortMove, describeSessions, runOnDevice } from '../device.js';
+import { describePortMove, describeRomLoader, describeSessions, runOnDevice } from '../device.js';
 import type { ChipInfo } from '../parse-esptool.js';
 import { parseChipInfo } from '../parse-esptool.js';
 import type { PortSource } from '../ports.js';
@@ -35,6 +35,8 @@ interface ChipInfoData extends ChipInfo {
   /** The port a native-USB board came back on, when that is not `port`. */
   portAfter?: string;
   suspendedSessions?: SuspendedSession[];
+  /** Set when the stub got no answer and the ROM loader was used instead. */
+  romLoaderRetry?: { reason: string };
 }
 
 export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): void {
@@ -57,6 +59,14 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): voi
       baud: z.number().int().min(9600).max(5_000_000).optional().describe('Connection baud rate.'),
       before: BEFORE,
       after: AFTER,
+      noStub: z
+        .boolean()
+        .optional()
+        .describe(
+          'Skip the flasher stub and talk to the ROM loader (esptool --no-stub). Slower, but the ' +
+            'fix when a native-USB chip (ESP32-C3/S3 USB-Serial-JTAG) fails with "No serial data ' +
+            'received". Retried automatically once on such ports.',
+        ),
     }),
     summarize: (data: ChipInfoData) => summarizeChip(data),
     handler: async (args, tool): Promise<ChipInfoData> => {
@@ -69,12 +79,15 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): voi
       const resolved = await resolveEspPort(deps.ctx, args.port);
       // Read-only for the flash, but not for the board: connecting resets it.
       assertPortChosen(resolved);
-      const argv = flashIdArgv(esptool.dialect, {
+      const connection = {
         port: toCliPath(resolved.port),
         ...reset,
         ...(args.chip ? { chip: args.chip } : {}),
         ...(args.baud ? { baud: args.baud } : {}),
-      });
+        ...(args.noStub ? { noStub: true } : {}),
+      };
+      const argv = flashIdArgv(esptool.dialect, connection);
+      const fallback = romLoaderConnection(connection);
       // [R] Argv verified against esptool 4.12 and 5.0 --help; never yet run against a board.
       const run = await runOnDevice(deps.ctx, tool, {
         port: resolved.port,
@@ -83,6 +96,7 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): voi
         argv,
         timeoutMs: PROBE_TIMEOUT_MS,
         operation: 'chip-info',
+        ...(fallback ? { romLoaderArgv: flashIdArgv(esptool.dialect, fallback) } : {}),
       });
       const info = parseChipInfo(run.output);
       const target = args.chip ?? targetFor(info);
@@ -97,6 +111,7 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): voi
         },
         command: run.result.display,
       };
+      if (run.romLoaderRetry) data.romLoaderRetry = run.romLoaderRetry;
       if (run.portAfter) data.portAfter = run.portAfter;
       if (run.suspendedSessions.length > 0) data.suspendedSessions = run.suspendedSessions;
       return data;
@@ -129,6 +144,7 @@ function summarizeChip(data: ChipInfoData): string {
     lines.push(`ESP-IDF target: ${data.target}`);
   }
   lines.push(
+    ...describeRomLoader(data),
     ...describePortMove(data.port, data.portAfter),
     ...describeSessions(data.port, data.suspendedSessions ?? [], data.portAfter),
   );

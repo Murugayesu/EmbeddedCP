@@ -9,6 +9,7 @@
 import path from 'node:path';
 import type { BuildReport } from '../build-guard.js';
 import type { SectionSize } from '../parse.js';
+import type { BoardCheck } from './upload-board-check.js';
 import type { PortSource } from './upload-target.js';
 
 export interface SuspendedSession {
@@ -26,6 +27,8 @@ export interface UploadData {
   /** Absent for a `noPort` upload, where the uploader chooses the device itself. */
   port?: string;
   portSource: PortSource;
+  /** What `board list` said about the port, when the caller named it. */
+  boardCheck?: BoardCheck;
   /** The platform's upload tool, when `board details` could be read. */
   uploader?: string;
   /** The board can return on another port, and arduino-cli then writes to that one. */
@@ -84,6 +87,22 @@ function describeSections(sections: SectionSize[] | undefined): string | undefin
 /** avrdude's quiet mode prints nothing on success; with -v these are its closing lines. */
 const UPLOADER_RESULT_LINE = /bytes of flash (?:written|verified)|verified|verification/i;
 
+function describeBoardCheck(data: UploadData): string | undefined {
+  const check = data.boardCheck;
+  const where = data.port ?? 'the port';
+  if (!check) return undefined;
+  switch (check.status) {
+    case 'matched':
+      return `${where} is detected as ${check.detected.join(' or ')}, which fits ${data.fqbn}.`;
+    case 'overridden':
+      return `WARNING: ${where} is detected as ${check.detected.join(' or ')}, not ${data.fqbn}; uploading anyway because confirm: true was passed.`;
+    case 'unidentified':
+      return `WARNING: arduino-cli does not identify any board on ${where}, so it could not be checked against ${data.fqbn}. Confirm with the user that this is the right board.`;
+    case 'unchecked':
+      return `WARNING: the connected boards could not be listed, so ${where} was not checked against ${data.fqbn}.`;
+  }
+}
+
 export function summarizeUpload(data: UploadData): string {
   const name = path.basename(data.sketch);
   const where = data.port ?? 'the board the uploader finds';
@@ -112,6 +131,8 @@ export function summarizeUpload(data: UploadData): string {
           `back on rather than ${where}.`,
       );
     }
+    const boardLine = describeBoardCheck(data);
+    if (boardLine) lines.push(boardLine);
     lines.push(`Command: ${data.display}`, 'Call again with dryRun omitted to run it.');
     return lines.join('\n');
   }
@@ -120,6 +141,7 @@ export function summarizeUpload(data: UploadData): string {
     ? `${seconds(data.durationMs)} (compile ${seconds(data.compileMs)}, upload ${seconds(data.uploadMs)})`
     : seconds(data.durationMs);
   const lines = [`Uploaded ${name} to ${where} as ${data.fqbn} in ${timing}.`];
+  if (data.boardCheck?.status === 'overridden') lines.push(describeBoardCheck(data) ?? '');
   const binary = describeBuild(data.build);
   if (binary) lines.push(`Flashed ${binary}.`);
   if (data.compileFirst) {

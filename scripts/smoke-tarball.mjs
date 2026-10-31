@@ -48,8 +48,7 @@ function fail(message) {
   throw new Error(message);
 }
 
-function pack(destination) {
-  const out = npm(['pack', '--json', '--pack-destination', destination], { cwd: root });
+function checkFiles(out) {
   // The build's own output comes first, and its colour codes contain brackets.
   const [info] = JSON.parse(out.slice(out.search(/^\[$/m)));
   const names = info.files.map((file) => file.path);
@@ -57,8 +56,44 @@ function pack(destination) {
   if (forbidden.length > 0) fail(`The tarball ships ${forbidden.join(', ')}`);
   const missing = REQUIRED.filter((name) => !names.includes(name));
   if (missing.length > 0) fail(`The tarball is missing ${missing.join(', ')}`);
-  log(`packed ${names.length} files, ${info.size} bytes, ${info.unpackedSize} unpacked`);
-  return path.join(destination, info.filename);
+  log(`tarball holds ${names.length} files, ${info.size} bytes, ${info.unpackedSize} unpacked`);
+  return info;
+}
+
+function pack(destination) {
+  const out = npm(['pack', '--json', '--pack-destination', destination], { cwd: root });
+  return path.join(destination, checkFiles(out).filename);
+}
+
+/**
+ * bash expands `embedded-mcp-*.tgz` and Windows shells do not, so the pattern can
+ * arrive as it was written or as several names. Taking the first of several would
+ * quietly test a leftover from an earlier run instead of the release.
+ */
+function findTarball(args) {
+  const found = args.flatMap((arg) => {
+    if (!arg.includes('*')) return fs.existsSync(arg) ? [path.resolve(arg)] : [];
+    const folder = path.resolve(path.dirname(arg));
+    const parts = path.basename(arg).split('*');
+    const pattern = parts.map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    const matches = fs.readdirSync(folder).filter((name) => new RegExp(`^${pattern}$`).test(name));
+    return matches.map((name) => path.join(folder, name));
+  });
+  if (found.length !== 1) {
+    fail(`--tarball needs exactly one file, but [${args.join(', ')}] gave ${found.length}.`);
+  }
+  return found[0];
+}
+
+/**
+ * Naming the file makes npm read that tarball rather than pack the working tree,
+ * so these are the bytes being released. Asking npm rather than `tar` also avoids
+ * GNU tar reading the colon in `D:\...` as a remote host, and bsdtar on Windows
+ * lacking the flag that turns that off.
+ */
+function checkTarball(tarball) {
+  checkFiles(npm(['pack', tarball, '--dry-run', '--json', '--ignore-scripts'], { cwd: root }));
+  return tarball;
 }
 
 /** The bin link is what `npx embedded-mcp` runs, shebang and exec bit included. */
@@ -107,7 +142,7 @@ async function verify(project, elsewhere) {
 
 async function main() {
   const flag = process.argv.indexOf('--tarball');
-  const given = flag === -1 ? undefined : process.argv[flag + 1];
+  const given = flag === -1 ? undefined : process.argv.slice(flag + 1);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-smoke-'));
   const project = path.join(work, 'project');
   const elsewhere = path.join(work, 'elsewhere');
@@ -115,7 +150,7 @@ async function main() {
   fs.mkdirSync(elsewhere);
 
   try {
-    const tarball = given ? path.resolve(given) : pack(work);
+    const tarball = given ? checkTarball(findTarball(given)) : pack(work);
     fs.writeFileSync(
       path.join(project, 'package.json'),
       JSON.stringify({ name: 'smoke', version: '0.0.0', private: true }),

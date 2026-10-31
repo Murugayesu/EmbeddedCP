@@ -11,7 +11,7 @@ import fs from 'node:fs/promises';
 import { EmbeddedError } from '../../../core/errors.js';
 import type { LocatedTool } from '../../../core/toolchain/locator.js';
 import type { FirmwareFormat, Protocol } from '../argv.js';
-import { assertSerial, downloadArgv, isSelector, resetArgv } from '../argv.js';
+import { assertSerial, downloadArgv, isSelector, resetArgv, selectorSerial } from '../argv.js';
 import type { BackendName } from '../errors.js';
 import type { OpenocdInterface } from '../openocd.js';
 import {
@@ -252,7 +252,7 @@ export async function openocdPlan(
 function serialOf(probe: string | undefined): string | undefined {
   if (probe === undefined) return undefined;
   if (!isSelector(probe)) return assertSerial(probe);
-  return probe.split(':')[2];
+  return selectorSerial(probe);
 }
 
 function serialPortsOf(deps: ProbeToolDeps, serial: string): Promise<string[]> {

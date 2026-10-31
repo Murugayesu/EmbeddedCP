@@ -1,0 +1,44 @@
+{
+  "detected_ports": [
+    {
+      "matching_boards": [
+        {
+          "name": "Arduino Uno",
+          "fqbn": "arduino:avr:uno"
+        }
+      ],
+      "port": {
+        "address": "/dev/cu.usbmodem11301",
+        "label": "/dev/cu.usbmodem11301",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x0043",
+          "serialNumber": "<SERIAL>",
+          "vid": "0x2341"
+        },
+        "hardware_id": "<SERIAL>"
+      }
+    },
+    {
+      "matching_boards": [
+        {
+          "name": "ESP32 Family Device",
+          "fqbn": "esp32:esp32:esp32_family"
+        }
+      ],
+      "port": {
+        "address": "/dev/cu.usbmodem101",
+        "label": "/dev/cu.usbmodem101",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x1001",
+          "serialNumber": "<MAC>",
+          "vid": "0x303A"
+        },
+        "hardware_id": "<MAC>"
+      }
+    }
+  ]
+}

@@ -24,10 +24,10 @@ import { toCliPath } from '../../../core/os/ports.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { EsptoolConnection, FlashSettings } from '../argv.js';
-import { hex, writeFlashArgv } from '../argv.js';
+import { hex, romLoaderConnection, writeFlashArgv } from '../argv.js';
 import { assertFlashSettings, assertResetModes } from '../chips.js';
 import type { SuspendedSession } from '../device.js';
-import { describePortMove, describeSessions, runOnDevice } from '../device.js';
+import { describePortMove, describeRomLoader, describeSessions, runOnDevice } from '../device.js';
 import { loadFlashPlan } from '../flasher-args.js';
 import type { SizedImage } from '../images.js';
 import { checkImages } from '../images.js';
@@ -58,6 +58,8 @@ interface FlashData {
   portAfter?: string;
   verified?: number;
   suspendedSessions?: SuspendedSession[];
+  /** Set when the stub got no answer and the ROM loader was used instead. */
+  romLoaderRetry?: { reason: string };
   outputTail?: string;
 }
 
@@ -109,6 +111,14 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         .describe('With `images`: flash size, e.g. 4MB, or detect. Omit to keep it.'),
       before: BEFORE,
       after: AFTER,
+      noStub: z
+        .boolean()
+        .optional()
+        .describe(
+          'Skip the flasher stub and talk to the ROM loader (esptool --no-stub). Slower, but the ' +
+            'fix when a native-USB chip (ESP32-C3/S3 USB-Serial-JTAG) fails with "No serial data ' +
+            'received". Retried automatically once on such ports.',
+        ),
       baud: z
         .number()
         .int()
@@ -190,6 +200,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
       }
       if (args.before) connection.before = args.before;
       if (args.after) connection.after = args.after;
+      if (args.noStub) connection.noStub = true;
       assertResetModes(connection.chip, {
         ...(connection.before ? { before: connection.before } : {}),
         ...(connection.after ? { after: connection.after } : {}),
@@ -197,12 +208,9 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
 
       const esptool = await deps.runtime.esptool();
       const resolved = await resolveEspPort(deps.ctx, args.port);
-      const argv = writeFlashArgv(
-        esptool.dialect,
-        { ...connection, port: toCliPath(resolved.port) },
-        images,
-        settings,
-      );
+      const full = { ...connection, port: toCliPath(resolved.port) };
+      const argv = writeFlashArgv(esptool.dialect, full, images, settings);
+      const fallback = romLoaderConnection(full);
       const plan: FlashData = {
         executed: false,
         mode,
@@ -231,11 +239,17 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         argv,
         timeoutMs: FLASH_TIMEOUT_MS,
         operation: 'flash',
+        ...(fallback
+          ? { romLoaderArgv: writeFlashArgv(esptool.dialect, fallback, images, settings) }
+          : {}),
         ...(connection.baud !== undefined ? { baud: connection.baud } : {}),
       });
       const summary = parseWriteSummary(run.output);
       const data: FlashData = {
         ...plan,
+        ...(run.romLoaderRetry
+          ? { args: run.argv, command: run.result.display, romLoaderRetry: run.romLoaderRetry }
+          : {}),
         executed: true,
         durationMs: Date.now() - started,
         verified: summary.verified,
@@ -296,6 +310,7 @@ function summarizeFlash(data: FlashData): string {
     `Flashed ${list} to ${data.port} in ${Math.round((data.durationMs ?? 0) / 1000)}s` +
       `${data.verified ? `; ${data.verified} image(s) verified by hash` : ''}. The board was reset and is running the new firmware.`,
     ...data.notes.map((n) => `WARNING: ${n}`),
+    ...describeRomLoader(data),
     ...describePortMove(data.port, data.portAfter),
     ...describeSessions(data.port, data.suspendedSessions ?? [], data.portAfter),
     `To watch it, call serial_open on ${data.portAfter ?? data.port} at 115200 baud with dtr: false and rts: false: ` +

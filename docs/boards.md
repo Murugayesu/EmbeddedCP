@@ -8,9 +8,12 @@ matters most, so read it before relying on a path.
 
 Three boards have been flashed on real hardware: on Windows, **an Arduino UNO R3
 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and
-`arduino_upload`**; on macOS, **a Seeed XIAO ESP32-C3 through `arduino_upload`**
-(`esp32:esp32:XIAO_ESP32C3`, 1 Nov 2026, the full `test/hil` suite, steps 1 to 7). Each
-included an upload with a serial monitor open. Everything else in this document falls into
+`arduino_upload`**; on macOS (1 Nov 2026), **a Seeed XIAO ESP32-C3** through `arduino_upload`
+(the full `test/hil` suite, steps 1 to 7), `esp_flash` with raw images, `esp_erase_flash`,
+`esp_chip_info`, `pio_upload`, and MicroPython 1.29 through `mpy_info`, `mpy_ls`, `mpy_run`
+and `mpy_put`; and **an Arduino UNO R3** through `arduino_upload` and `pio_upload`, with the
+XIAO attached at the same time. Each included an upload with a serial monitor open. The
+exploratory runs are `test/hil/campaign-*.ts`. Everything else in this document falls into
 one of two weaker categories.
 
 - **Compiled** means a real toolchain built for that target on Windows. It says the

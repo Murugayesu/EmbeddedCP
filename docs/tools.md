@@ -94,7 +94,7 @@ Adapter id `arduino`. Needs arduino-cli.
 | `arduino_lib_list` | `none` | Lists installed libraries. |
 | `arduino_lib_install` | `local` | Installs a library. |
 | `arduino_compile` | `none` | Builds a sketch and returns diagnostics, section sizes and binary paths. Writes a build folder. |
-| `arduino_upload` | `normal` | Compiles the current sources and uploads that build. Needs `port`, or `noPort: true` for a board that has none. |
+| `arduino_upload` | `normal` | Compiles the current sources and uploads that build. Needs `port`, or `noPort: true` for a board that has none. A named port that `board list` identifies as another platform than the FQBN (`esp32:esp32` against `arduino:avr`) is refused with `BOARD_MISMATCH`, in a dry run too, unless `confirm: true`. A port with no identified board is allowed and the result says it was unchecked. |
 | `arduino_chip_info` | `none` | **Resets.** Reads the signature an AVR bootloader reports and, by default, the whole flash, and compares the bootloader with the stock one. This does not identify the physical chip. Writes nothing. Needs `port`. Has its own `dryRun`, which can suggest one. |
 | `arduino_doctor` | `none` | Checks arduino-cli, cores, the sketchbook and what is connected. |
 | `arduino_ide_status` | `none` | Reports the Arduino IDE 2.x install, what it has open, whether its Serial Monitor is running, and a sketch's files. |
@@ -113,6 +113,13 @@ Adapter id `espidf`. Needs ESP-IDF for builds, and esptool for device work.
 | `esp_erase_flash` | `high` | Erases the whole flash, including the bootloader and stored data. |
 | `esp_decode_backtrace` | `none` | Turns panic text and an ELF into function, file and line. Touches no hardware. |
 | `esp_doctor` | `none` | Explains why the ESP tools do or do not work. |
+
+`esp_flash`, `esp_erase_flash` and `esp_chip_info` take `noStub: true`, which adds esptool's
+`--no-stub` so only the ROM loader is used. It is slower, and it is the fix when a chip on its
+own USB (Espressif VID `303a`, e.g. an ESP32-C3 over USB-Serial-JTAG) fails with "No serial data
+received". On such a port a failed first attempt with that text is retried once automatically
+with `--no-stub --before usb-reset`, and the result says so. The retry is skipped when `noStub`
+is already set, when `before` is `no-reset`, or when `chip` names a part without USB-Serial/JTAG.
 
 ## STM32
 
