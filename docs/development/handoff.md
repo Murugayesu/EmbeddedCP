@@ -9,11 +9,11 @@ The previous handoff, written on 16 Sep 2026 for the Windows port, is kept as
 
 | Item | State |
 | --- | --- |
-| Branch of record | `release/v0.1.0`. `main` still ends at the arduino_chip_info commit and is fast-forwarded to `release/v0.1.0` before any tag. |
+| Branch of record | `release/v0.1.0`, and `main` fast-forwarded to it on 2 Nov. Tag only from `main`, and only from the publish clone that FIRST-PUSH.md step 0 creates. |
 | Version | 0.1.0, unreleased. Nothing has been pushed or published anywhere. |
 | GitHub | Owner name not yet given. `node scripts/preflight-release.mjs` refuses on exactly that: `repository` in package.json, `mcpName`, and `OWNER` in server.json. Push to a private repository first so the workflows get their first run unseen. |
-| Gates | lint, typecheck, build, unit and package tests, protocol tests: all pass on macOS on every merge commit. Counts move with each merge; see `git log`. |
-| Tools | 59 on `release/v0.1.0` (dashboard, recordings and `arduino_resolve_libraries` merged 2 Nov). `EMBEDDED_MCP_ADAPTERS` trims the list for clients that cap tools. |
+| Gates | lint, typecheck, build, unit and package tests, protocol tests: all pass on macOS on every merge commit. At the end of 2 Nov: 5,140 unit/package tests, 12 protocol tests; preflight refuses only the four owner placeholders. |
+| Tools | 59: the 53 of 0.1.0 plus `telemetry_start/read/stop/export`, `telemetry_dashboard` and `arduino_resolve_libraries`. `EMBEDDED_MCP_ADAPTERS` trims the list for clients that cap tools. |
 | Hardware proven | See below. Windows: UNO R3, XIAO RP2040 (from October). macOS: UNO R3 and XIAO ESP32-C3 (1 Nov). Linux: nothing has run. |
 
 ## How the work is organised
@@ -167,7 +167,7 @@ findings are listed here with what was done about them.
 | 2 Nov | `docs/telemetry-guide`, `fix/export-dropped` (Pumbaa) | docs-only and ~30 lines, self-reviewed; merged at 9e63860 and b30994e. |
 | 2 Nov | `feat/arduino-resolve-libraries` (Timon, review 1 medium: 23 author e-mails in new fixtures; 4 low) | fixed, then squash-merged as 2ca5edf so the addresses never enter history. Round 9 scrubs the five older fixtures that still carry addresses. |
 | 2 Nov | `test/hil-telemetry` (Timon, test-only) | merged at df9fd7d; passed 10/10 with the UNO as primary and 10/10 with the XIAO as primary (upload, labelled lock, 20 s of reads with zero dropped, CSV and HTML export, recordTo files, dashboard token/Host checks, two boards recording at once). Logs `11-hil-telemetry-uno-primary.txt`, `12-hil-telemetry-xiao-primary.txt`. |
-| 2 Nov | `compat/cross-os` round 6 (eb8fa61) | 2 medium in stale-lock breaking (hard-link-less volumes; the break/create race only narrowed), 4 low, 2 info; round 7 adds a per-port breaker mutex and a two-process test. Merge waits for it. |
+| 2 Nov | `compat/cross-os` round 6 (eb8fa61) | 2 medium in stale-lock breaking (hard-link-less volumes; the break/create race only narrowed), 4 low, 2 info. Round 7 added a per-port breaker (`<lock>.break`, 'wx', pid/time/host) with real-process contention tests; its review found 2 medium (`release()` outside the breaker; silent no-breaker fallback directory) and 4 low, fixed in round 8. Merged as 612f415 (rounds 4-8, 26 commits); 5,140 tests; XIAO adapters 24/24, UNO 19/20, telemetry 10/10 on the boards through the new lock directory and breaker. Remaining, documented: in a lock directory shared between machines, `inspect` still judges liveness by local pid. |
 | 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | 0 critical. **1 high**: `packaging/linux/99-embedded-mcp.rules` grants seat users `hidraw` access on vendor-only matches (keystroke-capture surface). **10 medium**: Pico UF2 and CircuitPython volume copies follow symlinks on non-FAT volumes (M1, M2); `mpy_run` arbitrary code at tier `normal` (M3); shared 1777 `/tmp` lock dir allows a local DoS and symlink tricks (M4); `github-release` and `mcp-registry` jobs lack `environment: release` (M5); `npx` mcpb tree unlocked in the release job (M6); secret/history scanner fails open (M7); deploy trees copy symlink targets past the dotfile check (M8); `rpi_deploy` can plant `~/bin` executables (M9); PlatformIO `lib_deps` git specs run host code at tier `none` (M10). 10 low, 6 info. **No argv injection anywhere**; the ProcessRunner/argv rule holds in every adapter. Fixes assigned 2 Nov: H1, M4-M7, L3-L6, L10 to Nala (round 5); M1-M3, M8-M10, L1, L7-L9 to the adapter agent (round 4); L2 to Timon (round 5). Nothing ships before these land. |
 | 2 Nov | `test/hil-campaigns` (Timon round 4, 200df2f) | 0 high. 2 medium: a non-XIAO second board got a real upload after only a port-exists check; `303a:1001` is every native-USB Espressif chip, so the erase suite never confirmed a C3. 1 medium pre-existing: the echo suite had no FQBN gate. 4 low. All fixed in bac6748 and fce241a (identity map for FQBN2, `esp_chip_info` target check before any XIAO write, echo suite identity-gated, bridge vendors need an AVR named by arduino-cli, probe bound to the port's serial, per-suite unit guards). Merged at fa8b82d; 4,257 tests, 12 MCP. |
 
@@ -185,17 +185,23 @@ findings are listed here with what was done about them.
 - `.github/FIRST-PUSH.md` (Nala, round 4) is the ordered checklist; `node scripts/set-owner.mjs <owner>`
   fills every placeholder and runs preflight.
 
+## Where the night ended (2 Nov, about 05:15 local)
+
+Every branch of the three sessions and the adapter agent is merged into `release/v0.1.0`
+after review, and `main` equals it. The five gated hardware suites (`test/hil/*.hil.ts`,
+75 steps plus the telemetry suite's 10) pass on both boards from the merged tree. The
+worktrees under `../worktrees/` are left in place for tomorrow's sessions; every branch they
+hold is merged. Private records of every board action are under
+`private-notes/hardware-runs/2026-11-01/` (step logs, CSVs, HTML reports, screenshots, raw
+boot captures), and `private-notes/activity-log.md` has the narrative.
+
 ## Next steps, in order
 
-1. Record the two security reviews here; fix anything high or critical before merging the
-   dashboard; merge it; run the gates.
-2. Run the dashboard and `telemetry_*` against both boards with `AnalogTelemetry`, record the
-   data, and keep the CSV and chart files under `private-notes/hardware-runs/`.
-3. Merge Nala round 3 (changelog entries, pinned CI SHAs, Node 26 everywhere, MCPB manifest
-   preflight check), Timon round 4 (campaigns as `*.hil.ts`), the adapter agent's round 2
-   (erase under ROM loader, `probe_reset`), and Pumbaa's chart export with `recordTo`; each
-   after a review.
-4. Run the new `*.hil.ts` suites on both boards and record the results in `docs/boards.md`.
+1. Done 2 Nov: all reviews, merges, hardware suites and recordings listed above.
+2. Update `docs/boards.md` and the README verification table with the suite results
+   (the support matrix already lists the three boards).
+3. (done)
+4. (done)
 5. On a Windows machine, work through [windows-verification.md](windows-verification.md):
    16 checks of the telemetry, recording and dashboard `[R]` items with exact calls and what
    a pass looks like (item 16, Safari, needs a Mac). Then the five hardware suites there,
