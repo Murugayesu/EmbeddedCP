@@ -13,7 +13,7 @@ real hardware.**
 | --- | --- |
 | **Proven on real hardware** | On Windows only: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. Both were tested with serial read and write, and with an upload while a monitor was open. Nothing else. |
 | **Compiled for real, nothing flashed** | A real toolchain built for named targets on Windows: AVR, megaAVR, Renesas, SAMD, ESP8266, ESP32 through ESP32-P4, STM32F1, STM32F4, RP2040, RP2350 and Teensy. This is the list in `src/core/boards/support.ts`, and it means those targets, not every board in the family. |
-| **Never run** | probe-rs and picotool. Any run of the current code on Linux or macOS. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. The GitHub workflows. |
+| **Never run** | probe-rs and picotool. Any run of the current code on Linux. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. The GitHub workflows. |
 
 `esp_flash`, `stm32_flash`, `pio_upload` and `probe_flash` have not written to a real board.
 Their tests use scripted subprocesses and recorded or hand-written tool output.
@@ -163,8 +163,8 @@ install locations, and the doctor reports every place it looked.
 The full steps, USB drivers and permissions are in the guides for
 [Windows](docs/platforms/windows.md), [macOS](docs/platforms/macos.md),
 [Linux](docs/platforms/linux.md) and [Raspberry Pi](docs/platforms/raspberry-pi.md).
-Those guides say which steps were run and which were only read. The macOS, Linux and
-Raspberry Pi guides were not run at all.
+Those guides say which steps were run and which were only read. The macOS guide says
+what has run on a Mac. The Linux and Raspberry Pi guides were not run at all.
 
 ## Configuration
 
