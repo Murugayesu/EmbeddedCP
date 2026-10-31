@@ -69,6 +69,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   so; `method: pin` reports the refused flag. Any other probe-rs failure now carries the exit
   code and the last lines of its output in the message, and says when it printed nothing.
   The `--method` finding is read from the v0.32.0 source, not run.
+- `telemetry_export` proves the new file is inside a project root before writing to it, so a
+  directory swapped for a link after the path was checked cannot redirect the export's content.
+- Telemetry no longer waits forever on a sketch that prints one reading per line, such as
+  `temp:21` then `hum:40`. A repeating cycle of up to 8 labelled lines now locks once it has
+  repeated, and each pass becomes one sample. An event log of labels that do not repeat stays
+  log lines.
 - `serial_open` no longer reports `resetLikely: false` for a board that resets anyway. A XIAO
   ESP32-C3 restarted on open with `dtr: false` and `rts: false`, so the answer now comes from the
   port's USB identity. It can be `true`, `false` or `"unknown"`, and `resetReason` says why.

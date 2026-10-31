@@ -468,6 +468,250 @@ describe('hostile input', () => {
   });
 });
 
+describe('repeating cycles of labelled lines', () => {
+  const TWO_LABELS = ['a:1', 'b:2', 'a:3', 'b:4', 'a:5', 'b:6'];
+  const cycleOf = (lines: string[], t0 = 0) => {
+    const p = new TelemetryLineParser();
+    const out = feedAll(p, lines, t0);
+    return { p, out, samples: samplesOf(out), logs: logsOf(out) };
+  };
+
+  it('locks the alternating fixture as labelled, one sample per pass', () => {
+    const r = runFixture('alternating-labels.txt');
+    expect(r.parser.parser).toBe('labelled');
+    expect(r.samples.map((s) => s.values)).toEqual([
+      { temp: 21, hum: 40 },
+      { temp: 22, hum: 41 },
+      { temp: 23, hum: 42 },
+      { temp: 24, hum: 43 },
+    ]);
+    expect(r.logs).toEqual(['Booting sensor node', 'temp:21', 'hum:40', 'temp:22', 'hum:41']);
+  });
+
+  it('keeps the event-log fixture as log lines, in order', () => {
+    const r = runFixture('event-log.txt');
+    expect(r.samples).toEqual([]);
+    expect(r.parser.parser).toBeUndefined();
+    // The newest reading is still held, as any lone reading is until the next line.
+    expect(r.logs).toHaveLength(13);
+    expect(r.logs[0]).toBe('Free heap: 12345');
+    expect(r.logs.at(-1)).toBe('conn:7');
+  });
+
+  it('never locks a stream of labels that do not repeat', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => `event${i}:${i}`);
+    const r = cycleOf(lines);
+    expect(r.samples).toEqual([]);
+    expect(r.p.parser).toBeUndefined();
+  });
+
+  it('emits text lines of an event log at once, with no reading held behind a cycle test', () => {
+    const p = new TelemetryLineParser();
+    expect(logsOf(feedAll(p, ['a:1', 'b:2', 'c:3']))).toEqual(['a:1', 'b:2']);
+  });
+
+  it('confirms a two-line cycle on its third pass, stamping each pass with its last line', () => {
+    const p = new TelemetryLineParser();
+    const early = ['temp:21', 'hum:40', 'temp:22', 'hum:41', 'temp:23'];
+    expect(samplesOf(feedAll(p, early, 100))).toEqual([]);
+    expect(samplesOf(p.feed('hum:42', 105))).toEqual([
+      { kind: 'sample', t: 101, values: { temp: 21, hum: 40 } },
+      { kind: 'sample', t: 103, values: { temp: 22, hum: 41 } },
+      { kind: 'sample', t: 105, values: { temp: 23, hum: 42 } },
+    ]);
+  });
+
+  it('keeps two passes of an alternation as an event log', () => {
+    const r = cycleOf(['conn:1', 'err:2', 'conn:3', 'err:4']);
+    expect(r.samples).toEqual([]);
+    expect(r.p.parser).toBeUndefined();
+  });
+
+  it('confirms a longer cycle on its second pass', () => {
+    const r = cycleOf(['a:1', 'b:2', 'c:3', 'a:4', 'b:5', 'c:6']);
+    expect(r.samples).toHaveLength(2);
+  });
+
+  it('never locks one label repeating as a cycle, which would lose every other reading', () => {
+    // Spaced so held lines expire before the ordinary rule can lock, which is how
+    // four of one key reach the cycle test.
+    const quiet = Array.from({ length: 8 }, (_, i) => `waiting ${i}`);
+    const spaced = [0, 1, 2, 3, 4].flatMap((i) => [`a:${i}`, ...quiet]);
+    const r = cycleOf(['1,2', '3,4', ...spaced]);
+    const after = samplesOf(feedAll(r.p, ['a:10', 'a:11', 'a:12', 'a:13', 'a:14', 'a:15'], 500));
+    // The 4 was held, and comes out when the label locks by the ordinary rule.
+    expect(after.map((s) => s.values.a)).toEqual([4, 10, 11, 12, 13, 14, 15]);
+  });
+
+  it('does not accept a pattern with a repeated label set', () => {
+    // A sketch that prints one reading twice per pass stays unlocked: a parser
+    // forced to labelled is the way to chart it.
+    const pass = ['a:1', 'b:2', 'a:3', 'c:4'];
+    const r = cycleOf([...pass, ...pass, ...pass]);
+    expect(r.samples).toEqual([]);
+    expect(r.p.parser).toBeUndefined();
+  });
+
+  it('emits a pass as soon as its last line arrives, with no delay to the next pass', () => {
+    const r = cycleOf(TWO_LABELS);
+    expect(samplesOf(r.p.feed('a:7', 10))).toEqual([]);
+    expect(samplesOf(r.p.feed('b:8', 11))).toEqual([
+      { kind: 'sample', t: 11, values: { a: 7, b: 8 } },
+    ]);
+  });
+
+  it.each([2, 3, 5, 8])('locks a cycle of %i lines', (period) => {
+    const pass = Array.from({ length: period }, (_, i) => `ch${i}:${i}`);
+    const r = cycleOf([...pass, ...pass, ...pass]);
+    expect(r.p.parser).toBe('labelled');
+    expect(r.samples).toHaveLength(3);
+    expect(Object.keys(r.samples[0]?.values ?? {})).toEqual(pass.map((l) => l.split(':')[0]));
+  });
+
+  it('does not lock a cycle of nine lines', () => {
+    const pass = Array.from({ length: 9 }, (_, i) => `ch${i}:${i}`);
+    const r = cycleOf([...pass, ...pass, ...pass]);
+    expect(r.samples).toEqual([]);
+    expect(r.p.parser).toBeUndefined();
+  });
+
+  it('takes the union of labels when lines carry several', () => {
+    const r = cycleOf(['a:1 b:2', 'c:3', 'b:4 a:5', 'c:6', 'a:7 b:8', 'c:9']);
+    expect(r.samples.map((s) => s.values)).toEqual([
+      { a: 1, b: 2, c: 3 },
+      { a: 5, b: 4, c: 6 },
+      { a: 7, b: 8, c: 9 },
+    ]);
+  });
+
+  it('confirms through text lines printed between the readings', () => {
+    const noisy = ['a:1', 'reading', 'b:2', 'reading', 'a:3', 'reading', 'b:4', 'reading'];
+    const r = cycleOf([...noisy, 'a:5', 'reading', 'b:6']);
+    expect(r.samples).toHaveLength(3);
+    expect(r.logs.filter((l) => l === 'reading')).toHaveLength(5);
+  });
+
+  it('does not join readings so far apart that they are not one stream', () => {
+    const quiet = Array.from({ length: 40 }, (_, i) => `waiting ${i}`);
+    const r = cycleOf(['a:1', 'b:2', 'a:3', 'b:4', ...quiet, 'a:5', 'b:6']);
+    expect(r.samples).toEqual([]);
+    expect(r.p.parser).toBeUndefined();
+  });
+
+  it('gives null to a label a pass missed, whether its line was skipped or came last', () => {
+    const r = cycleOf(['a:1', 'b:2', 'c:3', 'a:4', 'b:5', 'c:6']);
+    const after = samplesOf(feedAll(r.p, ['a:7', 'c:8', 'a:9', 'b:10', 'a:11'], 50));
+    expect(after.map((s) => s.values)).toEqual([
+      { a: 7, b: null, c: 8 },
+      { a: 9, b: 10, c: null },
+    ]);
+  });
+
+  it('merges the units of a pass', () => {
+    const r = cycleOf(['temp:21C', 'hum:40%', 'temp:22C', 'hum:41%', 'temp:23C', 'hum:42%']);
+    expect(r.samples[1]).toMatchObject({
+      values: { temp: 22, hum: 41 },
+      units: { temp: 'C', hum: '%' },
+    });
+  });
+
+  it('gives null to a failed sensor, whose line alone has no number to read', () => {
+    const r = cycleOf(['temp:21C', 'hum:40%', 'temp:22C', 'hum:41%', 'temp:23C', 'hum:42%']);
+    const out = feedAll(r.p, ['temp:nanC', 'hum:43%'], 50);
+    expect(logsOf(out)).toEqual(['temp:nanC']);
+    expect(samplesOf(out).map((s) => s.values)).toEqual([{ temp: null, hum: 43 }]);
+  });
+
+  it('keeps a `__proto__` label as an own property of a merged sample', () => {
+    const r = cycleOf(['__proto__:1', 'b:2', '__proto__:3', 'b:4', '__proto__:5', 'b:6']);
+    const values = r.samples[0]?.values ?? {};
+    expect(Object.entries(values)).toEqual([
+      ['__proto__', 1],
+      ['b', 2],
+    ]);
+  });
+
+  it('adds a label printed now and then, with null in the passes that lack it', () => {
+    const r = cycleOf(TWO_LABELS);
+    const out = feedAll(r.p, ['batt:3.7', 'a:7', 'b:8', 'a:9', 'b:10'], 50);
+    expect(logsOf(out)).toEqual([]);
+    expect(samplesOf(out).map((s) => s.values)).toEqual([
+      { a: 7, b: 8, batt: 3.7 },
+      { a: 9, b: 10, batt: null },
+    ]);
+  });
+
+  it('adds a label in the place it arrived, so the rest of the pass still lines up', () => {
+    const r = cycleOf(TWO_LABELS);
+    const out = feedAll(r.p, ['a:7', 'batt:3.7', 'b:8', 'a:9', 'batt:3.6', 'b:10'], 50);
+    expect(samplesOf(out).map((s) => s.values)).toEqual([
+      { a: 7, b: 8, batt: 3.7 },
+      { a: 9, b: 10, batt: 3.6 },
+    ]);
+  });
+
+  it('logs a new label once the cycle is full, rather than growing without limit', () => {
+    const pass = Array.from({ length: 8 }, (_, i) => `ch${i}:${i}`);
+    const r = cycleOf([...pass, ...pass]);
+    const out = feedAll(r.p, ['extra:1', ...pass], 50);
+    expect(logsOf(out)).toEqual(['extra:1']);
+    expect(samplesOf(out)).toHaveLength(1);
+  });
+
+  it('charts the channels of a re-flashed sketch alongside the old ones', () => {
+    const r = cycleOf(TWO_LABELS);
+    const after = samplesOf(feedAll(r.p, ['x:1', 'y:2', 'x:3', 'y:4', 'x:5'], 50));
+    // The new labels join the cycle where they arrived, so x opens each pass.
+    expect(after.map((s) => s.values)).toEqual([
+      { a: null, b: null, x: 1, y: 2 },
+      { a: null, b: null, x: 3, y: 4 },
+    ]);
+  });
+
+  it('moves from a cycle to CSV once CSV has repeated', () => {
+    const r = cycleOf(TWO_LABELS);
+    const after = samplesOf(feedAll(r.p, ['1,2', '3,4', '5,6'], 50));
+    expect(r.p.parser).toBe('csv');
+    expect(after.map((s) => s.values)).toHaveLength(3);
+  });
+
+  it('leaves JSON and CSV detection alone', () => {
+    expect(samplesOf(feedAll(new TelemetryLineParser(), ['{"a":1}']))).toHaveLength(1);
+    const alternating = ['1,2', '3', '4,5', '6'];
+    expect(cycleOf(alternating).samples).toEqual([]);
+  });
+
+  it('still locks a label that repeats on its own, one sample per line', () => {
+    const r = cycleOf(['temp:1', 'temp:2', 'temp:3']);
+    expect(r.samples.map((s) => s.values)).toEqual([{ temp: 1 }, { temp: 2 }, { temp: 3 }]);
+  });
+
+  it('leaves a forced parser line by line, as a caller who asked for it expects', () => {
+    const p = new TelemetryLineParser({ parser: 'labelled' });
+    expect(samplesOf(feedAll(p, ['a:1', 'b:2', 'a:3', 'b:4']))).toHaveLength(4);
+  });
+
+  it('does not turn lines seen while learning into samples', () => {
+    const p = new TelemetryLineParser();
+    feedAll(p, [...TWO_LABELS, 'a:7']);
+    p.discardHeld();
+    expect(samplesOf(p.feed('b:8', 9))).toEqual([
+      { kind: 'sample', t: 9, values: { a: null, b: 8 } },
+    ]);
+    const q = new TelemetryLineParser();
+    feedAll(q, ['a:1', 'b:2', 'a:3', 'b:4', 'a:5']);
+    q.discardHeld();
+    expect(samplesOf(q.feed('b:6', 9))).toEqual([]);
+  });
+
+  it('forgets a cycle across a reset', () => {
+    const r = cycleOf(TWO_LABELS);
+    r.p.reset();
+    expect(r.p.parser).toBeUndefined();
+    expect(samplesOf(r.p.feed('a:7', 9))).toEqual([]);
+  });
+});
+
 describe('units', () => {
   it('counts columns rather than tokens against the channel limit', () => {
     const line = Array.from({ length: 40 }, (_, i) => `${i} ms`).join(' ');

@@ -8,12 +8,10 @@
  * cap would otherwise reach a client unbounded.
  */
 
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { z } from 'zod';
 import type { Config } from '../core/config/schema.js';
 import { EmbeddedError } from '../core/errors.js';
-import { resolveInsideRoots } from '../core/paths.js';
+import { createInsideRoots, resolveInsideRoots } from '../core/paths.js';
 import type {
   TelemetryReadResult,
   TelemetrySample,
@@ -50,8 +48,10 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       'Starts turning the numeric lines of an open serial session into channels. Parsing ' +
       'starts now and does not backfill: the header and shape are learned from what is ' +
       'already buffered. It auto-detects CSV, label:value and JSON lines. Two matching lines ' +
-      'are needed to confirm a shape, so the first sample can appear a line late. Pass parser ' +
-      'to force one, or channelNames to name CSV columns. serial_read is unaffected. Read ' +
+      'are needed to confirm a shape, so the first sample can appear a line late. A sketch that ' +
+      'prints one label per line in a repeating order is confirmed once the order repeats, and ' +
+      'each pass becomes one sample. Pass parser to force one, or channelNames to name CSV ' +
+      'columns. serial_read is unaffected. Read ' +
       'samples with telemetry_read. Trailing units such as 21.5C or 12.5 ms are read and kept ' +
       'per channel.',
     // Changes server state only; parsing bytes already arriving needs no prompt.
@@ -206,22 +206,17 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
         });
       }
       const csv = samplesToCsv(samples, channels, units);
-      await fs.mkdir(path.dirname(file), { recursive: true });
+      const created = await createInsideRoots(file, deps.config.projectRoots, {
+        label: 'export file',
+      });
       try {
-        // `wx` never overwrites, and O_EXCL also refuses a dangling symlink
-        // planted at the final path, which realpath could not resolve.
-        await fs.writeFile(file, csv, { encoding: 'utf8', flag: 'wx' });
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
-          throw new EmbeddedError('INVALID_ARGUMENT', `A file already exists at \`${file}\`.`, {
-            remediation: ['Choose a new filename; export never overwrites an existing file.'],
-          });
-        }
-        throw err;
+        await created.handle.writeFile(csv, 'utf8');
+      } finally {
+        await created.handle.close();
       }
       return {
         sessionId: args.sessionId,
-        path: file,
+        path: created.path,
         samples: samples.length,
         channels,
         bytes: Buffer.byteLength(csv),

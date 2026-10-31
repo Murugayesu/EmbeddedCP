@@ -54,7 +54,7 @@ tool, and the exceptions.
 | `telemetry_stop` | `none` | Stops parsing. The buffer stays readable and exportable. |
 | `telemetry_export` | `local` | Writes the retained samples to a `.csv` file inside a project directory. Refuses to overwrite an existing file. |
 
-Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
+Auto-detection accepts comma-separated numbers with an optional header line, `label:value` pairs on one line, and one JSON object per line. A sketch that prints one reading per line, such as `temp:21` then `hum:40`, is recognised once that order repeats, for orders of up to 8 lines (a two-line order needs three passes), and each pass becomes one sample with `null` for any label it missed. A new label joins the order while there is room. Labels that do not repeat in order stay log lines. A value can carry a trailing unit from a fixed list, as in `temp:21.5C`, `v=3.3V` or `12.5 ms`. The unit is kept per channel in `units` and is not converted, so firmware that prints `950 ms` and then `1.2 s` keeps only the latest unit. Two matching lines are needed to confirm a shape, so the first sample can appear a line late. Lines that are not numeric are kept as log lines and share the cursor with samples, so a board that prints only text is still visible. `serial_read` is unaffected: the same bytes stay readable there.
 
 ## Telemetry dashboard
 
@@ -79,10 +79,12 @@ offline. It stops itself after ten minutes with no page connected, and keeping a
 counts as using the session, so the idle sweep leaves that session open.
 See [Safety](../README.md#the-telemetry-dashboard) for how it is protected.
 
-A board that prints each reading on its own line, such as `temp:21` then `hum:40`, draws as joined
-lines, because a line that lacks a channel is not a fault. Auto-detection needs two consecutive
-lines of one shape, though, so if a board alternates from its first line the chart stays on
-"Waiting for numeric data". Call `telemetry_start` with `parser: "labelled"` first.
+A board that prints each reading on its own line, such as `temp:21` then `hum:40`, starts drawing
+once that order has repeated. Lines from before that show in the log as well, because they could
+not be told from a log until then. If the order is longer than 8 lines or never settles, the chart stays
+on "Waiting for numeric data": call `telemetry_start` with `parser: "labelled"` first. That gives
+one sample per line, which draws as joined lines, because a line that lacks a channel is not a
+fault.
 
 ## Arduino
 
