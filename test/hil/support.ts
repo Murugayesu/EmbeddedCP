@@ -11,16 +11,21 @@
  *
  * The decisions are pure functions because nothing else exercises them: these
  * suites only run with hardware attached, and a gate that is wrong must be found
- * by `test/unit/hil-support.test.ts`, not by a board.
+ * by `test/unit/hil-support.test.ts`, not by a board. Where one depends on the
+ * host it takes an `OsInfo`, so `test/unit/hil-windows.test.ts` can run it as
+ * Windows from any machine.
  *
  * Not matched by the `hil` include, so it never runs as a test file itself.
  */
 
 import { readdirSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
-import os from 'node:os';
+import http from 'node:http';
 import path from 'node:path';
-import { portKey } from '../../src/core/os/ports.js';
+import type { OsInfo } from '../../src/core/os/platform.js';
+import { currentOsInfo } from '../../src/core/os/platform.js';
+import { portKey, samePort } from '../../src/core/os/ports.js';
+import { arduinoDataDirs } from '../../src/core/toolchain/install-roots.js';
 import type { ServerHarness, ToolOutcome } from '../integration/server-harness.js';
 import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
 
@@ -79,14 +84,26 @@ export interface HilEnv {
   bootApp0: string;
 }
 
+/**
+ * cmd.exe keeps what POSIX shells drop: `set X="C:\\a b\\fw.bin"` stores the quotes,
+ * and `set X=COM5 && npm ...` stores the space before the `&&`. Left in, a quoted
+ * firmware path fails the .bin check and a spaced FQBN skips the whole suite.
+ */
+function setting(value: string | undefined): string {
+  return (value ?? '')
+    .trim()
+    .replace(/^"(.*)"$/, '$1')
+    .trim();
+}
+
 export function readHilEnv(env: NodeJS.ProcessEnv = process.env): HilEnv {
   return {
-    port: env.EMBEDDED_MCP_HIL_PORT ?? '',
-    fqbn: env.EMBEDDED_MCP_HIL_FQBN ?? '',
-    port2: env.EMBEDDED_MCP_HIL_PORT2 ?? '',
-    fqbn2: env.EMBEDDED_MCP_HIL_FQBN2 ?? '',
-    mpyFirmware: env.EMBEDDED_MCP_HIL_MPY_FIRMWARE ?? '',
-    bootApp0: env.EMBEDDED_MCP_HIL_BOOT_APP0 ?? '',
+    port: setting(env.EMBEDDED_MCP_HIL_PORT),
+    fqbn: setting(env.EMBEDDED_MCP_HIL_FQBN),
+    port2: setting(env.EMBEDDED_MCP_HIL_PORT2),
+    fqbn2: setting(env.EMBEDDED_MCP_HIL_FQBN2),
+    mpyFirmware: setting(env.EMBEDDED_MCP_HIL_MPY_FIRMWARE),
+    bootApp0: setting(env.EMBEDDED_MCP_HIL_BOOT_APP0),
   };
 }
 
@@ -260,6 +277,12 @@ export function probeSerial(selector: string): string | undefined {
 const comparableSerial = (serial: string) => serial.toLowerCase().replace(/[^0-9a-z]/g, '');
 
 /**
+ * Windows makes up a serial with `&` in it for a device that reports none. It names
+ * a USB socket rather than a board, so comparing it would refuse the right probe.
+ */
+const boardSerial = (serial: string | undefined) => (serial?.includes('&') ? undefined : serial);
+
+/**
  * Picks the probe that is the board on this suite's port, or says why none is.
  *
  * A reset or a chip read must not reach another board that shares the USB id. A
@@ -271,16 +294,17 @@ export function chooseProbe(
   portSerial: string | undefined,
 ): { selector: string } | { why: string } {
   if (selectors.length === 0) return { why: 'no matching probe was listed.' };
-  if (portSerial) {
-    const wanted = comparableSerial(portSerial);
+  const serial = boardSerial(portSerial);
+  if (serial) {
+    const wanted = comparableSerial(serial);
     const same = selectors.filter((s) => {
-      const serial = probeSerial(s);
-      return serial !== undefined && comparableSerial(serial) === wanted;
+      const candidate = probeSerial(s);
+      return candidate !== undefined && comparableSerial(candidate) === wanted;
     });
     const selector = same[0];
     if (same.length === 1 && selector) return { selector };
     if (selectors.some((s) => probeSerial(s) !== undefined)) {
-      return { why: `no probe has the port's serial ${portSerial}: ${selectors.join(', ')}.` };
+      return { why: `no probe has the port's serial ${serial}: ${selectors.join(', ')}.` };
     }
   }
   const sole = selectors[0];
@@ -291,7 +315,9 @@ export function chooseProbe(
 export type Toolchain = 'arduino-cli' | 'esptool' | 'pio' | 'mpremote' | 'probe-rs';
 
 /** A port name no device has, so asking about it can never reach a board. */
-const NO_SUCH_PORT = process.platform === 'win32' ? 'COM250' : '/dev/cu.embedded-mcp-hil-none';
+export function noSuchPort(host: OsInfo): string {
+  return host.platform === 'win32' ? 'COM250' : '/dev/cu.embedded-mcp-hil-none';
+}
 
 /**
  * Why a toolchain cannot be used, or undefined when it can.
@@ -304,6 +330,7 @@ const NO_SUCH_PORT = process.platform === 'win32' ? 'COM250' : '/dev/cu.embedded
 export async function toolchainGap(
   server: ServerHarness,
   tool: Toolchain,
+  host: OsInfo = currentOsInfo(),
 ): Promise<string | undefined> {
   const missing = `${tool} is not installed, or the server cannot find it.`;
   if (tool === 'arduino-cli' || tool === 'esptool') {
@@ -322,7 +349,7 @@ export async function toolchainGap(
   const probe =
     tool === 'pio'
       ? await server.call('pio_boards', { query: 'uno' }, { timeoutMs: 180_000 })
-      : await server.call('mpy_info', { port: NO_SUCH_PORT });
+      : await server.call('mpy_info', { port: noSuchPort(host) });
   return probe.error?.code === 'TOOLCHAIN_NOT_FOUND' ? missing : undefined;
 }
 
@@ -538,14 +565,68 @@ export function recordingSampleRows(csv: string): string[] {
   return csv.split('\n').filter((row) => /^\d+,,/.test(row));
 }
 
-function arduinoDataRoots(env: NodeJS.ProcessEnv): string[] {
-  const home = os.homedir();
-  return [
-    env.ARDUINO_DIRECTORIES_DATA ?? '',
-    path.join(home, 'Library', 'Arduino15'),
-    path.join(home, '.arduino15'),
-    path.join(env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Arduino15'),
-  ].filter(Boolean);
+/** `<label>-<stamp>`, where the stamp has no colons because Windows forbids them. */
+export const recordingName = (label: string) =>
+  new RegExp(`^${label}-\\d{8}T\\d{6}Z(-\\d+)?\\.csv$`);
+
+/** The address only: `localhost` can resolve to ::1 on Windows, where nothing listens. */
+export const DASHBOARD_URL = /^http:\/\/127\.0\.0\.1:(\d+)\/([0-9a-f]+)\/s\/([^/]+)\/$/;
+
+const DASHBOARD_TIMEOUT_MS = 5_000;
+
+export interface DashboardReply {
+  status: number;
+  body: string;
+}
+
+/**
+ * A request to the dashboard, with a Host header of our choosing.
+ *
+ * Not fetch: it forbids setting Host, so a test of the rebinding check through it
+ * would send the real one and pass for the wrong reason. No shared agent either, so
+ * a kept-alive socket cannot make a stopped server look as if it still answers.
+ */
+export function dashboardRequest(
+  port: number,
+  pathname: string,
+  host?: string,
+): Promise<DashboardReply> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: pathname,
+        agent: false,
+        timeout: DASHBOARD_TIMEOUT_MS,
+        ...(host === undefined ? {} : { headers: { Host: host } }),
+      },
+      (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error(`${pathname} did not answer in time`)));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/**
+ * Whether a command names this port. Compared as a port, because the server passes
+ * tools the plain `COM12` however the port was spelled to it.
+ */
+export function commandNamesPort(command: string, port: string): boolean {
+  return command.split(/\s+/).some((word) => samePort(word.replaceAll('"', ''), port));
+}
+
+export interface CoreFolders {
+  list(dir: string): string[];
+  isFile(file: string): boolean;
 }
 
 function isFile(file: string): boolean {
@@ -556,6 +637,8 @@ function isFile(file: string): boolean {
   }
 }
 
+const hostFolders: CoreFolders = { list: (dir) => readdirSync(dir), isFile };
+
 /**
  * Finds boot_app0.bin, which arduino-cli uses but leaves out of its build folder.
  *
@@ -564,21 +647,22 @@ function isFile(file: string): boolean {
  */
 export function findBootApp0(
   env: HilEnv,
-  roots: readonly string[] = arduinoDataRoots(process.env),
+  host: OsInfo = currentOsInfo(),
+  folders: CoreFolders = hostFolders,
 ): string | undefined {
   if (env.bootApp0) return env.bootApp0;
-  for (const root of roots) {
-    const core = path.join(root, 'packages', 'esp32', 'hardware', 'esp32');
+  for (const root of arduinoDataDirs(host)) {
+    const core = host.path.join(root, 'packages', 'esp32', 'hardware', 'esp32');
     let versions: string[];
     try {
-      versions = readdirSync(core);
+      versions = [...folders.list(core)];
     } catch {
       continue;
     }
     versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     for (const version of versions) {
-      const file = path.join(core, version, 'tools', 'partitions', 'boot_app0.bin');
-      if (isFile(file)) return file;
+      const file = host.path.join(core, version, 'tools', 'partitions', 'boot_app0.bin');
+      if (folders.isFile(file)) return file;
     }
   }
   return undefined;
@@ -595,6 +679,27 @@ export interface FlashImage {
 interface CompileData {
   success?: boolean;
   buildPath?: string;
+}
+
+/** The four images of a build, where they were built and where they go under the root. */
+export function espImageSet(
+  buildPath: string,
+  sketch: string,
+  bootApp0: string,
+  imageDir: string,
+  paths: path.PlatformPath = path,
+): { built: FlashImage[]; inRoot: FlashImage[] } {
+  const built: FlashImage[] = [
+    { offset: '0x0', path: paths.join(buildPath, `${sketch}.ino.bootloader.bin`) },
+    { offset: '0x8000', path: paths.join(buildPath, `${sketch}.ino.partitions.bin`) },
+    { offset: '0xe000', path: bootApp0 },
+    { offset: '0x10000', path: paths.join(buildPath, `${sketch}.ino.bin`) },
+  ];
+  const inRoot = built.map((image) => ({
+    offset: image.offset,
+    path: paths.join(imageDir, paths.basename(image.path)),
+  }));
+  return { built, inRoot };
 }
 
 /**
@@ -617,19 +722,12 @@ export async function buildEspImages(
   if (!compile.ok || compile.data?.success !== true || !buildPath) {
     throw new Error(`arduino_compile ${sketch} failed:\n${compile.text}`);
   }
-  const built: FlashImage[] = [
-    { offset: '0x0', path: path.join(buildPath, `${sketch}.ino.bootloader.bin`) },
-    { offset: '0x8000', path: path.join(buildPath, `${sketch}.ino.partitions.bin`) },
-    { offset: '0xe000', path: bootApp0 },
-    { offset: '0x10000', path: path.join(buildPath, `${sketch}.ino.bin`) },
-  ];
   const imageDir = path.join(bench.dir, 'images');
   await fs.mkdir(imageDir, { recursive: true });
-  const inRoot: FlashImage[] = [];
-  for (const image of built) {
-    const destination = path.join(imageDir, path.basename(image.path));
-    await fs.copyFile(image.path, destination);
-    inRoot.push({ offset: image.offset, path: destination });
+  const images = espImageSet(buildPath, sketch, bootApp0, imageDir);
+  for (const [index, image] of images.built.entries()) {
+    const destination = images.inRoot[index];
+    if (destination) await fs.copyFile(image.path, destination.path);
   }
-  return { built, inRoot };
+  return images;
 }

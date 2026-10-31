@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { buildOsInfo, currentOsInfo } from '../../src/core/os/platform.js';
 import type { HilEnv } from '../hil/support.js';
 import {
   AVR_BOARD,
@@ -294,19 +295,26 @@ describe('findBootApp0', () => {
     return file;
   };
 
+  /** A machine whose only Arduino data folder is the temporary one. */
+  const hostAt = (data: string) =>
+    buildOsInfo(currentOsInfo().platform, {
+      homeDir: '/no/such/home',
+      env: { ARDUINO_DIRECTORIES_DATA: data },
+    });
+
   it('prefers the environment over any installed core', () => {
     install('3.0.5');
-    expect(findBootApp0(env({ bootApp0: '/x/boot.bin' }), [root ?? ''])).toBe('/x/boot.bin');
+    expect(findBootApp0(env({ bootApp0: '/x/boot.bin' }), hostAt(root ?? ''))).toBe('/x/boot.bin');
   });
 
   it('takes the newest core by number, so 3.0.10 beats 3.0.9', () => {
     install('3.0.9');
     const newest = install('3.0.10');
-    expect(findBootApp0(env(), [root ?? ''])).toBe(newest);
+    expect(findBootApp0(env(), hostAt(root ?? ''))).toBe(newest);
   });
 
   it('finds nothing where no core is installed', () => {
-    expect(findBootApp0(env(), ['/no/such/root'])).toBeUndefined();
+    expect(findBootApp0(env(), hostAt('/no/such/root'))).toBeUndefined();
   });
 });
 
@@ -315,7 +323,7 @@ describe('the suites themselves', () => {
     (name) => name.endsWith('.hil.ts') && name !== 'arduino-serial-echo.hil.ts',
   );
 
-  it('finds the three campaign suites', () => {
+  it('finds the four campaign suites', () => {
     expect(suites.sort()).toEqual([
       'telemetry.hil.ts',
       'uno-r3.hil.ts',

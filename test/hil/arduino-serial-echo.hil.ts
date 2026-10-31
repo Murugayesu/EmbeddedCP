@@ -47,6 +47,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { samePort } from '../../src/core/os/ports.js';
 import type { ServerHarness } from '../integration/server-harness.js';
 import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
 import { echoBoardIdentity, requireBoard } from './support.js';
@@ -123,11 +124,6 @@ function harness(): { server: ServerHarness; sketch: string; lockDir: string } {
     sketch: path.join(workspace.sketches, 'SerialEcho'),
     lockDir: path.join(workspace.dir, 'locks'),
   };
-}
-
-/** COM names are case-insensitive on Windows; device nodes elsewhere are not. */
-function samePort(a: string, b: string): boolean {
-  return process.platform === 'win32' ? a.toUpperCase() === b.toUpperCase() : a === b;
 }
 
 function uptimeOf(line: string | undefined): number | undefined {

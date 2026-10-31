@@ -43,6 +43,7 @@ import type { Bench, FlashImage, PortRow, ReadData, SessionOpen } from './suppor
 import {
   boardGate,
   buildEspImages,
+  commandNamesPort,
   findBootApp0,
   findPort,
   firehoseMissing,
@@ -244,7 +245,7 @@ describe.skipIf(gate)(
         { timeoutMs: PROBE_CALL_TIMEOUT_MS },
       );
       expect(outcome.ok, outcome.text).toBe(true);
-      expect(outcome.data?.command, outcome.text).toContain(env.port);
+      expect(commandNamesPort(outcome.data?.command ?? '', env.port), outcome.text).toBe(true);
       log(`step 5: ${head(outcome.text, 200)}`);
     }, 120_000);
 

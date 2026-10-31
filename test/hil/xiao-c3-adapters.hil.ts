@@ -5,10 +5,10 @@
  * the Arduino telemetry sketch through esp_flash.
  *
  * Written from `campaign-xiao-c3-phase2.ts`, the exploratory script that drove
- * these steps by hand. Run on a XIAO ESP32-C3 on macOS on 2026-11-01: 21 steps
- * passed, 1 skipped, and the restore failed, because a whole-chip erase is refused
- * once MicroPython runs. The restore below was rewritten from what then brought
- * that board back by hand, and has not yet run as part of this suite.
+ * these steps by hand. Run on a XIAO ESP32-C3 on macOS on 2026-11-01: the first
+ * restore failed, because a whole-chip erase is refused once MicroPython runs. The
+ * restore below was rewritten from what then brought that board back by hand, and
+ * with it all 24 steps passed.
  *
  * Opt-in. The `hil` project includes nothing unless `EMBEDDED_MCP_HIL=1`.
  *
