@@ -3,8 +3,8 @@
  * a second board attached at the same time.
  *
  * Written from the exploratory script `campaign-uno-r3.ts`. Run on an UNO R3 with
- * a XIAO ESP32-C3 as second board on macOS on 2026-11-01: 16 steps passed, 3 skipped
- * and step 11 failed, because that XIAO was still running MicroPython.
+ * a XIAO ESP32-C3 as second board on macOS on 2026-11-01: 19 steps passed and 1
+ * skipped, once the XIAO was off MicroPython. Before that, step 11 failed.
  *
  * It covers what a single-board suite cannot: an AVR flashed through avrdude, two
  * boards on one host (the server must never touch the other one), the library

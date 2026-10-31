@@ -62,6 +62,7 @@ vi.mock('serialport', () => ({ SerialPort: { list: async () => native.ports } })
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const hilDir = path.join(here, '..', 'hil');
+const docFile = path.join(here, '..', '..', 'docs', 'development', 'windows-hardware-rerun.md');
 
 const PROFILE = 'C:\\Users\\Jane Doe';
 const LOCAL = `${PROFILE}\\AppData\\Local`;
@@ -477,5 +478,75 @@ describe('the suites hold no host assumption', () => {
   it.each(sources)('%s never compares a port as text', (_, source) => {
     expect(code(source)).not.toMatch(/toContain\(env\.port|toBe\(env\.port|=== env\.port/);
     expect(code(source)).not.toMatch(/new RegExp\([^)]*(env\.port|PORT)/);
+  });
+});
+
+describe('the Windows rerun guide', () => {
+  const doc = readFileSync(docFile, 'utf8');
+  const blocks = [...doc.matchAll(/```bat\n([\s\S]*?)```/g)].map((m) => m[1] ?? '');
+  const runOf = (suite: string) => {
+    const block = blocks.find((b) => b.includes(`npm run test:hil -- test/hil/${suite}`));
+    expect(block, `no command for ${suite}`).toBeDefined();
+    const settings: Array<[string, string]> = [
+      ...(block ?? '').matchAll(/^set "(\w+)=(.*)"$/gm),
+    ].map((m) => [m[1] ?? '', m[2] ?? '']);
+    return Object.fromEntries(settings);
+  };
+  const stepsIn = (suite: string) => {
+    const source = readFileSync(path.join(hilDir, suite), 'utf8');
+    return Math.max(...[...source.matchAll(/^\s*'?(?:it\(')?(\d+)\. /gm)].map((m) => Number(m[1])));
+  };
+
+  it('only ever uses the form of `set` that stores the value exactly', () => {
+    const lines = blocks.flatMap((b) => b.split('\n')).filter((l) => /^set\b/i.test(l));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(/^set "\w+=[^"]*"$/);
+  });
+
+  it.each([
+    ['uno-r3.hil.ts', UNO_FQBN],
+    ['xiao-c3.hil.ts', XIAO_FQBN],
+    ['xiao-c3-adapters.hil.ts', XIAO_FQBN],
+    ['telemetry.hil.ts', UNO_FQBN],
+  ])('gives %s settings that open its gate', (suite, fqbn) => {
+    const settings = runOf(suite);
+    expect(settings.EMBEDDED_MCP_HIL).toBe('1');
+    expect(boardGate(readHilEnv(settings), fqbn)).toBeUndefined();
+  });
+
+  it('names a second board wherever a suite has steps for one', () => {
+    for (const suite of ['uno-r3.hil.ts', 'telemetry.hil.ts']) {
+      expect(secondBoardGate(readHilEnv(runOf(suite)))).toBeUndefined();
+    }
+    expect(mpyFirmwareGate(readHilEnv(runOf('xiao-c3-adapters.hil.ts')))).toBeUndefined();
+  });
+
+  it.each(['uno-r3.hil.ts', 'xiao-c3.hil.ts', 'xiao-c3-adapters.hil.ts', 'telemetry.hil.ts'])(
+    'counts the steps of %s',
+    (suite) => {
+      expect(doc).toContain(`\`${suite}\`, ${stepsIn(suite)} steps`);
+    },
+  );
+
+  it('clears every variable the suites read', () => {
+    const clear = blocks.find((b) => b.includes('set "EMBEDDED_MCP_HIL="'));
+    for (const name of ['', '_PORT', '_FQBN', '_PORT2', '_FQBN2', '_MPY_FIRMWARE', '_BOOT_APP0']) {
+      expect(clear).toContain(`set "EMBEDDED_MCP_HIL${name}="`);
+    }
+  });
+
+  it('restores through the same esptool command the suite uses', () => {
+    const image = (name: string) => `"%RESTORE%\\${name}"`;
+    const argv = writeFlashArgv(
+      'v5',
+      { chip: 'esp32c3', port: 'COM12', before: 'usb-reset', noStub: true },
+      [
+        { offset: 0, file: image('AnalogTelemetry.ino.bootloader.bin') },
+        { offset: 0x8000, file: image('AnalogTelemetry.ino.partitions.bin') },
+        { offset: 0xe000, file: image('boot_app0.bin') },
+        { offset: 0x10000, file: image('AnalogTelemetry.ino.bin') },
+      ],
+    );
+    expect(doc).toContain(`"%ESPTOOL%" ${argv.join(' ')}`);
   });
 });
