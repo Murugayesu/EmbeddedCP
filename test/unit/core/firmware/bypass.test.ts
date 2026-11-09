@@ -365,8 +365,13 @@ describe('the cost of reading an ELF is bounded', () => {
       view.setUint32(header + 4, 0, true);
       view.setUint32(header + 16, file.length, true);
     }
-    const started = performance.now();
+    // CPU time rather than wall time: the read is synchronous, so this measures its cost
+    // and not the machine's load. Alone it takes about half a second; the full suite on a
+    // busy Windows laptop pushed the wall clock past three. It counts the whole process,
+    // garbage collection included, which under vitest's default `forks` pool is this file.
+    const started = process.cpuUsage();
     expect(refused(file, '.elf')).toBe('no error');
-    expect(performance.now() - started).toBeLessThan(2000);
+    const spent = process.cpuUsage(started);
+    expect((spent.user + spent.system) / 1000).toBeLessThan(2000);
   });
 });

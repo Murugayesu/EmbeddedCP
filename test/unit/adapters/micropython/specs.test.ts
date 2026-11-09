@@ -319,7 +319,12 @@ describe('the macOS system python', () => {
     expect(runner.calls.map((c) => c.command)).toEqual(['/opt/homebrew/bin/python3']);
   });
 
-  describe('through the real locator', () => {
+  // The real locator reads the real filesystem, and it cannot yet be handed a fake one.
+  // A macOS PATH splits on ":", which cuts a Windows "C:\..." folder in two, and the stub
+  // would be named python3.exe there, so on a Windows host these cannot stand for macOS.
+  // They run on macOS and Linux. Making the locator's filesystem injectable would let
+  // them run everywhere.
+  describe.skipIf(process.platform === 'win32')('through the real locator', () => {
     async function locateWith(opts: { pathEntry: string; xcode: number; exists: boolean }) {
       const runner = runnerWith(opts.xcode);
       const os = buildOsInfo('darwin', { env: { PATH: opts.pathEntry }, homeDir: root });

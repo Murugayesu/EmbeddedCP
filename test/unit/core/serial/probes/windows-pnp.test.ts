@@ -278,6 +278,18 @@ describe('invoking PowerShell', () => {
     expect(powershellPath(buildOsInfo('win32', { env: {} }))).toContain('C:\\Windows');
   });
 
+  it('never builds a relative interpreter path from an empty or relative SystemRoot', () => {
+    for (const env of [{ SystemRoot: '' }, { SystemRoot: 'Windows' }, { SystemRoot: '\\Win' }]) {
+      expect(powershellPath(buildOsInfo('win32', { env }))).toBe(
+        'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+      );
+    }
+    const fallsThrough = buildOsInfo('win32', { env: { SystemRoot: '', windir: 'E:\\OS' } });
+    expect(powershellPath(fallsThrough)).toBe(
+      'E:\\OS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    );
+  });
+
   it('uses a script that needs no quoting on the Windows command line', () => {
     // Node escapes double quotes when it builds the command line and PowerShell
     // then reparses it. Single quotes throughout means neither can mangle it.

@@ -689,7 +689,11 @@ describe('serial_open telemetry flag', () => {
     plain.backend.latest().emit(CSV);
     withTelemetry.backend.latest().emit(CSV);
 
-    const strip = (r: unknown, id: string) => JSON.stringify(r).replaceAll(id, 'ID');
+    // Each session also stamps its own open time, and two opens can fall a millisecond apart.
+    const strip = (r: unknown, id: string) =>
+      JSON.stringify(r)
+        .replaceAll(id, 'ID')
+        .replace(/"at":\d+/g, '"at":0');
     const readA = plain.data<object>(await plain.call('serial_read', { sessionId: a }));
     const readB = withTelemetry.data<object>(
       await withTelemetry.call('serial_read', { sessionId: b }),

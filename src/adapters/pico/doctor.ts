@@ -13,7 +13,8 @@ import { check, summarize, timedCheck } from '../../core/diagnostics.js';
 import type { AdapterContext, DiscoveryReport } from '../types.js';
 import { installSteps, runtimeFor } from './runtime.js';
 import { PICOTOOL } from './specs.js';
-import { mountRemediation } from './volumes.js';
+import type { VolumeScan } from './volumes.js';
+import { didNotAnswer, mountRemediation, refusalText } from './volumes.js';
 
 export async function discoverPico(
   ctx: AdapterContext,
@@ -42,33 +43,9 @@ export async function picoDoctor(
   const checks: DoctorCheck[] = [];
 
   checks.push(
-    await timedCheck('pico-volumes', 'UF2 drives', async () => {
-      const scan = await runtime.scanVolumes();
-      const unmounted = scan.unmounted[0];
-      if (scan.volumes.length > 0) {
-        return {
-          status: 'ok',
-          summary: scan.volumes
-            .map((v) => `${v.path} (${v.board.chip ?? v.info.boardId ?? 'unidentified'})`)
-            .join(', '),
-        };
-      }
-      if (unmounted) {
-        return {
-          status: 'warn',
-          summary: 'A board is in BOOTSEL but its drive is not mounted.',
-          remediation: mountRemediation(unmounted),
-        };
-      }
-      return {
-        status: 'warn',
-        summary: 'No UF2 drive is attached.',
-        detail: `Looked in ${scan.searched.length} place(s).`,
-        remediation: [
-          'Hold BOOTSEL while plugging a Pico in, or double-tap reset on other boards.',
-        ],
-      };
-    }),
+    await timedCheck('pico-volumes', 'UF2 drives', async () =>
+      volumeCheck(await runtime.scanVolumes()),
+    ),
   );
 
   const tool = await runtime.picotool({ refresh });
@@ -142,4 +119,47 @@ export async function picoDoctor(
   );
 
   return { scope: 'pico', status: summarize(checks), checks };
+}
+
+/**
+ * What the UF2 drive check reports for one scan. Kept apart from the scan so every
+ * outcome can be tested from any host, including the Windows-only refusals.
+ */
+export function volumeCheck(scan: VolumeScan): Omit<DoctorCheck, 'id' | 'title' | 'durationMs'> {
+  if (scan.volumes.length > 0) {
+    return {
+      status: 'ok',
+      summary: scan.volumes
+        .map((v) => `${v.path} (${v.board.chip ?? v.info.boardId ?? 'unidentified'})`)
+        .join(', '),
+    };
+  }
+  const unmounted = scan.unmounted[0];
+  if (unmounted) {
+    return {
+      status: 'warn',
+      summary: 'A board is in BOOTSEL but its drive is not mounted.',
+      remediation: mountRemediation(unmounted),
+    };
+  }
+  // The doctor is the first thing a user runs, so a drive the FAT check refused must
+  // be named here rather than reported as no drive at all.
+  const refused = scan.skipped.filter((s) => !didNotAnswer(s));
+  if (refused.length > 0) {
+    return {
+      status: 'warn',
+      summary: `A UF2 drive was found but not used: ${refused.map((s) => s.path).join(', ')}.`,
+      detail: refused.map(refusalText).join('\n'),
+      remediation: [
+        'Check that the drive is the board itself, in BOOTSEL, and not a copy of its files.',
+        'picotool flashes a board in BOOTSEL without its drive; see the picotool check.',
+      ],
+    };
+  }
+  return {
+    status: 'warn',
+    summary: 'No UF2 drive is attached.',
+    detail: `Looked in ${scan.searched.length} place(s).`,
+    remediation: ['Hold BOOTSEL while plugging a Pico in, or double-tap reset on other boards.'],
+  };
 }

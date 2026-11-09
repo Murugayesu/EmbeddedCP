@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import type { BlockedDevice, PicotoolDevice } from '../parse.js';
 import type { SkippedRoot, UnmountedBoard } from '../volumes.js';
-import { mountRemediation } from '../volumes.js';
+import { didNotAnswer, mountRemediation, refusalText } from '../volumes.js';
 import type { PicoToolDeps } from './common.js';
 import { chipOfPort, describeFamilies, runningBoards } from './common.js';
 
@@ -166,10 +166,12 @@ function summarizeList(data: ListData): string {
     lines.push('No UF2 drive or Raspberry Pi board is attached.');
     lines.push('Hold BOOTSEL while plugging a Pico in to make it appear as a drive.');
   }
-  if (data.skippedDrives.length > 0) {
-    const paths = data.skippedDrives.map((s) => s.path).join(', ');
+  const slow = data.skippedDrives.filter(didNotAnswer);
+  if (slow.length > 0) {
+    const paths = slow.map((s) => s.path).join(', ');
     lines.push(`Skipped because they did not answer in time: ${paths}.`);
   }
+  lines.push(...data.skippedDrives.filter((d) => !didNotAnswer(d)).map(refusalText));
   lines.push(...data.notes);
   return lines.join('\n');
 }

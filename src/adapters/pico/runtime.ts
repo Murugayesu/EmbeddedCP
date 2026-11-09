@@ -15,6 +15,7 @@
 import { EmbeddedError, isEmbeddedError } from '../../core/errors.js';
 import type { RunResult } from '../../core/process/runner.js';
 import { displayCommand, markResolved } from '../../core/process/runner.js';
+import { powershellPath } from '../../core/serial/probes/windows-pnp.js';
 import type { LocatedTool } from '../../core/toolchain/locator.js';
 import type { AdapterContext } from '../types.js';
 import { infoArgv } from './argv.js';
@@ -35,6 +36,11 @@ export interface PicoPlatform {
   sleep: (ms: number) => Promise<void>;
   /** Extra places to treat as mount points. Empty outside tests. */
   extraRoots: readonly string[];
+  /**
+   * Replaces the Windows filesystem query. Absent outside tests, where it lets a
+   * temporary folder on an NTFS disk stand in for a FAT drive.
+   */
+  volumeFileSystem?: (root: string) => Promise<string | undefined>;
 }
 
 export function defaultPlatform(): PicoPlatform {
@@ -74,7 +80,7 @@ export class PicoRuntime {
       fs: platform.volumeFs,
       now: platform.now,
       mountTypes: () => this.macMountTypes(),
-      volumeFileSystem: (root) => this.windowsFileSystem(root),
+      volumeFileSystem: platform.volumeFileSystem ?? ((root) => windowsFileSystem(ctx, root)),
     });
   }
 
@@ -99,25 +105,6 @@ export class PicoRuntime {
       .run(markResolved('/sbin/mount'), [], { timeoutMs: 5000 })
       .catch(() => undefined);
     return result?.code === 0 ? parseMountOutput(result.stdout) : undefined;
-  }
-
-  /**
-   * `fsutil fsinfo volumeinfo D:` prints `File System Name : FAT32`. A constant system
-   * path, never an input. [R] The output shape is from Microsoft's documentation and
-   * memory of the tool; it has not been run here, and it may need no elevation.
-   */
-  private async windowsFileSystem(root: string): Promise<string | undefined> {
-    const drive = /^([A-Za-z]):/.exec(root)?.[1];
-    if (this.ctx.os.platform !== 'win32' || !drive) return undefined;
-    const system = this.ctx.os.env.SystemRoot ?? this.ctx.os.env.windir ?? 'C:\\Windows';
-    const result = await this.ctx.runner
-      .run(
-        markResolved(this.ctx.os.path.join(system, 'System32', 'fsutil.exe')),
-        ['fsinfo', 'volumeinfo', `${drive.toUpperCase()}:`],
-        { timeoutMs: 5000 },
-      )
-      .catch(() => undefined);
-    return result?.code === 0 ? parseFsutilFileSystem(result.stdout) : undefined;
   }
 
   scanVolumes(): Promise<VolumeScan> {
@@ -263,6 +250,75 @@ export function parseMountOutput(text: string): Map<string, string> {
   return types;
 }
 
-export function parseFsutilFileSystem(text: string): string | undefined {
-  return /^\s*File System Name\s*:\s*(\S+)\s*$/im.exec(text)?.[1];
+/**
+ * A cold PowerShell start alone can take seconds, far longer than a drive probe. The
+ * scanner's own limit on this answer is longer still, so the runner's timeout is what
+ * ends a slow PowerShell, and it ends the whole process tree.
+ */
+export const FILE_SYSTEM_QUERY_TIMEOUT_MS = 10_000;
+
+/**
+ * The filesystem of a Windows drive, as `Win32_LogicalDisk` names it: `FAT`, `FAT32`,
+ * `exFAT` or `NTFS`.
+ *
+ * Two earlier ways each left a group of users with no UF2 drive at all, because a
+ * drive whose filesystem cannot be read is refused:
+ * - `fsutil fsinfo volumeinfo` needs an administrator. A standard user gets "Error 5:
+ *   Access is denied."
+ * - .NET's `DriveInfo` needs no elevation, but PowerShell's Constrained Language Mode,
+ *   which WDAC and AppLocker impose on many managed school and office PCs, refuses to
+ *   create it.
+ *
+ * A CIM query is allowed in both. The filesystem name is not translated, so it reads the
+ * same in every display language. A network drive (`DriveType` 4) is filtered out and
+ * prints nothing, because a share reports whatever filesystem its server chooses to
+ * claim; [R] no network drive has been queried.
+ *
+ * The drive letter is the only variable in the script, and it has matched `^[A-Za-z]:`
+ * first. The script uses no double quotes, so nothing in it needs escaping when Node
+ * builds the Windows command line. `-ExecutionPolicy` is left out: it governs script
+ * files, and an inline command loads none.
+ *
+ * [R] for a FAT drive. Seen without elevation, both normally and in Constrained Language
+ * Mode: `NTFS` for the fixed C: drive, and nothing for an unused letter. No removable FAT
+ * drive has been read through it yet.
+ */
+export async function windowsFileSystem(
+  ctx: Pick<AdapterContext, 'os' | 'runner'> & Partial<Pick<AdapterContext, 'logger'>>,
+  root: string,
+): Promise<string | undefined> {
+  const drive = /^([A-Za-z]):/.exec(root)?.[1];
+  if (ctx.os.platform !== 'win32' || !drive) return undefined;
+  // Filtered by WMI itself, so only this drive is asked. Listing every drive first would
+  // wait on a disconnected network drive, the very hang the scanner is built around.
+  const script =
+    'Get-CimInstance -ClassName Win32_LogicalDisk ' +
+    `-Filter 'DeviceID=''${drive.toUpperCase()}:'' AND DriveType<>4' | ForEach-Object FileSystem`;
+  // A constant system path, never an input: SystemRoot as the host process received it.
+  const powershell = markResolved(powershellPath(ctx.os));
+  const result = await ctx.runner
+    .run(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {
+      timeoutMs: FILE_SYSTEM_QUERY_TIMEOUT_MS,
+    })
+    .catch((err: unknown) => {
+      ctx.logger?.debug('drive filesystem query did not run', { drive, error: String(err) });
+      return undefined;
+    });
+  if (result && result.code !== 0) {
+    ctx.logger?.debug('drive filesystem query failed', {
+      drive,
+      code: result.code,
+      stderr: result.stderr.slice(-300),
+    });
+  }
+  return result?.code === 0 ? parseFileSystemName(result.stdout) : undefined;
+}
+
+/**
+ * One short word, or nothing. A letter with no volume behind it exits 0 and prints
+ * nothing, so an empty answer has to mean "unknown" rather than an error.
+ */
+export function parseFileSystemName(text: string): string | undefined {
+  const name = text.trim();
+  return /^[A-Za-z0-9]{2,16}$/.test(name) ? name : undefined;
 }
