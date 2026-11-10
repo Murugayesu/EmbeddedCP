@@ -202,7 +202,10 @@ describe('the plan', () => {
 
   it('refuses a sketch outside the project roots before compiling', async () => {
     const h = harness({ compiles: [missing()] });
-    const { envelope } = await call(h, TOOL, { sketch: '/etc', fqbn: FQBN });
+    // A folder that exists on every OS, so the roots check is what refuses it. `/etc`
+    // does not exist on Windows, where it failed as not found instead.
+    const outside = path.dirname(root);
+    const { envelope } = await call(h, TOOL, { sketch: outside, fqbn: FQBN });
     expect(envelope.error?.code).toBe('PATH_NOT_ALLOWED');
     expect(argsMatching(h, 'compile')).toEqual([]);
   });

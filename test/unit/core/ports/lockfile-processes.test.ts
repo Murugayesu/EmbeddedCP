@@ -99,6 +99,8 @@ afterEach(async () => {
   for (const child of running) child.kill();
   running.clear();
   await fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  // The stall signal sits beside the lock directory, so that the lock code never sees it.
+  await fs.rm(`${dir}.go`, { force: true });
 });
 
 describe('two processes and one stale lock', () => {
@@ -109,15 +111,21 @@ describe('two processes and one stale lock', () => {
     'holds a newcomer back while a breaker stalls %s',
     async (_name, point) => {
       await leaveStaleLock();
+      const go = `${dir}.go`;
       const breaker = start({
         LOCK_STALL_POINT: point,
-        LOCK_STALL_MS: '2500',
-        LOCK_HOLD_MS: '2500',
+        LOCK_STALL_UNTIL: go,
+        LOCK_HOLD_MS: '200',
       });
       await untilSaid(breaker, 'paused');
 
+      // The breaker stays paused until the newcomer has made its whole attempt, so that
+      // attempt falls inside the stall however long a process takes to start. A fixed
+      // stall let a slow start arrive after the breaker had released, and win fairly.
       const newcomer = start();
-      await Promise.all([breaker.finished, newcomer.finished]);
+      await newcomer.finished;
+      await fs.writeFile(go, '');
+      await breaker.finished;
 
       // Without the breaker file the newcomer would take the lock and win here.
       expect(said(breaker, 'acquired')).toHaveLength(1);

@@ -37,8 +37,15 @@ export const PNP_QUERY_SCRIPT =
   'Select-Object Name, DeviceID, PNPClass, Status, ConfigManagerErrorCode, Service, Manufacturer); ' +
   'ConvertTo-Json -InputObject $devices -Compress -Depth 3';
 
+/**
+ * Only a full `C:\...` path counts as the Windows directory. An empty or relative
+ * SystemRoot would make this a relative path, which resolves against whatever directory
+ * the server was started in.
+ */
 export function powershellPath(os: OsInfo): string {
-  const root = os.env.SystemRoot ?? os.env.windir ?? 'C:\\Windows';
+  const root =
+    [os.env.SystemRoot, os.env.windir].find((dir) => dir && /^[A-Za-z]:\\/.test(dir)) ??
+    'C:\\Windows';
   return os.path.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 

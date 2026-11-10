@@ -22,7 +22,7 @@ import { describeFamily } from '../families.js';
 import type { PicotoolFailure } from '../parse.js';
 import type { PicoRuntime } from '../runtime.js';
 import type { Uf2Volume, VolumeScan } from '../volumes.js';
-import { mountRemediation, samePath } from '../volumes.js';
+import { didNotAnswer, mountRemediation, refusalText, samePath } from '../volumes.js';
 
 export interface PicoToolDeps {
   ctx: AdapterContext;
@@ -145,19 +145,24 @@ export function noVolume(scan: VolumeScan): EmbeddedError {
       },
     );
   }
-  const skipped = scan.skipped.map((s) => s.path);
+  const skipped = scan.skipped.filter(didNotAnswer).map((s) => s.path);
+  const refused = scan.skipped.filter((s) => !didNotAnswer(s));
+  const hints = [
+    ...(skipped.length > 0
+      ? [`These did not answer in time and were skipped: ${skipped.join(', ')}.`]
+      : []),
+    // Said plainly because this failure once read as "no board" for every user it hit.
+    ...refused.map(refusalText),
+  ];
   return new EmbeddedError('TARGET_NOT_FOUND', 'No UF2 drive is attached to this computer.', {
-    hint:
-      skipped.length > 0
-        ? `These did not answer in time and were skipped: ${skipped.join(', ')}.`
-        : undefined,
+    hint: hints.length > 0 ? hints.join(' ') : undefined,
     remediation: [
       'Hold BOOTSEL while plugging in the board, then release it; a drive named RPI-RP2 or RP2350 appears.',
       'If the firmware has USB serial, pico_reboot with mode bootsel does the same without the button.',
       'Adafruit and other UF2 bootloaders usually enter with a double-tap of reset.',
       'Use a data-capable cable: charge-only cables enumerate nothing.',
     ],
-    details: { searched: scan.searched.length, skipped },
+    details: { searched: scan.searched.length, skipped, refused },
     retryable: true,
   });
 }

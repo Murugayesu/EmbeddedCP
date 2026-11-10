@@ -120,17 +120,22 @@ export type CreateIo = Pick<typeof fs, 'mkdir' | 'open'>;
  * Creates a new file inside the roots and hands back an open handle to it.
  *
  * `resolveInsideRoots` proves a path at one moment, and a file is written at a
- * later one. O_EXCL stops a symlink at the final component, but a directory above
- * it can be swapped for a link in between, and the write then lands outside the
- * root. Node has no openat, so the path cannot be pinned while opening. Instead
- * the parent is resolved again after it is created, and once the file exists it
- * is proved to be inside the roots before any byte goes into it: the handle being
- * checked is the file itself, so what is checked is what gets written.
+ * later one. Anything already at the final name, a link included, is refused before
+ * the open. POSIX O_EXCL would refuse a link there anyway, but on Windows an exclusive
+ * open follows one, even a dangling one, and creates its target outside the roots.
  *
- * A swap can still leave a trace, never content: an empty directory from the
- * `mkdir`, or an empty file where the swap moved it to. That trace stays. Removing
- * it would be an unlink by path outside the roots, which someone able to swap the
- * directory once could swap again and aim at another file.
+ * That check and the open are still two steps, and a directory above the final name
+ * can be swapped for a link at any point. Node has no openat, so the path cannot be
+ * pinned while opening. Instead the parent is resolved again after it is created, and
+ * once the file exists it is proved to be inside the roots before any byte goes into
+ * it: the handle being checked is the file itself, so what is checked is what gets
+ * written.
+ *
+ * A race can therefore still leave a trace, never content: an empty directory from
+ * the `mkdir`, an empty file where a swap moved it to, or on Windows an empty file at
+ * the target of a link planted between the check and the open. That trace stays.
+ * Removing it would be an unlink by path outside the roots, which someone able to
+ * swap the directory once could swap again and aim at another file.
  *
  * Refuses an existing file with INVALID_ARGUMENT, whatever it is.
  */
@@ -146,15 +151,26 @@ export async function createInsideRoots(
   const parent = await resolveInsideRoots(path.dirname(target), roots, { label });
   const file = path.join(parent, path.basename(target));
 
+  const exists = () =>
+    new EmbeddedError('INVALID_ARGUMENT', `A file already exists at \`${file}\`.`, {
+      remediation: ['Choose a new filename; this never overwrites an existing file.'],
+      details: { argument: label, path: file },
+    });
+  if (
+    await fs.lstat(file).then(
+      () => true,
+      () => false,
+    )
+  ) {
+    throw exists();
+  }
+
   let handle: FileHandle;
   try {
     handle = await io.open(file, 'wx');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-    throw new EmbeddedError('INVALID_ARGUMENT', `A file already exists at \`${file}\`.`, {
-      remediation: ['Choose a new filename; this never overwrites an existing file.'],
-      details: { argument: label, path: file },
-    });
+    throw exists();
   }
   try {
     await proveInsideRoots(handle, file, roots, label);

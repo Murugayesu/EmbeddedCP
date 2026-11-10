@@ -164,10 +164,19 @@ describe('createInsideRoots', () => {
   it('keeps writing to the checked file when the path changes after it was checked', async () => {
     const target = path.join(root, 'sub', 'out.csv');
     const created = await createInsideRoots(target, [root], { label });
-    await swapSubForLink();
+    // Windows will not rename a folder while a file in it is open, so there the swap
+    // itself is refused, which is the same guarantee arrived at by the OS.
+    const swapped = await swapSubForLink().then(
+      () => true,
+      (err: unknown) => {
+        if (process.platform === 'win32' && code(err) === 'EPERM') return false;
+        throw err;
+      },
+    );
     await created.handle.writeFile('stays inside', 'utf8');
     await created.handle.close();
     expect(await fs.readdir(outside)).toEqual([]);
-    expect(await fs.readFile(path.join(root, 'sub-old', 'out.csv'), 'utf8')).toBe('stays inside');
+    const landed = path.join(root, swapped ? 'sub-old' : 'sub', 'out.csv');
+    expect(await fs.readFile(landed, 'utf8')).toBe('stays inside');
   });
 });

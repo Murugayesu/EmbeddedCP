@@ -12,8 +12,10 @@
  * There are four of those, shared with every other `fs` call in this server, so a
  * `Promise.race` timeout is not enough on its own: it frees the caller and leaves
  * the thread stuck. Probes therefore run on fewer workers than the pool has, a
- * drive that timed out is left alone until its old call returns, and the whole scan
- * has a deadline.
+ * drive that timed out is left alone until its old call returns, and no new probe
+ * starts after the scan's deadline. A probe already running can outlast it: on Windows
+ * a drive that shows an `INFO_UF2.TXT` then has its filesystem asked through
+ * PowerShell, which has a longer limit of its own.
  *
  * Headless Linux is the other trap. Nothing automounts there, so the board is
  * present and no volume exists. Reporting "no board" would be wrong; the device is
@@ -93,7 +95,39 @@ export interface Uf2Volume {
 
 export interface SkippedRoot {
   path: string;
-  reason: 'timed-out' | 'still-unresponsive' | 'scan-deadline';
+  /**
+   * The first three mean the drive did not answer. The last two are Windows drives that
+   * held an `INFO_UF2.TXT` and were refused by the FAT check; they are reported so that
+   * a blocked query never again looks like "no board attached".
+   */
+  reason: 'timed-out' | 'still-unresponsive' | 'scan-deadline' | 'filesystem-unknown' | 'not-fat';
+  /** For `not-fat`: what the drive said it was. */
+  fileSystem?: string;
+}
+
+/** Skips that mean the drive was slow, as opposed to refused. */
+export function didNotAnswer(skip: SkippedRoot): boolean {
+  return skip.reason !== 'filesystem-unknown' && skip.reason !== 'not-fat';
+}
+
+/**
+ * Why a drive holding `INFO_UF2.TXT` was not used, in one sentence. Shared by the flash
+ * error, `pico_list` and the doctor, so the same refusal never reads three ways.
+ */
+export function refusalText(skip: SkippedRoot): string {
+  if (skip.reason === 'not-fat') {
+    return (
+      `${skip.path} holds INFO_UF2.TXT but is ${skip.fileSystem ?? 'not FAT'}, so it is not a ` +
+      'bootloader drive and was not used.'
+    );
+  }
+  // "Unknown" covers a blocked or slow PowerShell, a network drive and an unformatted
+  // volume alike, so the sentence names what was missing rather than guessing why.
+  return (
+    `${skip.path} holds INFO_UF2.TXT, but Windows did not confirm a local FAT filesystem, ` +
+    'so it was not used. PowerShell may be blocked on this computer; picotool can flash ' +
+    'the board without the drive.'
+  );
 }
 
 /** A board that is attached but has no mounted volume. Only Linux can see this. */
@@ -127,9 +161,15 @@ export interface VolumeScannerOptions {
    * about what is on it (NTFS and network shares have symlinks too).
    */
   volumeFileSystem?: (root: string) => Promise<string | undefined>;
+  /**
+   * How long `volumeFileSystem` may take. Separate from the probe timeout because the
+   * Windows answer comes from starting PowerShell, which is slow to start cold.
+   */
+  fileSystemTimeoutMs?: number;
 }
 
 const WINDOWS_FAT = new Set(['FAT', 'FAT32', 'EXFAT']);
+const FILE_SYSTEM_TIMEOUT_MS = 12_000;
 
 class ProbeTimeout extends Error {}
 
@@ -151,6 +191,7 @@ export class VolumeScanner {
   private readonly deadlineMs: number;
   private readonly mountTypes: VolumeScannerOptions['mountTypes'];
   private readonly volumeFileSystem: VolumeScannerOptions['volumeFileSystem'];
+  private readonly fileSystemTimeoutMs: number;
   /** Probes that timed out and have not returned. Each one still occupies a pool thread. */
   private readonly stuck = new Map<string, Promise<unknown>>();
 
@@ -162,6 +203,7 @@ export class VolumeScanner {
     this.deadlineMs = options.deadlineMs ?? SCAN_DEADLINE_MS;
     this.mountTypes = options.mountTypes;
     this.volumeFileSystem = options.volumeFileSystem;
+    this.fileSystemTimeoutMs = options.fileSystemTimeoutMs ?? FILE_SYSTEM_TIMEOUT_MS;
   }
 
   async scan(extraRoots: readonly string[] = []): Promise<VolumeScan> {
@@ -185,6 +227,7 @@ export class VolumeScanner {
         }
         const outcome = await this.probe(root);
         if (outcome === 'timed-out') skipped.push({ path: root, reason: 'timed-out' });
+        else if (outcome && 'reason' in outcome) skipped.push(outcome);
         else if (outcome) volumes.push(outcome);
       }
     };
@@ -241,12 +284,18 @@ export class VolumeScanner {
     return ids;
   }
 
-  private async probe(root: string): Promise<Uf2Volume | undefined | 'timed-out'> {
+  private async probe(root: string): Promise<Uf2Volume | SkippedRoot | undefined | 'timed-out'> {
     const work = this.readInfo(root);
     try {
       const text = await withTimeout(work, this.probeTimeoutMs);
       if (text === undefined) return undefined;
-      if (this.os.platform === 'win32' && !(await this.isFatDrive(root))) return undefined;
+      if (this.os.platform === 'win32') {
+        const fileSystem = await this.driveFileSystem(root);
+        if (fileSystem === undefined) return { path: root, reason: 'filesystem-unknown' };
+        if (!WINDOWS_FAT.has(fileSystem.toUpperCase())) {
+          return { path: root, reason: 'not-fat', fileSystem };
+        }
+      }
       return toVolume(root, text, this.os);
     } catch (err) {
       if (!(err instanceof ProbeTimeout)) return undefined;
@@ -292,15 +341,15 @@ export class VolumeScanner {
     return children.filter((dir) => REMOVABLE_FILESYSTEMS.has(types.get(dir) ?? ''));
   }
 
-  private async isFatDrive(root: string): Promise<boolean> {
+  /** Undefined when there is no answer in time, which the caller treats as not FAT. */
+  private async driveFileSystem(root: string): Promise<string | undefined> {
     try {
-      const name = await withTimeout(
+      return await withTimeout(
         this.volumeFileSystem?.(root) ?? Promise.resolve(undefined),
-        this.probeTimeoutMs,
+        this.fileSystemTimeoutMs,
       );
-      return name !== undefined && WINDOWS_FAT.has(name.toUpperCase());
     } catch {
-      return false;
+      return undefined;
     }
   }
 

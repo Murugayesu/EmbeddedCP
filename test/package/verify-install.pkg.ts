@@ -53,11 +53,14 @@ describe('the doctor environment', () => {
   });
 
   it('keeps what Windows needs in order to start a process, and nothing else', () => {
-    const base = { SystemRoot: 'C:\\Windows', PATH: '/usr/bin', SECRET: 'x' };
+    const base = { SystemRoot: 'C:\\Windows', PATH: '/usr/bin', TEMP: '/real/tmp', SECRET: 'x' };
     const env = doctorEnv('/empty', base);
     expect(env.SystemRoot).toBe('C:\\Windows');
-    expect(env.PATH).toBeUndefined();
     expect(env.SECRET).toBeUndefined();
+    // Set, not left out: Windows would copy the parent's into a gap.
+    expect(env.PATH).toBe('/empty');
+    expect(env.TEMP).toBe('/empty');
+    expect(env.TMP).toBe('/empty');
   });
 });
 
@@ -72,7 +75,9 @@ describe('running the doctor', () => {
 
     expect(seen.HOME).toBe(work);
     expect(seen.ARDUINO_CLI_PATH).toBe('embedded-mcp-no-such-tool');
-    expect(seen.PATH).toBeUndefined();
+    // The child's own view, after Windows has filled in what it copies from a parent.
+    expect(seen.PATH).toBe(work);
+    expect(seen.TEMP).toBe(work);
     expect(seen.ARDUINO_DIRECTORIES_DATA).toBeUndefined();
     expect(seen.IDF_TOOLS_PATH).toBeUndefined();
   });

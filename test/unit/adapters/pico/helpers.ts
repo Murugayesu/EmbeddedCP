@@ -322,6 +322,9 @@ export function createHarness(options: HarnessOptions): Harness {
       await options.onSleep?.();
     },
     extraRoots: options.mounts ?? [],
+    // The mounts are temporary folders on the host's own disk. On a Windows host that disk
+    // is NTFS, and the scanner accepts only FAT, so this stands in for a board's drive.
+    volumeFileSystem: async () => 'FAT',
   };
 
   const fake = createFakeServer();

@@ -7,8 +7,18 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseFsutilFileSystem, parseMountOutput } from '../../../../src/adapters/pico/runtime.js';
-import type { VolumeFs, VolumeScannerOptions } from '../../../../src/adapters/pico/volumes.js';
+import { volumeCheck } from '../../../../src/adapters/pico/doctor.js';
+import {
+  parseFileSystemName,
+  parseMountOutput,
+  windowsFileSystem,
+} from '../../../../src/adapters/pico/runtime.js';
+import { noVolume } from '../../../../src/adapters/pico/tools/common.js';
+import type {
+  VolumeFs,
+  VolumeScan,
+  VolumeScannerOptions,
+} from '../../../../src/adapters/pico/volumes.js';
 import {
   mountRemediation,
   parseProcMounts,
@@ -17,6 +27,7 @@ import {
 } from '../../../../src/adapters/pico/volumes.js';
 import type { PlatformId } from '../../../../src/core/os/platform.js';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
+import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 import { RP2040_INFO, RP2350_INFO } from './helpers.js';
 
 const absent = () => Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
@@ -97,6 +108,7 @@ describe('Windows', () => {
       const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
       const scan = await scanner('win32', fs, {}, { volumeFileSystem: async () => type }).scan();
       expect(scan.volumes).toEqual([]);
+      expect(scan.skipped).toEqual([{ path: 'H:\\', reason: 'not-fat', fileSystem: type }]);
     },
   );
 
@@ -112,16 +124,59 @@ describe('Windows', () => {
       async () => undefined,
       async () => Promise.reject(new Error('x')),
     ]) {
-      expect((await scanner('win32', fs, {}, { volumeFileSystem }).scan()).volumes).toEqual([]);
+      const scan = await scanner('win32', fs, {}, { volumeFileSystem }).scan();
+      expect(scan.volumes).toEqual([]);
+      // Refused out loud: a blocked query must not read as "no board attached".
+      expect(scan.skipped).toEqual([{ path: 'H:\\', reason: 'filesystem-unknown' }]);
     }
   });
 
-  it('parses fsutil output', () => {
-    const read = (name: string) =>
-      readFileSync(new URL(`../../../fixtures/fsutil/${name}`, import.meta.url), 'utf8');
-    expect(parseFsutilFileSystem(read('volumeinfo-fat.synthetic.txt'))).toBe('FAT');
-    expect(parseFsutilFileSystem(read('volumeinfo-ntfs.synthetic.txt'))).toBe('NTFS');
-    expect(parseFsutilFileSystem('')).toBeUndefined();
+  it('says why a refused drive was not used, apart from the slow ones', () => {
+    const error = noVolume({
+      volumes: [],
+      unmounted: [],
+      searched: ['E:\\', 'F:\\', 'G:\\'],
+      skipped: [
+        { path: 'E:\\', reason: 'filesystem-unknown' },
+        { path: 'F:\\', reason: 'not-fat', fileSystem: 'NTFS' },
+        { path: 'G:\\', reason: 'timed-out' },
+      ],
+    });
+    expect(error.hint).toContain('did not answer in time and were skipped: G:\\.');
+    expect(error.hint).toContain('E:\\ holds INFO_UF2.TXT, but Windows did not confirm');
+    expect(error.hint).toContain('PowerShell may be blocked');
+    expect(error.hint).toContain('F:\\ holds INFO_UF2.TXT but is NTFS');
+    expect(error.hint).not.toContain('skipped: E:');
+  });
+
+  it('has the doctor name a refused drive, where it used to report none', () => {
+    const scan = (skipped: VolumeScan['skipped']): VolumeScan => ({
+      volumes: [],
+      unmounted: [],
+      searched: ['E:\\'],
+      skipped,
+    });
+    const refused = volumeCheck(scan([{ path: 'E:\\', reason: 'filesystem-unknown' }]));
+    expect(refused.status).toBe('warn');
+    expect(refused.summary).toBe('A UF2 drive was found but not used: E:\\.');
+    expect(refused.detail).toContain('did not confirm a local FAT filesystem');
+    // A drive that was merely slow is still "none attached", with the BOOTSEL advice.
+    const slow = volumeCheck(scan([{ path: 'E:\\', reason: 'timed-out' }]));
+    expect(slow.summary).toBe('No UF2 drive is attached.');
+  });
+
+  it('waits longer for the filesystem answer than for a drive probe', async () => {
+    const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+    const slow = () => new Promise<string>((resolve) => setTimeout(() => resolve('FAT'), 60));
+    const scan = await scanner('win32', fs, {}, { probeTimeoutMs: 20, volumeFileSystem: slow });
+    expect((await scan.scan()).volumes.map((v) => v.path)).toEqual(['H:\\']);
+  });
+
+  it('accepts no drive when the filesystem answer never comes', async () => {
+    const fs = memoryFs({ files: { 'H:\\INFO_UF2.TXT': RP2040_INFO } });
+    const never = () => new Promise<string>(() => {});
+    const options = { fileSystemTimeoutMs: 20, volumeFileSystem: never };
+    expect((await scanner('win32', fs, {}, options).scan()).volumes).toEqual([]);
   });
 
   it('does not hang on a drive that never answers, and still finds the board', async () => {
@@ -399,5 +454,57 @@ describe('samePath', () => {
     const linux = buildOsInfo('linux');
     expect(samePath('/mnt/PICO', '/mnt/pico', linux)).toBe(false);
     expect(samePath('/mnt/pico/', '/mnt/pico', linux)).toBe(true);
+  });
+});
+
+describe('the Windows filesystem query', () => {
+  const windows = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });
+  const capture = (name: string) =>
+    readFileSync(
+      new URL(`../../../fixtures/powershell/5.1/win32/${name}`, import.meta.url),
+      'utf8',
+    );
+
+  it('reads the one word the query prints, and treats anything else as unknown', () => {
+    expect(parseFileSystemName(capture('filesystem-c-ntfs.txt'))).toBe('NTFS');
+    expect(parseFileSystemName(capture('filesystem-c-ntfs-constrained.txt'))).toBe('NTFS');
+    expect(parseFileSystemName(capture('filesystem-fat32.synthetic.txt'))).toBe('FAT32');
+    expect(parseFileSystemName(capture('filesystem-no-volume.txt'))).toBeUndefined();
+    expect(parseFileSystemName('Cannot create type. Only core types are supported')).toBe(
+      undefined,
+    );
+  });
+
+  it('asks about the drive letter alone, through the system PowerShell', async () => {
+    const runner = new FakeProcessRunner()
+      .on('powershell.exe')
+      .reply({ stdout: capture('filesystem-fat32.synthetic.txt') });
+    expect(await windowsFileSystem({ os: windows, runner }, 'e:\\')).toBe('FAT32');
+    expect(runner.calls.map((c) => c.command)).toEqual([
+      'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    ]);
+    const script = runner.calls[0]?.args.at(-1) ?? '';
+    // Filtered by WMI, so a hung network drive elsewhere is never asked.
+    expect(script).toContain("-Filter 'DeviceID=''E:''");
+    expect(script).not.toContain('Where-Object');
+    // Network drives report whatever their server claims, so they are filtered out.
+    expect(script).toContain('DriveType<>4');
+    // Double quotes would be escaped on the way through the Windows command line.
+    expect(script).not.toContain('"');
+    expect(runner.calls[0]?.args).not.toContain('-ExecutionPolicy');
+  });
+
+  it('starts nothing for a root that is not a drive letter, or off Windows', async () => {
+    const runner = new FakeProcessRunner();
+    expect(await windowsFileSystem({ os: windows, runner }, '\\\\server\\share\\')).toBeUndefined();
+    expect(await windowsFileSystem({ os: buildOsInfo('linux'), runner }, 'E:\\')).toBeUndefined();
+    expect(runner.calls).toEqual([]);
+  });
+
+  it('answers unknown when PowerShell fails or prints nothing, so no drive is accepted', async () => {
+    for (const reply of [{ code: 1, stderr: 'Access is denied.' }, { stdout: '' }]) {
+      const runner = new FakeProcessRunner().on('powershell.exe').reply(reply);
+      expect(await windowsFileSystem({ os: windows, runner }, 'E:\\')).toBeUndefined();
+    }
   });
 });

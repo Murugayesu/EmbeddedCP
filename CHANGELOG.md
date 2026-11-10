@@ -89,8 +89,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   makes the whole table untrusted, so no volume is accepted.
 - Pico on Windows: `O_NOFOLLOW` does not exist there, so the symlink guard on `NEW.UF2` did
   nothing. The destination is now `lstat`ed and a symlink refused on every platform, and a
-  Windows drive only counts as a UF2 volume if `fsutil fsinfo volumeinfo` reports FAT, FAT32
-  or exFAT (not run on a real drive).
+  Windows drive only counts as a UF2 volume if `Win32_LogicalDisk` reports FAT, FAT32 or exFAT
+  and it is not a network drive. The query works for a standard user and in PowerShell's
+  Constrained Language Mode, which managed PCs often enforce; `fsutil`, tried first, works only
+  for an administrator, and .NET's `DriveInfo` not at all under that mode. A UF2 drive refused by
+  this check is now named, with the reason, by `pico_flash`, `pico_list` and the doctor, instead
+  of reading as "no UF2 drive". Not yet run against a real UF2 drive.
 - Raspberry Pi: `rpi_deploy` passed file names with control characters to scp, whose
   non-SFTP fallback hands them to a remote shell. Such names are refused before any command is
   built.

@@ -35,11 +35,26 @@ function fail(message) {
  * and whatever a developer has installed says nothing about that. Finding it
  * would make the result depend on the machine, and would run each tool's version
  * probe, esptool's included, beside a board someone may be using. So the search
- * has no PATH, an empty home directory, and a path that does not exist for each
- * tool, which the locator treats as a hard stop before its fixed install locations.
+ * has an empty home directory, a path that does not exist for each tool, which the
+ * locator treats as a hard stop before its fixed install locations, and a PATH that
+ * names only that empty directory.
+ *
+ * PATH and the temp variables are set rather than left out because on Windows libuv
+ * copies PATH, TEMP and a few others from the parent into any environment that lacks
+ * them, so leaving PATH out handed the child the developer's whole PATH. An empty
+ * string would not do instead: on POSIX an empty PATH entry means the current
+ * directory.
  */
 export function doctorEnv(home, base = process.env) {
-  const env = { HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home };
+  const env = {
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: home,
+    LOCALAPPDATA: home,
+    PATH: home,
+    TEMP: home,
+    TMP: home,
+  };
   for (const name of WINDOWS_ESSENTIALS) {
     if (base[name] !== undefined) env[name] = base[name];
   }

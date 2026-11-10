@@ -50,6 +50,27 @@ const links: Record<string, string> = {
 };
 const realpath = async (p: string) => links[p] ?? p;
 
+/**
+ * NTFS keeps no POSIX mode bits, and Node reports every folder there as 0666, which the
+ * private-folder check rightly refuses. When a Windows host stands in for Linux, a temp
+ * folder is reported as the 0700 that mkdtemp creates on POSIX. Elsewhere the real mode
+ * is what gets checked.
+ */
+const privateOnWindowsHost: Partial<ConstructorParameters<typeof PortLockFiles>[0]> =
+  process.platform === 'win32'
+    ? {
+        lstat: async (p: string) => {
+          const s = await fs.lstat(p);
+          return {
+            uid: s.uid,
+            mode: (s.mode & ~0o777) | 0o700,
+            isDirectory: () => s.isDirectory(),
+            isSymbolicLink: () => s.isSymbolicLink(),
+          };
+        },
+      }
+    : {};
+
 function makeLocks(
   dir: string,
   extra: Partial<ConstructorParameters<typeof PortLockFiles>[0]> = {},
@@ -322,7 +343,7 @@ describe('a directory that cannot be written', () => {
   it('moves to the private runtime directory when there is one', async () => {
     const runtime = await makeDir();
     const os = buildOsInfo('linux', { env: { XDG_RUNTIME_DIR: runtime } });
-    const locks = makeLocks(await unusableDir(), { os });
+    const locks = makeLocks(await unusableDir(), { os, ...privateOnWindowsHost });
     const lock = await locks.acquire('dev:ttyusb0', 'flash');
     expect(lock.path.startsWith(runtime)).toBe(true);
     await expect(fs.readFile(lock.path, 'utf8')).resolves.toContain('"flash"');
@@ -602,9 +623,11 @@ describe('choosing the directory before the breaker', () => {
     const warn = vi.fn();
     const os = buildOsInfo('linux', { env: { XDG_RUNTIME_DIR: runtime } });
     let during: string[] = [];
-    const fallback = path.join(runtime, 'embedded-mcp', 'locks');
+    // Built the way the simulated Linux builds it, whatever the host's separator.
+    const fallback = os.path.join(runtime, 'embedded-mcp', 'locks');
     const locks = makeLocks(primary, {
       os,
+      ...privateOnWindowsHost,
       logger: { ...silentLogger(), warn, child: () => silentLogger() } as never,
       isAlive: () => false,
       pauseAt: async () => {
@@ -618,7 +641,7 @@ describe('choosing the directory before the breaker', () => {
 
     const lock = await locks.acquire(key, 'flash');
 
-    expect(path.dirname(lock.path)).toBe(fallback);
+    expect(os.path.dirname(lock.path)).toBe(fallback);
     expect(during.filter((name) => name.endsWith('.break'))).toHaveLength(1);
     expect(await fs.readdir(primary)).toEqual([]);
     expect(warn).toHaveBeenCalledWith('port lock directory is not usable', expect.anything());
