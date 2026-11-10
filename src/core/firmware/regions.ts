@@ -53,35 +53,64 @@ function baseName(file: string): string {
   return file.split(/[\\/]/).pop() ?? file;
 }
 
-function isHexDigits(bytes: Uint8Array, from: number): boolean {
-  if (bytes.length < SNIFF_BYTES) return false;
-  for (let i = from; i < SNIFF_BYTES; i++) {
-    if (!/[0-9A-Fa-f]/.test(String.fromCharCode(bytes[i] ?? 0))) return false;
-  }
-  return true;
-}
+const char = (bytes: Uint8Array, at: number) => String.fromCharCode(bytes[at] ?? 0);
+const isHex = (bytes: Uint8Array, at: number) => /^[0-9A-Fa-f]$/.test(char(bytes, at));
 
-/** What the first bytes say, using the same tests OpenOCD applies. */
+/**
+ * What the first bytes say, by OpenOCD's own autodetection in `image.c`, test for test:
+ * `:`, six hex digits, `0` and a record type from 0 to 5 is Intel HEX; `S`, a digit from
+ * 0 to 8 and two more hex digits is S-records. [R] from OpenOCD's source, not run.
+ *
+ * A test looser or stricter than OpenOCD's is not a matter of taste. When this one
+ * called a file raw and OpenOCD called it records, OpenOCD wrote addresses the guard had
+ * never seen: a `.bin` starting `S001FE` then an S3 record reached nRF52 UICR.
+ */
 export function sniffFirmware(bytes: Uint8Array): FirmwareKind | undefined {
   if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) {
     return 'elf';
   }
-  if (bytes[0] === 0x3a && isHexDigits(bytes, 1)) return 'ihex';
-  const type = bytes[1] ?? 0;
-  if (bytes[0] === 0x53 && type >= 0x30 && type <= 0x39 && isHexDigits(bytes, 2)) return 'srec';
+  // OpenOCD reads nine bytes and refuses a shorter file outright.
+  if (bytes.length < SNIFF_BYTES) return undefined;
+  const at = (i: number) => char(bytes, i);
+  const hexAt = (...positions: number[]) => positions.every((i) => isHex(bytes, i));
+  if (at(0) === ':' && hexAt(1, 2, 3, 4, 5, 6) && at(7) === '0' && at(8) >= '0' && at(8) <= '5') {
+    return 'ihex';
+  }
+  if (at(0) === 'S' && hexAt(1, 2, 3) && at(1) >= '0' && at(1) <= '8') return 'srec';
   return undefined;
 }
 
+/**
+ * The name and the content must agree, in both directions. Some programmers go by the
+ * name and OpenOCD goes by the content, so a disagreement means the guard and the tool
+ * would read different addresses:
+ * - A raw binary may not start like any other format. It is refused even on a first
+ *   `S` or `:`, a margin beyond OpenOCD's exact test, because a raw image has no reason
+ *   to start with either.
+ * - A record or ELF file must start like one, or OpenOCD would write it as raw bytes.
+ */
 function assertContent(bytes: Uint8Array, kind: FirmwareKind, label: string): void {
   const found = sniffFirmware(bytes);
-  if (found === undefined || found === kind) return;
+  if (found === kind) return;
+  const startsLikeRecords = bytes[0] === 0x53 || bytes[0] === 0x3a;
+  if (kind === 'bin' && found === undefined && !startsLikeRecords) return;
+
+  const holds =
+    found !== undefined
+      ? KIND_NAMES[found]
+      : kind === 'bin'
+        ? 'text that starts like a record file'
+        : 'no recognisable header, so OpenOCD would write it as raw bytes';
   throw new EmbeddedError(
     'ARTIFACT_INVALID',
-    `${label} is named as ${KIND_NAMES[kind]}, but it holds ${KIND_NAMES[found]}.`,
+    `${label} is named as ${KIND_NAMES[kind]}, but it holds ${holds}.`,
     {
       hint: 'Some programmers go by the content and some by the name, so the addresses it would write depend on the tool.',
-      remediation: ['Give the file the extension that matches what it holds.'],
-      details: { file: label, named: kind, found },
+      remediation: [
+        'Give the file the extension that matches what it holds.',
+        'A record file must start with its first record: no blank line, comment or byte-order mark before it.',
+      ],
+      details: { file: label, named: kind, found: found ?? 'unrecognised' },
     },
   );
 }

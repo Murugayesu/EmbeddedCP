@@ -9,7 +9,7 @@ import { isEmbeddedError } from '../../../../src/core/errors.js';
 import { findProtectedWrites } from '../../../../src/core/firmware/guard.js';
 import type { FlashTarget } from '../../../../src/core/firmware/protected.js';
 import { protectedRegions, targetFromNames } from '../../../../src/core/firmware/protected.js';
-import { regionsFromBytes } from '../../../../src/core/firmware/regions.js';
+import { regionsFromBytes, sniffFirmware } from '../../../../src/core/firmware/regions.js';
 import {
   buildElf,
   HEX_EOF,
@@ -47,6 +47,56 @@ function refusal(fn: () => unknown): string {
 
 const refused = (bytes: Uint8Array, ext: string) =>
   refusal(() => regionsFromBytes(bytes, ext, 'test'));
+
+/** CPU milliseconds this thread spent in `work`, or wall milliseconds where Node cannot say. */
+function elapsedOnThisThread(work: () => void): number {
+  const perThread = (process as { threadCpuUsage?: (since?: NodeJS.CpuUsage) => NodeJS.CpuUsage })
+    .threadCpuUsage;
+  if (perThread === undefined) {
+    const started = performance.now();
+    work();
+    return performance.now() - started;
+  }
+  const started = perThread();
+  work();
+  const spent = perThread(started);
+  return (spent.user + spent.system) / 1000;
+}
+
+describe('a name and content that the readers would take differently', () => {
+  const text = (s: string) => new TextEncoder().encode(s);
+  /** The shortest valid S0 record, then an S3 record writing nRF52 UICR at 0x10001208. */
+  const UICR_SREC = 'S001FE\nS30910001208FFFFFF00D6\nS70500000000FA\n';
+
+  it('refuses a .bin holding S-records that OpenOCD would take as S-records', () => {
+    expect(refused(text(UICR_SREC), '.bin')).toBe('ARTIFACT_INVALID');
+  });
+
+  it('refuses a .bin starting with S or a colon, even short of a full record', () => {
+    expect(refused(text('S9x-not-quite-a-record'), '.bin')).toBe('ARTIFACT_INVALID');
+    expect(refused(text(':not a record either'), '.bin')).toBe('ARTIFACT_INVALID');
+  });
+
+  it('refuses a .hex that OpenOCD would write as raw bytes, such as one with a blank first line', () => {
+    expect(refused(text('\n:00000001FF\n'), '.hex')).toBe('ARTIFACT_INVALID');
+    expect(refused(text('﻿:00000001FF\n'), '.hex')).toBe('ARTIFACT_INVALID');
+  });
+
+  it('classifies the first bytes exactly as OpenOCD does', () => {
+    expect(sniffFirmware(text(UICR_SREC))).toBe('srec');
+    expect(sniffFirmware(text(':020000040800F2\n'))).toBe('ihex');
+    // Record type 06 is not one OpenOCD recognises, so it reads such a file as raw bytes.
+    expect(sniffFirmware(text(':0000000600FA\n'))).toBeUndefined();
+    // S9 is outside OpenOCD's S0 to S8, and fewer than nine bytes is no image at all.
+    expect(sniffFirmware(text('S9030000FC\n'))).toBeUndefined();
+    expect(sniffFirmware(text('S0030000'))).toBeUndefined();
+  });
+
+  it('still accepts a raw image that starts like one', () => {
+    const vectors = new Uint8Array([0x00, 0x10, 0x00, 0x20, 0xc1, 0x01, 0x00, 0x08, 0, 0]);
+    expect(refused(vectors, '.bin')).toBe('no error');
+  });
+});
 
 describe('ELF headers whose size the readers disagree on', () => {
   /**
@@ -407,13 +457,14 @@ describe('the cost of reading an ELF is bounded', () => {
       view.setUint32(header + 4, 0, true);
       view.setUint32(header + 16, file.length, true);
     }
-    // CPU time rather than wall time: the read is synchronous, so this measures its cost
-    // and not the machine's load. Alone it takes about half a second; the full suite on a
-    // busy Windows laptop pushed the wall clock past three. It counts the whole process,
-    // garbage collection included, which under vitest's default `forks` pool is this file.
-    const started = process.cpuUsage();
-    expect(refused(file, '.elf')).toBe('no error');
-    const spent = process.cpuUsage(started);
-    expect((spent.user + spent.system) / 1000).toBeLessThan(2000);
+    // This thread's CPU time, where Node can measure it: the read is synchronous, so that
+    // is its cost and not the machine's load. Wall time failed on a busy Windows laptop,
+    // and the whole process's CPU time failed too: vitest runs files in worker threads,
+    // and V8's own collector and compiler threads count there, over 2.5 s for a read of
+    // about half a second. Node 22 may lack the per-thread call, so it keeps wall time.
+    const spentMs = elapsedOnThisThread(() => {
+      expect(refused(file, '.elf')).toBe('no error');
+    });
+    expect(spentMs).toBeLessThan(2000);
   });
 });
