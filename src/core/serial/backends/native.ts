@@ -127,10 +127,17 @@ export class NativeSerialBackend implements SerialBackend {
     if (opened) throw await this.describeOpenFailure(opened, port, os);
 
     if (options.dtr !== undefined || options.rts !== undefined) {
-      const signals: { dtr?: boolean; rts?: boolean } = {};
-      if (options.dtr !== undefined) signals.dtr = options.dtr;
-      if (options.rts !== undefined) signals.rts = options.rts;
-      await setSignals(native, signals);
+      // serialport fills a line left out of set() with "asserted", so both are always
+      // given here. dtr:false asks for no auto-reset, and on the two-transistor circuit
+      // of most ESP32 boards that needs RTS low too: DTR low with RTS high holds EN low,
+      // which kept the chip in reset for the whole session while the result said no
+      // reset was likely. A line the caller names is used as given.
+      // [R] Whether a POSIX tty open raises DTR before this runs, which would still
+      // reset an UNO, has not been checked on hardware.
+      await setSignals(native, {
+        dtr: options.dtr ?? true,
+        rts: options.rts ?? options.dtr !== false,
+      });
     }
 
     // The OS keeps receiving while nobody reads, so a board that was printing

@@ -166,6 +166,23 @@ describe('NativeSerialBackend.open', () => {
     expect(port().calls).toEqual(['open', 'set:{"dtr":true,"rts":false}', 'flush']);
   });
 
+  it('lowers RTS with DTR, because serialport would otherwise raise it and hold an ESP32 in reset', async () => {
+    await backend().open('COM22', { baud: 115_200, dtr: false });
+    expect(port().calls).toEqual(['open', 'set:{"dtr":false,"rts":false}', 'flush']);
+  });
+
+  it('always sets both lines, using a named one as given', async () => {
+    const cases: Array<[{ dtr?: boolean; rts?: boolean }, string]> = [
+      [{ dtr: true }, 'set:{"dtr":true,"rts":true}'],
+      [{ rts: false }, 'set:{"dtr":true,"rts":false}'],
+      [{ dtr: false, rts: true }, 'set:{"dtr":false,"rts":true}'],
+    ];
+    for (const [lines, expected] of cases) {
+      await backend().open('COM22', { baud: 115_200, ...lines });
+      expect(port().calls).toContain(expected);
+    }
+  });
+
   it('clears the receive buffer even when no control lines are requested', async () => {
     await backend().open('COM22', { baud: 115_200 });
     expect(port().calls).toEqual(['open', 'flush']);
