@@ -48,8 +48,14 @@ interface Layout {
   shentsize: number;
   shnum: number;
   shstrndx: number;
-  minPhent: number;
-  minShent: number;
+  /**
+   * The one program and section header size the format defines. OpenOCD ignores
+   * `e_phentsize` and steps by its own struct size, so a file declaring any other size
+   * shows this reader one set of segments and OpenOCD another. Only the standard size
+   * is accepted.
+   */
+  phent: number;
+  shent: number;
   ph: { offset: number; vaddr: number; paddr: number; filesz: number };
   sh: { flags: number; addr: number; offset: number; size: number };
 }
@@ -64,8 +70,8 @@ const ELF32: Layout = {
   shentsize: 46,
   shnum: 48,
   shstrndx: 50,
-  minPhent: 32,
-  minShent: 40,
+  phent: 32,
+  shent: 40,
   ph: { offset: 4, vaddr: 8, paddr: 12, filesz: 16 },
   sh: { flags: 8, addr: 12, offset: 16, size: 20 },
 };
@@ -80,8 +86,8 @@ const ELF64: Layout = {
   shentsize: 58,
   shnum: 60,
   shstrndx: 62,
-  minPhent: 56,
-  minShent: 64,
+  phent: 56,
+  shent: 64,
   ph: { offset: 8, vaddr: 16, paddr: 24, filesz: 32 },
   sh: { flags: 8, addr: 16, offset: 24, size: 32 },
 };
@@ -171,8 +177,8 @@ function readLoads(reader: Reader, layout: Layout): Load[] {
   if (count > MAX_PROGRAM_HEADERS) {
     throw malformed(reader.label, `has ${count} program headers, more than any firmware`);
   }
-  if (count > 0 && entry < layout.minPhent) {
-    throw malformed(reader.label, 'has program headers that are too small');
+  if (count > 0 && entry !== layout.phent) {
+    throw malformed(reader.label, `has ${entry}-byte program headers, not ${layout.phent}`);
   }
   if (!reader.holds(phoff, BigInt(count) * BigInt(entry))) {
     throw malformed(reader.label, 'is truncated: its program headers run past the end');
@@ -224,7 +230,9 @@ function readSections(reader: Reader, layout: Layout): Section[] {
   if (count > MAX_SECTION_HEADERS) {
     throw malformed(reader.label, `has ${count} section headers, more than any firmware`);
   }
-  if (entry < layout.minShent) throw malformed(reader.label, 'has section headers too small');
+  if (entry !== layout.shent) {
+    throw malformed(reader.label, `has ${entry}-byte section headers, not ${layout.shent}`);
+  }
   if (!reader.holds(shoff, BigInt(count) * BigInt(entry))) {
     throw malformed(reader.label, 'is truncated: its section headers run past the end');
   }

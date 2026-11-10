@@ -48,6 +48,48 @@ function refusal(fn: () => unknown): string {
 const refused = (bytes: Uint8Array, ext: string) =>
   refusal(() => regionsFromBytes(bytes, ext, 'test'));
 
+describe('ELF headers whose size the readers disagree on', () => {
+  /**
+   * Declares 64-byte program headers. A reader that steps by e_phentsize sees a load of
+   * 16 harmless bytes at 0 and a PT_PHDR; OpenOCD steps by sizeof(Elf32_Phdr), 32, and
+   * finds a second PT_LOAD that writes nRF52 UICR, where APPROTECT lives.
+   */
+  function steppedElf(phentsize: number): Uint8Array {
+    const bytes = new Uint8Array(196);
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1]);
+    view.setUint16(16, 2, true);
+    view.setUint16(18, 40, true);
+    view.setUint32(20, 1, true);
+    view.setUint32(28, 52, true);
+    view.setUint16(40, 52, true);
+    view.setUint16(42, phentsize, true);
+    view.setUint16(44, 2, true);
+    view.setUint16(46, 40, true);
+    const load = (at: number, paddr: number, filesz: number) => {
+      view.setUint32(at, 1, true);
+      view.setUint32(at + 4, 180, true);
+      view.setUint32(at + 8, paddr, true);
+      view.setUint32(at + 12, paddr, true);
+      view.setUint32(at + 16, filesz, true);
+      view.setUint32(at + 20, filesz, true);
+    };
+    load(52, 0, 16);
+    load(52 + 32, 0x1000_1208, 4);
+    view.setUint32(52 + 64, 6, true);
+    return bytes;
+  }
+
+  it('refuses headers declared larger than the format, which hid a UICR write', () => {
+    expect(refused(steppedElf(64), '.elf')).toBe('ARTIFACT_INVALID');
+  });
+
+  it('still reads the same file with standard headers, and sees the UICR write in it', () => {
+    expect(refused(steppedElf(32), '.elf')).toBe('no error');
+    expect(hitsIn(steppedElf(32), '.elf', NORDIC).length).toBeGreaterThan(0);
+  });
+});
+
 describe('Intel HEX whose addresses depend on the reader', () => {
   it('refuses the APPROTECT file: a carry past 64 KiB that OpenOCD follows', () => {
     const file = hexFile(

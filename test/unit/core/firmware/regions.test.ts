@@ -302,11 +302,13 @@ describe('a malformed ELF', () => {
     ['a phoff past the end', put32(elf32, 28, 0xffff_fff0)],
     ['a table that runs past the end', put16(elf32, 44, 0x7fff)],
     ['program headers too small to be real', put16(elf32, 42, 8)],
+    ['program headers larger than the format defines', put16(elf32, 42, 33)],
     ['the extended segment count', put16(elf32, 44, 0xffff)],
     ['a p_filesz past the end', put32(elf32, P_FILESZ, 0x7fff_ffff)],
     ['a p_offset past the end', put32(elf32, P_OFFSET, 0xffff_ff00)],
     ['a shoff past the end', put32(elf32, 32, 0xffff_fff0)],
     ['section headers too small to be real', put16(elf32, 46, 8)],
+    ['section headers larger than the format defines', put16(elf32, 46, 41)],
   ])('refuses %s', (_name, file) => {
     expect(refusal(() => regionsFromBytes(file, '.elf', 'test'))).toBe('ARTIFACT_INVALID');
   });
