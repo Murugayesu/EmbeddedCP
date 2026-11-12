@@ -221,11 +221,29 @@ export async function makeProject(root: string, name = 'hello_world'): Promise<s
   return project;
 }
 
-/** Lays down a finished build: the recorded flasher_args.json plus stand-in images. */
-export async function makeBuild(project: string): Promise<string> {
+/**
+ * Lays down a finished build: the recorded flasher_args.json, stand-in images, and a
+ * `config/sdkconfig.json`. That last one is written by hand in the shape ESP-IDF
+ * documents (names without `CONFIG_`), with the security options off unless `config`
+ * turns them on; no real one was recorded.
+ */
+export async function makeBuild(
+  project: string,
+  config: Record<string, unknown> = {},
+): Promise<string> {
   const build = path.join(project, 'build');
   await fs.mkdir(path.join(build, 'bootloader'), { recursive: true });
   await fs.mkdir(path.join(build, 'partition_table'), { recursive: true });
+  await fs.mkdir(path.join(build, 'config'), { recursive: true });
+  await fs.writeFile(
+    path.join(build, 'config', 'sdkconfig.json'),
+    JSON.stringify({
+      IDF_TARGET: 'esp32',
+      SECURE_FLASH_ENC_ENABLED: false,
+      SECURE_BOOT: false,
+      ...config,
+    }),
+  );
   await fs.writeFile(path.join(build, 'flasher_args.json'), idfFixture('flasher_args.json'));
   await fs.writeFile(path.join(build, 'bootloader', 'bootloader.bin'), Buffer.alloc(0x6610));
   await fs.writeFile(

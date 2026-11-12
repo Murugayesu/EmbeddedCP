@@ -334,6 +334,12 @@ describe('esp_flash with a real build of each chip', () => {
       path.join(build, 'flasher_args.json'),
       idfFixture(`targets/${chip}/flasher_args.json`),
     );
+    // The stand-in bootloader is sized for a 0x1000 start. From 0x2000 it would run into
+    // the partition table at 0x8000, which a real build cannot do: ESP-IDF refuses a
+    // bootloader that large, and esp_flash now refuses overlapping images.
+    if (offset === '0x2000') {
+      await fs.writeFile(path.join(build, 'bootloader', 'bootloader.bin'), Buffer.alloc(0x5000));
+    }
     const { envelope } = await call(setupTools(world), 'esp_flash', {
       project,
       port: 'COM7',

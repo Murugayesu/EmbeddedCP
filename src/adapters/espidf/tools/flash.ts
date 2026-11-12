@@ -30,7 +30,7 @@ import type { SuspendedSession } from '../device.js';
 import { describePortMove, describeRomLoader, describeSessions, runOnDevice } from '../device.js';
 import { loadFlashPlan } from '../flasher-args.js';
 import type { SizedImage } from '../images.js';
-import { checkImages } from '../images.js';
+import { assertImageLayout, checkImages } from '../images.js';
 import { parseWriteSummary } from '../parse-esptool.js';
 import type { PortSource } from '../ports.js';
 import { assertPortChosen, resolveEspPort } from '../ports.js';
@@ -169,6 +169,7 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         }
         const { buildDir } = await resolveProject(deps, args.project, args.buildDir);
         const plan = await loadFlashPlan(buildDir, deps.files, deps.ctx.os.path);
+        assertImageLayout(plan.images);
         if (args.chip && plan.chip && args.chip !== plan.chip) {
           throw new EmbeddedError(
             'BOARD_MISMATCH',

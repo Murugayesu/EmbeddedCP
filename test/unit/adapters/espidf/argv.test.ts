@@ -20,6 +20,7 @@ import {
 } from '../../../../src/adapters/espidf/argv.js';
 import { realIdfFs } from '../../../../src/adapters/espidf/files.js';
 import { loadFlashPlan, parseOffset } from '../../../../src/adapters/espidf/flasher-args.js';
+import { assertImageLayout } from '../../../../src/adapters/espidf/images.js';
 import { esptoolFixture, idfFixture, makeBuild, makeProject, tempDir } from './helpers.js';
 
 const conn = {
@@ -232,6 +233,46 @@ describe('flash plans from flasher_args.json', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
+  // The dangerous case: a first plaintext flash marks no image encrypted, and the
+  // bootloader burns the eFuses on the board's first boot.
+  it.each([
+    [{ SECURE_FLASH_ENC_ENABLED: true }, 'SECURE_FLASH_ENC_ENABLED'],
+    [{ SECURE_BOOT_V2_ENABLED: true }, 'SECURE_BOOT_V2_ENABLED'],
+    [{ CONFIG_SECURE_DISABLE_ROM_DL_MODE: true }, 'SECURE_DISABLE_ROM_DL_MODE'],
+  ])(
+    'refuses a build configured with %o, though no image is marked encrypted',
+    async (config, name) => {
+      const project = await makeProject(await tempDir('espidf-secure-'));
+      const secured = await makeBuild(project, config);
+      await expect(loadFlashPlan(secured, realIdfFs, path)).rejects.toMatchObject({
+        code: 'NEVER_ALLOWED',
+        details: { options: [name] },
+      });
+    },
+  );
+
+  it('refuses a build whose configuration cannot be read, since the answer is unknown', async () => {
+    const project = await makeProject(await tempDir('espidf-noconfig-'));
+    const bare = await makeBuild(project);
+    await fs.rm(path.join(bare, 'config', 'sdkconfig.json'));
+    await expect(loadFlashPlan(bare, realIdfFs, path)).rejects.toMatchObject({
+      code: 'ARTIFACT_INVALID',
+      message: expect.stringContaining('sdkconfig.json'),
+    });
+  });
+
+  it('holds a project flash to the same layout rules as raw images', () => {
+    const at = (offset: number, file: string, bytes = 16) => ({ offset, file, bytes });
+    expect(() => assertImageLayout([at(0x10000, 'app.bin')])).not.toThrow();
+    expect(() => assertImageLayout([at(4097, 'app.bin')])).toThrow(/not a usable flash offset/);
+    expect(() => assertImageLayout([at(0x10000, 'app.elf')])).toThrow(/not a raw flash image/);
+    expect(() => assertImageLayout([at(0x10000, 'app.uf2')])).toThrow(/not a raw flash image/);
+    expect(() => assertImageLayout([at(0x10000, 'empty.bin', 0)])).toThrow(/not a raw flash image/);
+    expect(() =>
+      assertImageLayout([at(0x1000, 'boot.bin', 0x8000), at(0x8000, 'table.bin')]),
+    ).toThrow(/overlaps/);
+  });
+
   it('refuses esptool arguments it does not understand instead of passing them on', async () => {
     const raw = JSON.parse(idfFixture('flasher_args.json')) as { write_flash_args: string[] };
     raw.write_flash_args.push('--encrypt');
@@ -245,6 +286,9 @@ describe('flash plans from flasher_args.json', () => {
 
   it('refuses an image path that climbs out of the build directory', async () => {
     const dir = await tempDir('espidf-escape-');
+    // A clean configuration, so the refusal can only be about the path.
+    await fs.mkdir(path.join(dir, 'config'));
+    await fs.writeFile(path.join(dir, 'config', 'sdkconfig.json'), '{"SECURE_BOOT": false}');
     await fs.writeFile(
       path.join(dir, 'flasher_args.json'),
       JSON.stringify({ flash_files: { '0x1000': '../../secret.bin' } }),

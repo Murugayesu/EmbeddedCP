@@ -80,6 +80,40 @@ export async function checkImages(
   return { images, notes: bootloaderNotes(images, options.chip) };
 }
 
+/**
+ * The checks above, for images a project's `flasher_args.json` lists. That file is
+ * written by the build, but nothing proves a build wrote it: a hand-written one could
+ * put an ELF or a UF2 at any offset, decimal and unaligned included, with no
+ * confirmation. So a project flash meets the same layout rules as raw images.
+ */
+export function assertImageLayout(images: SizedImage[]): void {
+  for (const image of images) {
+    if (image.offset % SECTOR !== 0 || image.offset >= MAX_FLASH_BYTES) {
+      throw new EmbeddedError(
+        'ADDRESS_INVALID',
+        `The build lists ${path.basename(image.file)} at ${hex(image.offset)}, which is not a ` +
+          'usable flash offset.',
+        {
+          hint: 'Offsets must be a multiple of 0x1000 inside the flash: flash erases in 4 KiB sectors.',
+          remediation: ['Rebuild with esp_build to regenerate flasher_args.json.'],
+          details: { file: image.file, offset: image.offset },
+        },
+      );
+    }
+    if (NOT_A_FLASH_IMAGE.test(image.file) || image.bytes === 0) {
+      throw new EmbeddedError(
+        'ARTIFACT_INVALID',
+        `The build lists ${image.file}, which is not a raw flash image.`,
+        {
+          remediation: ['Rebuild with esp_build to regenerate flasher_args.json.'],
+          details: { file: image.file },
+        },
+      );
+    }
+  }
+  assertNoOverlap(images);
+}
+
 function assertNoOverlap(images: SizedImage[]): void {
   const sorted = [...images].sort((a, b) => a.offset - b.offset);
   for (let i = 1; i < sorted.length; i++) {
