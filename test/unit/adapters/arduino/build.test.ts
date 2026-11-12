@@ -188,6 +188,8 @@ describe('arduino_upload', () => {
       port: '/dev/cu.usbmodem1101',
       verify: true,
       programmer: 'atmel_ice',
+      // A programmer upload can erase the bootloader, so it is confirmed.
+      confirm: true,
     });
     expect(argsMatching(h, 'upload')[0]).toEqual([
       'upload',

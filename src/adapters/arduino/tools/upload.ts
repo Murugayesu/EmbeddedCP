@@ -77,7 +77,15 @@ import { checkBoardOnPort } from './upload-board-check.js';
 import { explainEspStubSilence } from './upload-esp-stub.js';
 import type { SuspendedSession, UploadData } from './upload-summary.js';
 import { summarizeUpload } from './upload-summary.js';
-import { assertNoErase, assertTargetArgs, readProfile, resolveTarget } from './upload-target.js';
+import {
+  assertEffectsConfirmed,
+  assertNoErase,
+  assertTargetArgs,
+  describeEffects,
+  readProfile,
+  resolveTarget,
+  uploadEffects,
+} from './upload-target.js';
 
 const UPLOAD_TIMEOUT_MS = 180_000;
 const PORT_LIST_TIMEOUT_MS = 30_000;
@@ -171,6 +179,12 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
 
       const profile = await readProfile(cli, fqbn, tool);
       assertNoErase(fqbn, profile);
+      const effects = uploadEffects(profile, args.programmer);
+      assertEffectsConfirmed(fqbn, effects, {
+        confirmed: (args as { confirm?: boolean }).confirm === true,
+        dryRun,
+        policy: deps.ctx.config.safety.confirm,
+      });
       const target = await resolveTarget(args, fqbn, profile, {
         dryRun,
         listPorts: () => cli.boardList({}, callOptions(tool, PORT_LIST_TIMEOUT_MS)),
@@ -225,6 +239,8 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       if (boardCheck) plan.boardCheck = boardCheck;
       if (profile?.tool) plan.uploader = profile.tool;
       if (profile?.portMayChange) plan.portMayChange = true;
+      const beyond = effects ? describeEffects(fqbn, effects) : undefined;
+      if (beyond) plan.beyondSketch = beyond;
       const setUploadCommand = (buildPath: string) => {
         request.buildPath = buildPath;
         plan.args = uploadArgv(request);

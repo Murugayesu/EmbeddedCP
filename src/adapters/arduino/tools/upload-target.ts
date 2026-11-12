@@ -19,11 +19,12 @@
  */
 
 import { isIPv6 } from 'node:net';
+import type { Config } from '../../../core/config/schema.js';
 import { EmbeddedError } from '../../../core/errors.js';
 import { isValidPortName } from '../../../core/os/ports.js';
 import type { ToolContext } from '../../../mcp/registrar.js';
 import type { ArduinoCli } from '../cli.js';
-import type { UploadProfile } from '../upload-profile.js';
+import type { RecipeEffects, UploadProfile } from '../upload-profile.js';
 import { UF2_PORT_ADDRESS, UF2_PORT_PROTOCOL, uploadProfile } from '../upload-profile.js';
 import type { DetectedPort } from '../wire.js';
 import { callOptions } from './deps.js';
@@ -267,6 +268,76 @@ export function assertNoErase(fqbn: string, profile: UploadProfile | undefined):
       details: { fqbn, uploader: profile.tool },
     },
   );
+}
+
+/** What an upload does besides writing the sketch, and how that was learnt. */
+export interface UploadEffects extends RecipeEffects {
+  viaProgrammer: boolean;
+  /** The recipe could not be read, so avrdude's default, an erase, is assumed. */
+  assumed?: boolean;
+}
+
+/**
+ * A programmer upload runs a different recipe from a USB one: on an UNO it has no `-D`,
+ * so avrdude erases the chip, bootloader and all. That is always reported, and assumed
+ * when the recipe cannot be read. A USB upload is reported only when its recipe does
+ * more than write flash.
+ */
+export function uploadEffects(
+  profile: UploadProfile | undefined,
+  programmer: string | undefined,
+): UploadEffects | undefined {
+  if (programmer) {
+    const known = profile?.programEffects;
+    return known
+      ? { ...known, viaProgrammer: true }
+      : { erasesChip: true, writes: [], viaProgrammer: true, assumed: true };
+  }
+  const known = profile?.uploadEffects;
+  if (!known || (!known.erasesChip && known.writes.length === 0)) return undefined;
+  return { ...known, viaProgrammer: false };
+}
+
+/** One sentence a person can be shown before they confirm. */
+export function describeEffects(fqbn: string, effects: UploadEffects): string | undefined {
+  const parts: string[] = [];
+  if (effects.erasesChip) {
+    parts.push(
+      effects.viaProgrammer
+        ? 'erases the whole chip first, bootloader included, so USB uploads stop working until a bootloader is burned again'
+        : 'erases the whole chip first, EEPROM included unless a fuse keeps it',
+    );
+  }
+  if (effects.writes.length > 0) {
+    parts.push(`writes ${effects.writes.join(', ')}, with values the board package sets`);
+  }
+  if (parts.length === 0) return undefined;
+  const who = effects.viaProgrammer ? 'Uploading through a programmer' : `Uploading to ${fqbn}`;
+  const assumed = effects.assumed ? ' (its recipe could not be read, so this is assumed)' : '';
+  return `${who} ${parts.join(' and ')}${assumed}.`;
+}
+
+/**
+ * The upload's recipe writes more than the sketch, so it is treated as `high` for this
+ * call. Asked, not refused: the values come from the board package rather than the
+ * caller, and an official board, the Nano Every, writes three fuses on every upload.
+ */
+export function assertEffectsConfirmed(
+  fqbn: string,
+  effects: UploadEffects | undefined,
+  options: { confirmed: boolean; dryRun: boolean; policy: Config['safety']['confirm'] },
+): void {
+  const sentence = effects ? describeEffects(fqbn, effects) : undefined;
+  if (!sentence) return;
+  if (options.dryRun || options.confirmed || options.policy === 'never') return;
+  throw new EmbeddedError('CONFIRMATION_REQUIRED', sentence, {
+    hint: 'arduino_upload is a normal-tier tool, and this one goes beyond replacing the sketch.',
+    remediation: [
+      'Show the user this, then call again with confirm: true.',
+      'Call with dryRun: true first to see the exact command.',
+    ],
+    details: { tool: 'arduino_upload', tier: 'high', fqbn, ...effects },
+  });
 }
 
 /**

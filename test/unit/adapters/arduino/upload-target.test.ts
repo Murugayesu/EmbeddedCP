@@ -80,6 +80,7 @@ async function builtFor(fqbn: string): Promise<string> {
 const FQBN_OF: Record<string, string> = {
   arduino_avr_leonardo: LEONARDO,
   arduino_avr_uno: 'arduino:avr:uno',
+  arduino_megaavr_nona4809: 'arduino:megaavr:nona4809',
   arduino_renesas_uno_minima: MINIMA,
   arduino_samd_mkr1000: 'arduino:samd:mkr1000',
   esp32_esp32_esp32: 'esp32:esp32:esp32',
@@ -306,7 +307,15 @@ describe('the image reported as flashed', () => {
   async function flashed(props: string, fqbn: string, files: string[]): Promise<unknown> {
     const dir = path.join(root, `images-${props}`);
     const envelopeText = await fakeBuild(dir, sketch, { noBinary: true, fqbn });
-    for (const file of files) await fs.writeFile(path.join(dir, `Blink.ino${file}`), file);
+    // Dated a second ahead, as fakeBuild dates its own binary. Written at the current
+    // time, the fake compile that follows could land a millisecond later without
+    // touching them, which the build guard rightly calls a stale build.
+    const ahead = new Date(Date.now() + 1_000);
+    for (const file of files) {
+      const written = path.join(dir, `Blink.ino${file}`);
+      await fs.writeFile(written, file);
+      await touch(written, ahead);
+    }
     const runner = baseRunner()
       .on('arduino-cli', ['board', 'details'])
       .reply({ stdout: coreProps(props) })
@@ -615,5 +624,63 @@ describe('a board that comes back on another port', () => {
       { sessionId: monitor.sessionId, stateAfter: 'open' },
     ]);
     expect(backend.connections).toHaveLength(2);
+  });
+});
+
+describe('an upload whose recipe does more than write the sketch', () => {
+  const EVERY = 'arduino:megaavr:nona4809';
+
+  it("asks before the Nano Every's stock recipe erases and writes three fuses, and builds nothing first", async () => {
+    const h = await harness({ props: 'arduino_megaavr_nona4809' });
+    const { envelope } = await call(h, 'arduino_upload', { sketch, fqbn: EVERY, port: 'COM7' });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(envelope.error?.message).toContain('writes fuse2, fuse5, fuse8');
+    expect(uploads(h)).toEqual([]);
+    expect(argsMatching(h, 'compile')).toEqual([]);
+  });
+
+  it('says the same on a dry run, and uploads once confirmed', async () => {
+    const h = await harness({ props: 'arduino_megaavr_nona4809' });
+    const dry = await call(h, 'arduino_upload', {
+      sketch,
+      fqbn: EVERY,
+      port: 'COM7',
+      dryRun: true,
+    });
+    expect(dry.summary).toContain('erases the whole chip first');
+    expect(uploads(h)).toEqual([]);
+
+    const done = await call(h, 'arduino_upload', {
+      sketch,
+      fqbn: EVERY,
+      port: 'COM7',
+      confirm: true,
+    });
+    expect(done.envelope.error).toBeUndefined();
+    expect(done.summary).toContain('As confirmed:');
+    expect(uploads(h)).toHaveLength(1);
+  });
+
+  it('asks before an upload through a programmer, which takes the bootloader with it', async () => {
+    const h = await harness({ props: 'arduino_avr_uno' });
+    const { envelope } = await call(h, 'arduino_upload', {
+      sketch,
+      fqbn: 'arduino:avr:uno',
+      port: 'COM7',
+      programmer: 'usbasp',
+    });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(envelope.error?.message).toContain('bootloader included');
+    expect(uploads(h)).toEqual([]);
+  });
+
+  it('leaves an ordinary UNO upload over USB alone', async () => {
+    const h = await harness({ props: 'arduino_avr_uno' });
+    const { envelope } = await call(h, 'arduino_upload', {
+      sketch,
+      fqbn: 'arduino:avr:uno',
+      port: 'COM7',
+    });
+    expect(envelope.error?.code).not.toBe('CONFIRMATION_REQUIRED');
   });
 });

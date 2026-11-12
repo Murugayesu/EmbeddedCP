@@ -45,6 +45,40 @@ export interface UploadProfile {
   erases: boolean;
   /** What the upload recipe flashes, most specific first. Empty when it does not say. */
   imageExtensions: string[];
+  /** What the upload recipe does beyond the sketch, when the uploader is avrdude. */
+  uploadEffects?: RecipeEffects;
+  /** The same for the recipe arduino-cli runs instead when a `programmer` is given. */
+  programEffects?: RecipeEffects;
+}
+
+/** What one avrdude recipe does to a chip besides writing the sketch to flash. */
+export interface RecipeEffects {
+  /**
+   * The whole chip is erased first, either asked for with `-e` or left to avrdude,
+   * which erases before writing flash unless `-D` is given [R: avrdude's manual].
+   * Through a programmer that takes the bootloader with it.
+   */
+  erasesChip: boolean;
+  /** Memories other than flash it writes, such as `fuse2`, `lock` or `eeprom`. */
+  writes: string[];
+}
+
+/** `-U mem:w:...`, with or without a space and the quotes recipes put around it. */
+const MEMORY_WRITE = /(?:^|\s)"?-U\s*"?([A-Za-z0-9_]+):w:/g;
+const flag = (name: string) => new RegExp(`(?:^|\\s)"?${name}"?(?=\\s|$)`);
+
+/**
+ * Read from the recipe text rather than a list of boards, so a core nobody here has
+ * read is judged by what it does. The Nano Every's stock recipe is the reason: it
+ * erases and writes `fuse2`, `fuse5` and `fuse8` on every upload.
+ */
+export function avrdudeEffects(pattern: string): RecipeEffects {
+  const memories = [...pattern.matchAll(MEMORY_WRITE)].map((m) => (m[1] ?? '').toLowerCase());
+  const writesFlash = memories.includes('flash');
+  return {
+    erasesChip: flag('-e').test(pattern) || (writesFlash && !flag('-D').test(pattern)),
+    writes: [...new Set(memories.filter((m) => m !== 'flash'))],
+  };
 }
 
 /**
@@ -89,6 +123,10 @@ export function uploadProfile(props: ReadonlyMap<string, string>): UploadProfile
     imageExtensions: primaryFirst(images),
   };
   if (tool) profile.tool = tool;
+  const uploadPattern = tool === 'avrdude' ? props.get('tools.avrdude.upload.pattern') : undefined;
+  if (uploadPattern) profile.uploadEffects = avrdudeEffects(uploadPattern);
+  const programPattern = props.get('tools.avrdude.program.pattern');
+  if (programPattern) profile.programEffects = avrdudeEffects(programPattern);
   return profile;
 }
 

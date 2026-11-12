@@ -33,6 +33,8 @@ export interface UploadData {
   uploader?: string;
   /** The board can return on another port, and arduino-cli then writes to that one. */
   portMayChange?: boolean;
+  /** What the recipe does besides writing the sketch, such as erasing or writing fuses. */
+  beyondSketch?: string;
   /** True when the current sources are (or would be) compiled first, in this call. */
   compileFirst: boolean;
   /** The compile argument vector, when compiling first. */
@@ -131,6 +133,7 @@ export function summarizeUpload(data: UploadData): string {
           `back on rather than ${where}.`,
       );
     }
+    if (data.beyondSketch) lines.push(data.beyondSketch);
     const boardLine = describeBoardCheck(data);
     if (boardLine) lines.push(boardLine);
     lines.push(`Command: ${data.display}`, 'Call again with dryRun omitted to run it.');
@@ -144,6 +147,7 @@ export function summarizeUpload(data: UploadData): string {
   if (data.boardCheck?.status === 'overridden') lines.push(describeBoardCheck(data) ?? '');
   const binary = describeBuild(data.build);
   if (binary) lines.push(`Flashed ${binary}.`);
+  if (data.beyondSketch) lines.push(`As confirmed: ${data.beyondSketch}`);
   if (data.compileFirst) {
     const sizes = describeSections(data.sections);
     lines.push(

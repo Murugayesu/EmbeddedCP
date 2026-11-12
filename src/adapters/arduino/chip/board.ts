@@ -37,10 +37,11 @@ const FQBN = /^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.=,
  *
  * Read from every menu in the boards.txt of arduino:avr 1.8.6, arduino:zephyr
  * 0.56.0, atmel-avr-xminis:avr 0.6.0, esp32:esp32 3.3.0 and teensy:avr 1.62.0. This
- * is the only one that erases or changes protection: the `bootloader.*` fuses and
- * lock bits that arduino:avr's `cpu` menu sets are read only by burn-bootloader,
- * which no tool runs. Cores not listed were not read, so an erase in those is caught
- * by what it does, not its name: see `erases` in `upload-profile.ts`.
+ * is the only menu option that erases or changes protection: the `bootloader.*` fuses
+ * and lock bits that arduino:avr's `cpu` menu sets are read only by burn-bootloader,
+ * which no tool runs. A recipe can still do it with no option at all: arduino:megaavr's
+ * Nano Every writes three fuses on every upload. Both are caught by what they do, not
+ * their names: see `erases` and `avrdudeEffects` in `upload-profile.ts`.
  *
  * Matched without regard to case because the rule is about the option, not about
  * how arduino-cli happens to compare its name today.

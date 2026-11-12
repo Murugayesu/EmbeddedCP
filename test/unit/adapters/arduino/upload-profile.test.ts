@@ -7,14 +7,56 @@
  * upload would let it auto-detect, and its main recipe line has no port in it.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseBuildProperties } from '../../../../src/adapters/arduino/chip/board.js';
-import { uploadProfile } from '../../../../src/adapters/arduino/upload-profile.js';
+import { avrdudeEffects, uploadProfile } from '../../../../src/adapters/arduino/upload-profile.js';
 import { coreProps } from './helpers.js';
 
 function profile(name: string) {
   return uploadProfile(parseBuildProperties(coreProps(name)).properties);
 }
+
+describe('what an avrdude recipe does besides writing the sketch', () => {
+  it("finds the erase and three fuse writes in the Nano Every's stock upload recipe", () => {
+    expect(profile('arduino_megaavr_nona4809').uploadEffects).toEqual({
+      erasesChip: true,
+      writes: ['fuse2', 'fuse5', 'fuse8'],
+    });
+  });
+
+  it.each(['arduino_avr_uno', 'arduino_avr_leonardo'])(
+    'finds nothing beyond the sketch for %s, whose recipe passes -D',
+    (name) => {
+      expect(profile(name).uploadEffects).toEqual({ erasesChip: false, writes: [] });
+    },
+  );
+
+  it('reads nothing for an uploader that is not avrdude', () => {
+    expect(profile('esp32_esp32_esp32').uploadEffects).toBeUndefined();
+  });
+
+  it("reads the UNO's programmer recipe as a chip erase, because it has no -D", () => {
+    const details = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../fixtures/arduino-cli/1.5.1/darwin/board-details-uno.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ) as { build_properties: string[] };
+    const key = 'tools.avrdude.program.pattern=';
+    const pattern = details.build_properties.find((p) => p.startsWith(key))?.slice(key.length);
+    expect(pattern).toBeDefined();
+    expect(avrdudeEffects(pattern ?? '')).toEqual({ erasesChip: true, writes: [] });
+  });
+
+  it('reads a spaced -U, and every memory other than flash', () => {
+    const recipe = 'avrdude -D -U flash:w:a.hex:i -U eeprom:w:b.eep:i "-Ulock:w:0x0F:m"';
+    expect(avrdudeEffects(recipe)).toEqual({ erasesChip: false, writes: ['eeprom', 'lock'] });
+  });
+});
 
 describe('uploadProfile from recorded board properties', () => {
   it.each([
