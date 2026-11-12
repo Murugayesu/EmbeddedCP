@@ -74,6 +74,24 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Firmware guard: two files could show the guard one set of addresses and OpenOCD another.
+  An ELF declaring non-standard header sizes hid a load segment that OpenOCD, stepping by the
+  standard size, would write; and a `.bin` starting `S001FE` held S-records that OpenOCD loads
+  as records while the guard checked them as raw bytes. Both reached nRF52 UICR (APPROTECT).
+  Header sizes must now be the standard ones, a file's name and first bytes must agree by
+  OpenOCD's own test, and a `.bin` starting with `S` or `:` is refused.
+- ESP: `esp_flash` with `project` refused only images marked encrypted, but the first flash of
+  a flash-encryption or secure-boot build marks none, and its first boot burns eFuses for good.
+  The build's `config/sdkconfig.json` is now read and such a build refused, as is one whose
+  configuration cannot be read. Project images also meet the raw-image layout rules.
+- Arduino: an upload whose avrdude recipe erases the chip or writes fuses, lock bits or EEPROM
+  now needs `confirm: true` and says so in plain words. The Nano Every's stock recipe writes
+  three fuses on every upload, and `programmer` erased an UNO's bootloader at normal tier.
+- MicroPython: `mpy_put` judged boot files by the raw text, so `code.py/.`, `main.py.`, a
+  Windows `main.py::$DATA`, a link to `main.py` and a folder named `flash` all landed a boot
+  file without confirmation. Names are normalised, and checked again where each file lands.
+- Serial: `serial_open {dtr: false}` also raised RTS, which holds a CP2102 or CH340 ESP32
+  DevKit in reset for the whole session; RTS now follows DTR unless given.
 - PlatformIO: `lib_deps = Foo` beside a project folder `Foo` is a local package, but only
   names with a slash were checked as paths, so it was not gated. Slashless `lib_deps` names are
   checked too (the resolution order is read from PlatformIO's source, not run).
