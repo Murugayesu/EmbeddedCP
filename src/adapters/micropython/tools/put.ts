@@ -19,6 +19,7 @@ import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
 import { assertCopiedNames, assertRemotePath, putArgv } from '../argv.js';
 import { copyToVolume } from '../drive.js';
+import type { LocalTree } from '../local-tree.js';
 import { scanLocalTree } from '../local-tree.js';
 import { parseUpToDate } from '../parse.js';
 import type { MpyToolDeps, SuspendedSession } from './common.js';
@@ -72,15 +73,98 @@ interface PutData {
   suspendedSessions?: SuspendedSession[];
 }
 
-function lastSegment(path: string): string {
-  return path.split(/[\\/]/).filter(Boolean).pop() ?? '';
+/**
+ * The name a path ends in, as the board or the disk will store it. A `.` segment, a
+ * repeated or trailing slash, a Windows stream suffix such as `main.py::$DATA` and
+ * trailing dots or spaces all vanish on the way, and each was a way to land a
+ * `code.py` or `main.py` past a check on the raw text. Lower case, as FAT compares.
+ */
+function landingName(path: string): string {
+  const last =
+    path
+      .split(/[\\/]/)
+      .filter((s) => s !== '' && s !== '.')
+      .pop() ?? '';
+  return last
+    .replace(/:.*$/, '')
+    .replace(/[. ]+$/, '')
+    .toLowerCase();
 }
 
-/** Either the file being copied or the name it is given is a boot-time program. */
+/** mpremote's `:` marks a board path; it is not part of the name. */
+function remoteName(destination: string | undefined): string {
+  const path = destination ?? '';
+  return landingName(path.startsWith(':') ? path.slice(1) : path);
+}
+
+/**
+ * The tier asked for before anything is resolved, from the names as given. The handler
+ * checks again after resolution, because a link or a folder can still bring a boot file.
+ */
 function runsOnBoot(args: { source: string; destination?: string | undefined }): boolean {
-  return (
-    BOOT_FILES.has(lastSegment(args.source).toLowerCase()) ||
-    BOOT_FILES.has(lastSegment(args.destination ?? '').toLowerCase())
+  return BOOT_FILES.has(landingName(args.source)) || BOOT_FILES.has(remoteName(args.destination));
+}
+
+/**
+ * Directories a board runs a boot file from: the root, and on a pyboard `/flash` and
+ * `/sd`. A copy with no destination goes to the board's current directory, which is the
+ * root on most boards and `/flash` on a pyboard, so it is treated as a root as well.
+ */
+const BOOT_DIRS = new Set(['', 'flash', 'sd']);
+
+function segments(path: string): string[] {
+  return path
+    .split(/[\\/]/)
+    .filter((s) => s !== '' && s !== '.')
+    .map(landingName);
+}
+
+function isBootPath(parts: string[]): boolean {
+  const file = parts.at(-1) ?? '';
+  return BOOT_FILES.has(file) && BOOT_DIRS.has(parts.slice(0, -1).join('/'));
+}
+
+/**
+ * The boot files this copy would write, judged after resolution, so a link or a Windows
+ * stream name counts by what it resolves to.
+ *
+ * A single file keeps the broad rule the tool has always had: a boot name anywhere is
+ * gated. A folder is judged by where `cp` puts each file. It lands inside an existing
+ * destination (`dest/folder/...`) or becomes a new one (`dest/...`), and the board's
+ * state decides which, so both are tried. A `main.py` in a project folder copied under
+ * its own name never runs and is not gated; a folder named `flash` copied to `/` is.
+ */
+function bootFilesWritten(name: string, remotePath: string, tree: LocalTree): string[] {
+  if (tree.kind === 'file') {
+    return [...new Set([name, remotePath].map(landingName).filter((n) => BOOT_FILES.has(n)))];
+  }
+  const dest = segments(remotePath);
+  const found = new Set<string>();
+  for (const file of tree.relativeFiles) {
+    const rel = segments(file);
+    const inside = [...dest, landingName(name), ...rel];
+    const asDest = dest.length > 0 ? [...dest, ...rel] : undefined;
+    for (const landed of [inside, asDest]) {
+      if (landed && isBootPath(landed)) found.add(landed.join('/'));
+    }
+  }
+  return [...found];
+}
+
+function requireBootConfirmation(deps: MpyToolDeps, args: object, files: string[]): void {
+  const confirmed = (args as { confirm?: boolean }).confirm === true;
+  if (isDryRun(args) || confirmed || deps.ctx.config.safety.confirm === 'never') return;
+  throw new EmbeddedError(
+    'CONFIRMATION_REQUIRED',
+    `\`mpy_put\` would write ${files.join(', ')}, which runs by itself, so it needs explicit confirmation.`,
+    {
+      hint: 'A boot.py, main.py or code.py runs unfiltered Python on every boot, with the same reach as mpy_run code.',
+      remediation: [
+        'Show the user what this will copy, then call the tool again with confirm: true.',
+        'Call it with dryRun: true first to see the exact command and target.',
+      ],
+      details: { tool: 'mpy_put', tier: 'high', files },
+    },
   );
 }
 
@@ -125,6 +209,8 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
       const remotePath = assertRemotePath(args.destination ?? '', 'destination');
       const name = deps.ctx.os.path.basename(source);
       const dryRun = isDryRun(args);
+      const bootFiles = bootFilesWritten(name, remotePath, tree);
+      if (bootFiles.length > 0) requireBootConfirmation(deps, args, bootFiles);
 
       const volume = await writeVolume(deps, args);
       const shared = {
@@ -134,7 +220,7 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
         bytes: tree.bytes,
         destination: remotePath === '' ? `./${name}` : remotePath,
       };
-      const landed = remotePath === '' ? name : remotePath.split('/').pop() || name;
+      const landed = landingName(remotePath) || landingName(name);
 
       if (volume) {
         if (args.reset) {

@@ -696,4 +696,97 @@ describe('the confirmation gate on code that runs unfiltered', () => {
     const { envelope } = await call(h, 'mpy_put', { source: script, port: 'COM250' });
     expect(envelope.error?.code).not.toBe('CONFIRMATION_REQUIRED');
   });
+
+  // Each of these lands as a boot file once the path is normalised on the way to the
+  // board or the disk, and each got past a check of the raw text.
+  it.each(['code.py/.', 'main.py//', 'boot.py/./', ':main.py/.', 'main.py.', 'MAIN.PY'])(
+    'refuses a destination of %s, which lands as a boot file',
+    async (destination) => {
+      const h = harness();
+      const { envelope } = await call(h, 'mpy_put', {
+        source: script,
+        destination,
+        port: 'COM250',
+      });
+      expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+      expect(deviceCalls(h)).toEqual([]);
+    },
+  );
+
+  it('refuses a source named with a Windows stream suffix, which resolves to main.py', async () => {
+    const h = harness();
+    const source = path.join(root, 'main.py::$DATA');
+    const { envelope } = await call(h, 'mpy_put', { source, port: 'COM250' });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(deviceCalls(h)).toEqual([]);
+  });
+
+  it('refuses a folder whose files land on a boot path, such as one named flash', async () => {
+    const dir = await fs.mkdtemp(path.join(root, 'tree-'));
+    const flash = path.join(dir, 'flash');
+    await fs.mkdir(path.join(flash, 'lib'), { recursive: true });
+    await fs.writeFile(path.join(flash, 'lib', 'util.py'), 'x = 1\n');
+    await fs.writeFile(path.join(flash, 'main.py'), 'print(1)\n');
+    const h = harness();
+    const { envelope } = await call(h, 'mpy_put', {
+      source: flash,
+      destination: '/',
+      port: 'COM250',
+    });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(envelope.error?.details).toMatchObject({ files: ['flash/main.py'] });
+    expect(deviceCalls(h)).toEqual([]);
+
+    const confirmed = await call(h, 'mpy_put', {
+      source: flash,
+      destination: '/',
+      port: 'COM250',
+      confirm: true,
+      dryRun: true,
+    });
+    expect(confirmed.envelope.error).toBeUndefined();
+  });
+
+  it('judges a folder by where each file lands, not by its names alone', async () => {
+    const dir = await fs.mkdtemp(path.join(root, 'where-'));
+    const app = path.join(dir, 'app');
+    await fs.mkdir(path.join(app, 'lib'), { recursive: true });
+    await fs.writeFile(path.join(app, 'main.py'), 'print(1)\n');
+    await fs.writeFile(path.join(app, 'lib', 'main.py'), 'print(2)\n');
+    const h = harness();
+    // Under its own name the file lands at /app/main.py, which no board runs.
+    const ownName = await call(h, 'mpy_put', { source: app, port: 'COM250', dryRun: true });
+    expect(ownName.envelope.error).toBeUndefined();
+    // As a new /flash it may land at /flash/main.py, which a pyboard runs at boot.
+    const asFlash = await call(h, 'mpy_put', {
+      source: app,
+      destination: '/flash',
+      port: 'COM250',
+    });
+    expect(asFlash.envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(asFlash.envelope.error?.details).toMatchObject({ files: ['flash/main.py'] });
+  });
+
+  it('does not gate a folder of ordinary files', async () => {
+    const dir = await fs.mkdtemp(path.join(root, 'plain-'));
+    await fs.writeFile(path.join(dir, 'util.py'), 'x = 1\n');
+    const h = harness();
+    const { envelope } = await call(h, 'mpy_put', { source: dir, port: 'COM250', dryRun: true });
+    expect(envelope.error).toBeUndefined();
+  });
+
+  it('refuses a link whose target is main.py, where links can be made', async (ctx) => {
+    const dir = await fs.mkdtemp(path.join(root, 'link-'));
+    await fs.writeFile(path.join(dir, 'main.py'), 'print(1)\n');
+    const link = path.join(dir, 'run.py');
+    try {
+      await fs.symlink(path.join(dir, 'main.py'), link);
+    } catch {
+      ctx.skip('This host cannot create symlinks without extra rights.');
+    }
+    const h = harness();
+    const { envelope } = await call(h, 'mpy_put', { source: link, port: 'COM250' });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(deviceCalls(h)).toEqual([]);
+  });
 });
