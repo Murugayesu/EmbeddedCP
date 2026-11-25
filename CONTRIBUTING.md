@@ -39,6 +39,26 @@ explicit user configuration can produce. A tool argument can therefore never
 become the thing that gets executed. If you find yourself wanting to bypass it,
 that is the thing to discuss in the issue first.
 
+## Rules every change keeps
+
+On top of those two boundaries, reviews hold every change to these:
+
+- **Anything that writes to a device** has a destructive tier, supports `dryRun`, and
+  takes a port lease, so an open serial monitor is suspended and resumed around it.
+- **Some operations are never exposed**, whoever asks: eFuses, secure boot, flash
+  encryption, STM32 RDP level 2, Nordic APPROTECT, option-byte writes, an arbitrary
+  shell, and free-form CLI arguments or debugger commands. `SECURITY.md` treats a way
+  to reach one as a vulnerability.
+- **`[R]` means "read, not run":** the behaviour came from documentation or source and
+  has not been executed. Keep the marker until it has been seen for real, say which
+  machine saw it, and never describe `[R]` behaviour as tested.
+- **Fixtures never contain** a contributor's name, an e-mail address, a home path or a
+  serial number. Library and board maintainer names from the public package indexes may
+  stay. The Fixtures section below has the rest.
+
+`docs/development/handoff.md` records the current state, what was verified and what is
+next, with dates; `docs/decisions.md` holds the decision records.
+
 ## Writing a toolchain adapter
 
 Implement `ToolchainAdapter` from `src/adapters/types.ts` in a new directory

@@ -7,8 +7,8 @@ for history. Trust the code over either.
 
 ## If you are new to this repository
 
-1. Read `CLAUDE.md` (the rules every change has to keep) and `CONTRIBUTING.md` (architecture
-   boundaries, how to write an adapter, style).
+1. Read `CONTRIBUTING.md`: the rules every change has to keep, the architecture
+   boundaries, how to write an adapter, and style.
 2. Build and run the doctor:
 
    ```bash

@@ -25,6 +25,3 @@ reports/
 
 # mcp-publisher keeps its login token beside server.json.
 .mcpregistry_*
-
-# Personal Claude Code settings. .claude/agents is project config and stays tracked.
-.claude/settings.local.json
