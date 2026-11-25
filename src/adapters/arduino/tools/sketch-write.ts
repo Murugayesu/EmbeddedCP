@@ -151,6 +151,7 @@ export function registerSketchWriteTool(
         ledger: deps.ledger,
         now,
         caseInsensitive,
+        host: os,
       });
 
       const replacing = plan.files.some((f) => f.action === 'overwrite');

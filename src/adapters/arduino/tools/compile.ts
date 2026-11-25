@@ -23,7 +23,7 @@ import { assertFqbn } from '../chip/board.js';
 import type { CallOptions, CompileEnvelope } from '../cli.js';
 import type { CompileOutcome, SectionSize } from '../parse.js';
 import { parseCompileEnvelope } from '../parse.js';
-import { resolveInsideRoots } from '../paths.js';
+import { resolveForRecipe } from '../recipe-paths.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { additionalUrlsField } from './deps.js';
 
@@ -100,9 +100,25 @@ export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): 
     summarize: (data: CompileData) => summarizeCompile(data),
     handler: async (args, tool): Promise<CompileData> => {
       const roots = deps.ctx.config.projectRoots;
-      const sketch = await resolveInsideRoots(args.sketch, roots, { label: 'sketch' });
+      const host = deps.ctx.os;
+      const sketch = await resolveForRecipe(args.sketch, roots, { label: 'sketch' }, host);
       const fqbn = assertFqbn(args.fqbn);
       const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
+      // Every path is refused before the first arduino-cli call, so a rejected value
+      // never reaches a subprocess, not even discovery's.
+      const buildPath = args.buildPath
+        ? await resolveForRecipe(
+            args.buildPath,
+            roots,
+            { label: 'buildPath', mustExist: false },
+            host,
+          )
+        : undefined;
+      const libraries = await Promise.all(
+        (args.libraries ?? []).map((dir) =>
+          resolveForRecipe(dir, roots, { label: 'libraries entry' }, host),
+        ),
+      );
       const { indexes } = await deps.runtime.require();
 
       const request: CompileRequest = {
@@ -110,17 +126,8 @@ export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): 
         fqbn,
         additionalUrls: indexes.forCall({ explicit }),
       };
-      if (args.buildPath) {
-        request.buildPath = await resolveInsideRoots(args.buildPath, roots, {
-          label: 'buildPath',
-          mustExist: false,
-        });
-      }
-      if (args.libraries && args.libraries.length > 0) {
-        request.libraries = await Promise.all(
-          args.libraries.map((dir) => resolveInsideRoots(dir, roots, { label: 'libraries entry' })),
-        );
-      }
+      if (buildPath) request.buildPath = buildPath;
+      if (libraries.length > 0) request.libraries = libraries;
       if (args.warnings) request.warnings = args.warnings;
       if (args.exportBinaries) request.exportBinaries = true;
       if (args.clean) request.clean = true;

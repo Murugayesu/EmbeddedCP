@@ -75,7 +75,7 @@ export class ArduinoRuntime {
     const tool = await this.ctx.locator.locate(ARDUINO_CLI, { refresh });
     if (!tool) return undefined;
 
-    const cli = new ArduinoCli(tool.path, this.ctx.runner, this.ctx.logger);
+    const cli = new ArduinoCli(tool.path, this.ctx.runner, this.ctx.logger, this.ctx.os);
     try {
       const { directories, additionalUrls } = await cli.configDump({
         timeoutMs: CONFIG_TIMEOUT_MS,
