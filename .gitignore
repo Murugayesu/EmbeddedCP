@@ -25,3 +25,6 @@ reports/
 
 # mcp-publisher keeps its login token beside server.json.
 .mcpregistry_*
+
+# Personal tool settings, which can hold permission lists and tokens.
+settings.local.json
