@@ -237,9 +237,11 @@ describe('pio_build', () => {
         ['platformio', [['build_dir', outside]]],
         envSection('uno', { platform: 'atmelavr', board: 'uno' }),
       );
-      const { envelope } = await call(harness(config), 'pio_build', { dir: project });
+      const h = harness(config);
+      const { envelope } = await call(h, 'pio_build', { dir: project });
       expect(envelope.error?.code).toBe('PATH_NOT_ALLOWED');
       expect(envelope.error?.message).toContain('build_dir');
+      expect(runCalls(h)).toEqual([]);
     } finally {
       await fs.rm(outside, { recursive: true, force: true });
     }

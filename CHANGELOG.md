@@ -74,6 +74,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- PlatformIO: the folders `platformio.ini` names (`lib_dir`, `libdeps_dir`, `boards_dir`,
+  `lib_extra_dirs`, `build_dir`), and their defaults, are now resolved through links before the
+  project-root check, so a junction or symlink inside the project cannot lead the scan, the build
+  or the upload outside the roots. `build_dir` is checked before `pio run` starts. A `.pio`
+  junctioned outside the roots, a common workaround for long paths on Windows, is now refused:
+  add its target with `--allowed-root`.
 - Firmware guard: two files could show the guard one set of addresses and OpenOCD another.
   An ELF declaring non-standard header sizes hid a load segment that OpenOCD, stepping by the
   standard size, would write; and a `.bin` starting `S001FE` held S-records that OpenOCD loads

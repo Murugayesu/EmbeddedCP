@@ -14,6 +14,7 @@ import { parseProjectConfig } from '../../../../src/adapters/platformio/config.j
 import type { CodeFinding } from '../../../../src/adapters/platformio/project-code.js';
 import { findProjectCode } from '../../../../src/adapters/platformio/project-code.js';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
+import { makeDirLink } from '../../../helpers/dir-link.js';
 import { configJson, envSection, fixture, HOST, tempDir } from './helpers.js';
 
 let root: string;
@@ -416,5 +417,19 @@ describe('folders the project names must stay inside the roots', () => {
     expect(await scanWithin({ lib_extra_dirs: ['vendor'] }, [['boards_dir', 'my-boards']])).toEqual(
       [],
     );
+  });
+
+  it('refuses a library directory linked outside the roots', async () => {
+    const outside = await tempDir('embedded-mcp-pio-code-outside-');
+    const link = path.join(project, 'linked-libraries');
+    await makeDirLink(outside, link);
+    try {
+      await expect(scanWithin({}, [['lib_dir', 'linked-libraries']])).rejects.toMatchObject({
+        code: 'PATH_NOT_ALLOWED',
+      });
+    } finally {
+      await fs.rm(link, { recursive: true, force: true });
+      await fs.rm(outside, { recursive: true, force: true });
+    }
   });
 });

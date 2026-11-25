@@ -70,12 +70,12 @@ const IMAGE_EXTENSIONS = ['.uf2', '.bin', '.hex', '.elf'];
  * `build_dir` can be moved by the project or by `PLATFORMIO_BUILD_DIR`, which is
  * the fix for a long project path on Windows. Relative values are from the project.
  */
-export function buildDirFor(
+export async function buildDirFor(
   deps: PioToolDeps,
   project: string,
   config: ProjectConfig,
   env: string,
-): string {
+): Promise<string> {
   const { os } = deps.ctx;
   const p = os.path;
   const own = os.env.PLATFORMIO_BUILD_DIR;
@@ -84,9 +84,13 @@ export function buildDirFor(
   const base =
     own !== undefined
       ? p.resolve(project, own)
-      : config.buildDir !== undefined
-        ? assertInsideRoots(os, project, 'build_dir', config.buildDir, deps.ctx.config.projectRoots)
-        : p.resolve(project, p.join('.pio', 'build'));
+      : await assertInsideRoots(
+          os,
+          project,
+          'build_dir',
+          config.buildDir ?? p.join('.pio', 'build'),
+          deps.ctx.config.projectRoots,
+        );
   return p.join(base, env);
 }
 
@@ -187,6 +191,7 @@ export async function buildEnv(
 ): Promise<EnvBuild> {
   const { project, config } = loaded;
   const started = Date.now();
+  const buildDir = await buildDirFor(deps, project, config, env.name);
   const run = await deps.runtime.run(buildArgv(project, env.name), {
     timeoutMs: options.timeoutMs,
     signal: options.tool.signal,
@@ -216,10 +221,7 @@ export async function buildEnv(
   if (outcome.ram) build.ram = outcome.ram;
   if (outcome.flash) build.flash = outcome.flash;
   if (success) {
-    const { images, firmware } = await readImages(
-      deps,
-      buildDirFor(deps, project, config, env.name),
-    );
+    const { images, firmware } = await readImages(deps, buildDir);
     build.images = images;
     if (firmware) build.firmware = firmware;
     const understated = understatedFlash(build);

@@ -46,7 +46,7 @@
 import fs from 'node:fs/promises';
 import { EmbeddedError } from '../../core/errors.js';
 import type { OsInfo } from '../../core/os/platform.js';
-import { isInside } from '../arduino/paths.js';
+import { resolveInsideRoots } from '../../core/paths.js';
 import type { AdapterContext } from '../types.js';
 import type { PioEnvironment, ProjectConfig } from './config.js';
 import { multiValues } from './config.js';
@@ -298,31 +298,16 @@ async function librariesIn(
  * A folder the project names is read, or built into and uploaded from, so it has to
  * be somewhere this server is allowed to work. `platformio.ini` is project content.
  */
-export function assertInsideRoots(
+export async function assertInsideRoots(
   os: OsInfo,
   project: string,
   option: string,
   value: string,
   roots: readonly string[] | undefined,
-): string {
+): Promise<string> {
   const resolved = os.path.resolve(project, value);
-  if (
-    roots === undefined ||
-    roots.some((root) => isInside(resolved, os.path.resolve(root), os.path))
-  ) {
-    return resolved;
-  }
-  throw new EmbeddedError(
-    'PATH_NOT_ALLOWED',
-    `\`${option} = ${value}\` leaves the project roots.`,
-    {
-      hint: 'A folder outside the allowed roots would be read, or its firmware uploaded, by this server.',
-      remediation: [
-        'Use a folder inside the project, or add its parent with --allowed-root if it is meant to be used.',
-      ],
-      details: { option, value, resolved },
-    },
-  );
+  if (roots === undefined) return resolved;
+  return resolveInsideRoots(resolved, roots, { label: option, mustExist: false });
 }
 
 async function boardFindings(
@@ -335,10 +320,7 @@ async function boardFindings(
   if (!env.board) return [];
   const p = os.path;
   const configured = config.platformio.boards_dir?.[0];
-  const dir =
-    configured === undefined
-      ? p.resolve(project, 'boards')
-      : assertInsideRoots(os, project, 'boards_dir', configured, roots);
+  const dir = await assertInsideRoots(os, project, 'boards_dir', configured ?? 'boards', roots);
   const file = p.join(dir, `${env.board}.json`);
   const flags = buildSection(await readManifest(file)).extra_flags;
   return shellValues(flags).map((value) => ({
@@ -376,12 +358,13 @@ export async function findProjectCode(
   const names = envs.map((e) => e.name);
   const dirOption = (option: string, fallback: string) => {
     const value = config.platformio[option]?.[0];
-    return value === undefined
-      ? p.resolve(project, fallback)
-      : assertInsideRoots(os, project, option, value, options.roots);
+    return assertInsideRoots(os, project, option, value ?? fallback, options.roots);
   };
-  const libDir = dirOption('lib_dir', 'lib');
-  const libdeps = dirOption('libdeps_dir', p.join('.pio', 'libdeps'));
+  const libDir = await dirOption('lib_dir', 'lib');
+  const libdeps = await dirOption('libdeps_dir', p.join('.pio', 'libdeps'));
+  if (config.buildDir !== undefined && os.env.PLATFORMIO_BUILD_DIR === undefined) {
+    await dirOption('build_dir', p.join('.pio', 'build'));
+  }
 
   const found = projectFindings(os, config);
   for (const env of envs) {
@@ -389,7 +372,7 @@ export async function findProjectCode(
     found.push(...(await boardFindings(os, project, config, env, options.roots)));
     found.push(...(await librariesIn(os, project, p.join(libdeps, env.name), [env.name])));
     for (const extra of env.options.lib_extra_dirs ?? []) {
-      const dir = assertInsideRoots(os, project, 'lib_extra_dirs', extra, options.roots);
+      const dir = await assertInsideRoots(os, project, 'lib_extra_dirs', extra, options.roots);
       found.push(...(await librariesIn(os, project, dir, [env.name])));
     }
   }
