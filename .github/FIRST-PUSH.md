@@ -15,10 +15,17 @@ Paste one code block at a time, and read its result before the next. The blocks 
 no comments, because an interactive zsh does not treat `#` as one. If a command still
 shows an angle-bracket placeholder after step 1, that step did not finish.
 
-## Read this first: the private stage has a budget
+## Read this first: CI waits until the repository is public
 
-All six runner labels work on a private repository, so the whole matrix can start
-there. Private runs are paid for, though, and public runs are free.
+Every job in `ci.yml` carries `if: ${{ !github.event.repository.private }}`, so while
+the repository is private each job is skipped, which costs nothing. Private runs are
+paid for and public runs on standard runners are free, and the owner chose to find
+cross-OS failures in public rather than pay. **The first real run is the push in
+step 10.** Until then, steps 6 and 7 show skipped jobs, and the gates you run yourself
+in step 2 are the only check.
+
+To run CI privately anyway, delete those six `if:` lines first, then budget for it
+with the figures below. All six runner labels work on a private repository.
 
 - A free account or organisation gets **$12 of Actions compute a month**, shared with
   anything else it runs privately. With no payment method on file, usage is blocked
@@ -41,10 +48,10 @@ The table is a ceiling: every job hitting its `timeout-minutes`. The estimate as
 jobs take 20% to 35% of that, or 310 to 550 minutes. That share is a guess, because no
 job has ever run.
 
-What this means for push day:
+What this means if you do run CI privately:
 
-- **Plan for one full run while private.** Do not wait for an all-green run: the
-  allowance can run out first, and the rest then runs after going public, for free.
+- **Plan for one full run.** Do not wait for an all-green run: the allowance can run
+  out first, and the rest then runs after going public, for free.
 - Every push to `main` is another full run. `gh run rerun --failed` pays only for the
   jobs it repeats.
 - At most 20 jobs run at once, and at most 5 of those on macOS, so a long list of
@@ -139,7 +146,9 @@ npm ci
 ## 1. Set the owner
 
 Type your GitHub user or organisation in place of the placeholder, without the angle
-brackets. This also rewrites this file, so every later command becomes concrete.
+brackets. This also rewrites this file, so every later command becomes concrete. If the
+repository is not called `embedded-mcp`, add `--repo <name>`: every address then names
+it, and the npm package and the MCP Registry name stay `embedded-mcp`.
 
 ```bash
 node scripts/set-owner.mjs <owner> && git commit -am "Set the GitHub owner"
@@ -202,6 +211,14 @@ git remote -v
 
 Do not add `--push` to `gh repo create`: step 5 pushes the one branch by name.
 
+If the private, empty repository already exists, add it as the remote instead, and check
+it is still empty: `git ls-remote` must print nothing.
+
+```bash
+git remote add origin https://github.com/<owner>/embedded-mcp.git
+git ls-remote origin
+```
+
 ## 5. Push main **[R]**
 
 ```bash
@@ -220,6 +237,11 @@ gh auth setup-git
 ```
 
 ## 6. Watch the first CI run **[R]**
+
+While the repository is private, every job of this run is skipped (see
+[Read this first](#read-this-first-ci-waits-until-the-repository-is-public)), and that
+is the expected result: check it is skipped rather than failed, then go to step 8. The
+commands below and step 7 apply from step 10 on, or here if you removed the `if:` lines.
 
 Give GitHub a few seconds to register the run, then:
 
@@ -310,7 +332,9 @@ cell that did not run is "not run", never "passed".
 ## 8. Flip to public **[R]**
 
 Go public when every job has either passed, failed with a decision recorded in step 7,
-or never started because the allowance ran out.
+or never started because the allowance ran out. With CI skipped while private, that means
+when step 2's gates have passed on every OS you can reach; the first CI results will then
+be public.
 
 **What this exposes:**
 
