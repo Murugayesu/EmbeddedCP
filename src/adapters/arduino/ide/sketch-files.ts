@@ -34,7 +34,9 @@ import type { Stats } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EmbeddedError } from '../../../core/errors.js';
+import type { OsInfo } from '../../../core/os/platform.js';
 import { resolveInsideRoots } from '../paths.js';
+import { resolveForRecipe } from '../recipe-paths.js';
 
 /** Extensions arduino-cli compiles from a sketch folder, as the tool exposes them. */
 export const SKETCH_EXTENSIONS = ['.ino', '.h', '.hpp', '.c', '.cpp', '.S'] as const;
@@ -95,6 +97,21 @@ export function validateSketchName(name: string): void {
 }
 
 export function validateFileName(name: string): void {
+  // [R] The ESP32 core hands `<sketch>/build_opt.h` to every gcc call as `"@{build.opt.path}"`
+  // (`recipe.c.o.pattern` and `recipe.cpp.o.pattern` in arduino-esp32's platform.txt, copied
+  // from the sketch by `recipe.hooks.prebuild.5`), and gcc reads an `@file` as command-line
+  // flags, `-wrapper` included. Read from the repository, not run: no ESP32 core is installed.
+  if (name.toLowerCase() === 'build_opt.h') {
+    throw new EmbeddedError('INVALID_ARGUMENT', `"${name}" cannot be written by this tool.`, {
+      hint:
+        "Some Arduino cores, the ESP32 core among them, pass a sketch's build_opt.h to the " +
+        'compiler as a file of raw flags, so its content is run as compiler options, not compiled.',
+      remediation: [
+        'Put the definitions in a normal header or in the sketch, or ask the user to create build_opt.h themselves.',
+      ],
+      details: { file: name },
+    });
+  }
   const ext = path.extname(name);
   const stem = name.slice(0, name.length - ext.length).split('.')[0] ?? '';
   const ok =
@@ -177,6 +194,8 @@ export interface PlanOptions {
   ledger: SketchWriteLedger;
   now: number;
   caseInsensitive: boolean;
+  /** Decides which shell characters a folder name may not carry; see `recipe-paths.ts`. */
+  host: Pick<OsInfo, 'platform'>;
 }
 
 /**
@@ -194,10 +213,14 @@ export async function planSketchWrite(
     ]);
   }
 
-  const sketchDir = await resolveInsideRoots(sketch, options.roots, {
-    label: 'sketch',
-    mustExist: false,
-  });
+  // The folder name rule below covers only the last component. A parent can carry a
+  // quote too, and a sketch under it would be refused by every build tool anyway.
+  const sketchDir = await resolveForRecipe(
+    sketch,
+    options.roots,
+    { label: 'sketch', mustExist: false },
+    options.host,
+  );
   const sketchName = path.basename(sketchDir);
   const mainIno = `${sketchName}.ino`;
   const same = (a: string, b: string) =>

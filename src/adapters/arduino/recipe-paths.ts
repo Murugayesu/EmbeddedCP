@@ -1,0 +1,136 @@
+/**
+ * The characters a path may not contain once arduino-cli will write it into a
+ * build or upload recipe.
+ *
+ * `resolveInsideRoots` proves where a path is, not what its folder names say.
+ * arduino-cli substitutes the sketch, build and library paths into the
+ * `platform.txt` recipes, then splits the expanded text into arguments again, so
+ * a folder name is parsed as recipe syntax, not carried as data. The same hole
+ * was closed for `port` in `tools/upload-target.ts`; this is the guard for the
+ * paths, shared by every tool that hands one to arduino-cli.
+ *
+ * Reading, not running (`[R]`): the splitter is `SplitQuotedString` in
+ * github.com/arduino/go-properties-orderedmap (`strings.go`), called with the
+ * quote set `"'` and its error discarded by `prepareCommandForRecipe` in
+ * arduino-cli's builder and by `runTool` in `commands/service_upload.go`. It cuts
+ * on single spaces, opens a quote on a word that starts with one, and closes it on
+ * the next word that ends with the same one. A path with `" ` in it therefore ends
+ * a `"{build.path}"` segment early, and the words after it become arguments of
+ * gcc or avrdude, where gcc's `-wrapper` runs a program. NTFS cannot hold a `"`, so
+ * on Windows this needs a path that does not exist yet, but the check does not
+ * depend on the host: the string is what is refused.
+ *
+ * The shell characters are a second layer, on macOS and Linux only. The ESP32
+ * core's `platform.txt` (`recipe.hooks.*` in arduino-esp32, read on 2026-11-25)
+ * wraps paths as `bash -c "... "{build.source.path}" ..."` and
+ * `bash -c "echo '...' > '{build.path}/flash_args'"`. The splitter strips only the
+ * outer quotes, so bash reads the path again: `'` ends a single-quoted path with no
+ * space needed, and `$` and the backtick run commands inside the double quotes. Its
+ * `.windows` patterns use `cmd /c`, where none of the three is special, which is why
+ * the host decides. An apostrophe is otherwise harmless in a `"`-quoted segment,
+ * and `O'Brien` stays usable on Windows.
+ */
+
+import { EmbeddedError } from '../../core/errors.js';
+import type { OsInfo } from '../../core/os/platform.js';
+import type { PathCheckOptions } from './paths.js';
+import { resolveInsideRoots } from './paths.js';
+
+type Host = Pick<OsInfo, 'platform'>;
+
+interface Verdict {
+  /** What to call the character in a message; never the raw character for a control. */
+  name: string;
+  why: string;
+}
+
+const QUOTE_WHY =
+  'arduino-cli splits the expanded build recipe on quote characters, so a double quote ' +
+  'ends a quoted argument early and the words after it become arguments of the compiler ' +
+  'or uploader.';
+
+const CONTROL_WHY =
+  'a control character, line break or paragraph separator is not part of a real folder ' +
+  'name, and can end a command line inside a recipe.';
+
+const SHELL_WHY: Record<string, string> = {
+  "'":
+    "some cores' build hooks run the path through `bash -c` inside single quotes, so an " +
+    'apostrophe ends them early and the rest runs as shell commands.',
+  $: "some cores' build hooks run the path through `bash -c` inside double quotes, where $ still runs commands.",
+  '`':
+    "some cores' build hooks run the path through `bash -c` inside double quotes, where a " +
+    'backtick still runs commands.',
+};
+
+function isControl(code: number): boolean {
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+}
+
+function judge(char: string, host: Host): Verdict | undefined {
+  const code = char.codePointAt(0) ?? 0;
+  if (isControl(code)) {
+    return {
+      name: `control character U+${code.toString(16).toUpperCase().padStart(4, '0')}`,
+      why: CONTROL_WHY,
+    };
+  }
+  if (char === '"') return { name: 'double quote (")', why: QUOTE_WHY };
+  const shellWhy = host.platform === 'win32' ? undefined : SHELL_WHY[char];
+  if (shellWhy) return { name: `\`${char}\``, why: shellWhy };
+  return undefined;
+}
+
+/** The folder or file name holding position `index`, so the message points at it. */
+function componentAt(value: string, index: number): string {
+  const start = Math.max(value.lastIndexOf('/', index - 1), value.lastIndexOf('\\', index - 1)) + 1;
+  const ends = [value.indexOf('/', index), value.indexOf('\\', index)].filter((i) => i >= 0);
+  const end = ends.length > 0 ? Math.min(...ends) : value.length;
+  return value.slice(start, end);
+}
+
+/**
+ * Throws INVALID_ARGUMENT, naming the character and why, if any part of `value`
+ * would be read as recipe syntax. Returns `value` so it can wrap an expression.
+ */
+export function assertRecipeSafePath(value: string, label: string, host: Host): string {
+  let index = 0;
+  for (const char of value) {
+    const verdict = judge(char, host);
+    if (verdict) {
+      // JSON escaping keeps a control character from reaching the model's context raw.
+      const component = JSON.stringify(componentAt(value, index));
+      throw new EmbeddedError(
+        'INVALID_ARGUMENT',
+        `The \`${label}\` path has a ${verdict.name} in the folder or file name ${component}.`,
+        {
+          hint: `Refused because ${verdict.why}`,
+          remediation: [
+            `Rename or move the ${label} so no part of its path contains that character.`,
+          ],
+          details: { argument: label, character: verdict.name },
+        },
+      );
+    }
+    index += char.length;
+  }
+  return value;
+}
+
+/**
+ * `resolveInsideRoots`, plus the character check on both the path as given and the
+ * path it resolves to. The second matters because a link inside a root can lead to a
+ * folder whose name was never typed by the caller, and the resolved form is what
+ * arduino-cli receives. The given form is checked first so that a refusal happens
+ * before the filesystem is touched.
+ */
+export async function resolveForRecipe(
+  candidate: string,
+  roots: readonly string[],
+  options: PathCheckOptions,
+  host: Host,
+): Promise<string> {
+  assertRecipeSafePath(candidate, options.label, host);
+  const resolved = await resolveInsideRoots(candidate, roots, options);
+  return assertRecipeSafePath(resolved, options.label, host);
+}

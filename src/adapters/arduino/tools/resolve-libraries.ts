@@ -27,7 +27,7 @@ import type { HeaderPlan, ResolvedCandidate } from '../library-resolve.js';
 import { architectureOf, planHeader, searchFailedPlan, searchQueries } from '../library-resolve.js';
 import type { CompileOutcome } from '../parse.js';
 import { COMPILE_CODES, missingHeaders } from '../parse.js';
-import { resolveInsideRoots } from '../paths.js';
+import { resolveForRecipe } from '../recipe-paths.js';
 import { DEFAULT_COMPILE_TIMEOUT_MS, runCompile } from './compile.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { additionalUrlsField, callOptions } from './deps.js';
@@ -99,9 +99,12 @@ export function registerResolveLibrariesTool(reg: ToolRegistrar, deps: ArduinoTo
     summarize: (data: ResolveData) => summarizeResolve(data),
     handler: async (args, tool): Promise<ResolveData> => {
       if (args.install === true) requireConfirmation(deps, args.confirm);
-      const sketch = await resolveInsideRoots(args.sketch, deps.ctx.config.projectRoots, {
-        label: 'sketch',
-      });
+      const sketch = await resolveForRecipe(
+        args.sketch,
+        deps.ctx.config.projectRoots,
+        { label: 'sketch' },
+        deps.ctx.os,
+      );
       const fqbn = assertFqbn(args.fqbn);
       const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
       const { cli, indexes } = await deps.runtime.require();

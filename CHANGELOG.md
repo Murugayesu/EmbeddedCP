@@ -162,6 +162,19 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   port that `board list` identifies as a different platform than the FQBN is refused with
   `BOARD_MISMATCH` unless `confirm: true`; an unidentified port is allowed and the result says
   it was not checked. Tested against a hand-written `board list` fixture only.
+- Arduino: `arduino_compile`, `arduino_upload` and `arduino_resolve_libraries` passed the
+  sketch, `buildPath` and `libraries` paths to arduino-cli with only a root check, and
+  arduino-cli splits its expanded build recipes on quote characters again. A `"` in any
+  folder name could add arguments to gcc (`-wrapper` runs a program) at `none` tier, with no
+  confirmation. A `"`, a control character (C0, DEL, C1) or a Unicode line or paragraph
+  separator in any part of those paths is now refused with `INVALID_ARGUMENT` before any
+  process starts, on every OS. It mattered on macOS and Linux; NTFS cannot hold a `"`, so
+  Windows was exposed only through a path that did not exist yet. On macOS and Linux an
+  apostrophe, `$` and a backtick are refused too, because the ESP32 core runs these paths
+  through `bash -c`, where they end a quote or run a command; Windows keeps all three, as
+  that core uses `cmd /c` there. `arduino_sketch_write` also checks every folder of the
+  sketch path, and refuses to create `build_opt.h`, which the ESP32 core hands to gcc as a
+  file of raw flags. The recipes were read from the cores' source, not run.
 
 ### Fixed
 

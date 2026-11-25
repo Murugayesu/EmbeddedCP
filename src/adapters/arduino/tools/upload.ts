@@ -66,8 +66,8 @@ import { assertFqbn } from '../chip/board.js';
 import type { UploadRun } from '../cli.js';
 import type { CompileOutcome } from '../parse.js';
 import { COMPILE_CODES } from '../parse.js';
-import { resolveInsideRoots } from '../paths.js';
 import { findSuspectedPortHolders, isArduinoSerialMonitor } from '../port-holder.js';
+import { resolveForRecipe } from '../recipe-paths.js';
 import { portlessLeaseKey } from '../upload-profile.js';
 import { DEFAULT_COMPILE_TIMEOUT_MS, runCompile } from './compile.js';
 import type { ArduinoToolDeps } from './deps.js';
@@ -168,13 +168,33 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
     summarize: (data: UploadData) => summarizeUpload(data),
     handler: async (args, tool): Promise<UploadData> => {
       const roots = deps.ctx.config.projectRoots;
-      const sketch = await resolveInsideRoots(args.sketch, roots, { label: 'sketch' });
+      const host = deps.ctx.os;
+      const sketch = await resolveForRecipe(args.sketch, roots, { label: 'sketch' }, host);
       const fqbn = assertFqbn(args.fqbn);
       assertTargetArgs(args);
       const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
+      const compileFirst = args.compile !== false;
+      // Every path is refused here, before the first arduino-cli call, so a rejected
+      // value never reaches a subprocess, not even discovery's.
+      const explicitBuildPath = args.buildPath
+        ? await resolveForRecipe(
+            args.buildPath,
+            roots,
+            {
+              label: 'buildPath',
+              // Compiling creates it; uploading existing binaries needs them there.
+              mustExist: !compileFirst,
+            },
+            host,
+          )
+        : undefined;
+      const libraries = await Promise.all(
+        (args.libraries ?? []).map((dir) =>
+          resolveForRecipe(dir, roots, { label: 'libraries entry' }, host),
+        ),
+      );
       const { cli, indexes } = await deps.runtime.require();
       const additionalUrls = indexes.forCall({ explicit });
-      const compileFirst = args.compile !== false;
       const dryRun = (args as { dryRun?: boolean }).dryRun === true;
 
       const profile = await readProfile(cli, fqbn, tool);
@@ -218,14 +238,6 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       if (args.programmer) request.programmer = args.programmer;
       if (args.verify) request.verify = true;
 
-      const explicitBuildPath = args.buildPath
-        ? await resolveInsideRoots(args.buildPath, roots, {
-            label: 'buildPath',
-            // Compiling creates it; uploading existing binaries needs them there.
-            mustExist: !compileFirst,
-          })
-        : undefined;
-
       const plan: UploadData = {
         executed: false,
         sketch,
@@ -259,13 +271,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       if (compileFirst) {
         const compileRequest: CompileRequest = { sketch, fqbn, additionalUrls };
         if (explicitBuildPath) compileRequest.buildPath = explicitBuildPath;
-        if (args.libraries && args.libraries.length > 0) {
-          compileRequest.libraries = await Promise.all(
-            args.libraries.map((dir) =>
-              resolveInsideRoots(dir, roots, { label: 'libraries entry' }),
-            ),
-          );
-        }
+        if (libraries.length > 0) compileRequest.libraries = libraries;
         plan.compileArgs = compileArgv(compileRequest);
         plan.compileDisplay = displayCommand(cli.executable, plan.compileArgs);
 

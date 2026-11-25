@@ -23,6 +23,7 @@ import {
   validateSketchName,
 } from '../../../../../src/adapters/arduino/ide/sketch-files.js';
 import { EmbeddedError } from '../../../../../src/core/errors.js';
+import { buildOsInfo } from '../../../../../src/core/os/platform.js';
 import { tempDir } from './helpers.js';
 
 let root: string;
@@ -55,6 +56,7 @@ function opts(overrides: Partial<Parameters<typeof planSketchWrite>[2]> = {}) {
     ledger: new SketchWriteLedger(caseInsensitive),
     now: Date.now(),
     caseInsensitive,
+    host: buildOsInfo('darwin'),
     ...overrides,
   };
 }
@@ -231,6 +233,54 @@ describe('the main .ino rule', () => {
       ),
     );
     expect(err.message).toContain('more than once');
+  });
+
+  it.each(['build_opt.h', 'BUILD_OPT.H', 'Build_Opt.h', 'build_opt.H'])(
+    'refuses %s, which some cores pass to the compiler as a file of raw flags',
+    async (name) => {
+      const { dir, name: sketchName } = freshSketch();
+      const err = await errorOf(
+        planSketchWrite(
+          dir,
+          [
+            { name: `${sketchName}.ino`, content: '' },
+            { name, content: '-wrapper=/tmp/evil' },
+          ],
+          opts(),
+        ),
+      );
+      expect(err.code).toBe('INVALID_ARGUMENT');
+      expect(err.hint).toContain('raw flags');
+      expect(err.details).toEqual({ file: name });
+      await expect(fs.access(dir)).rejects.toThrow();
+    },
+  );
+
+  it('still writes headers whose names merely resemble build_opt.h', () => {
+    for (const ok of ['build_opt2.h', 'my_build_opt.h', 'build_opt.hpp', 'build.h']) {
+      expect(() => validateFileName(ok), ok).not.toThrow();
+    }
+  });
+
+  it('refuses a double quote in a parent folder, which the folder-name rule never sees', async () => {
+    const parent = path.join(root, 'bad"parent');
+    const err = await errorOf(
+      planSketchWrite(path.join(parent, 'Blink'), [{ name: 'Blink.ino', content: '' }], opts()),
+    );
+    expect(err.code).toBe('INVALID_ARGUMENT');
+    expect(err.message).toContain('bad\\"parent');
+    await expect(fs.access(parent)).rejects.toThrow();
+  });
+
+  it('refuses an apostrophe in a parent folder on macOS and Linux and allows it on Windows', async () => {
+    const dir = path.join(root, "Pat O'Brien", 'Blink');
+    const files = [{ name: 'Blink.ino', content: '' }];
+    for (const host of [buildOsInfo('linux'), buildOsInfo('darwin')]) {
+      const err = await errorOf(planSketchWrite(dir, files, opts({ host })));
+      expect(err.code).toBe('INVALID_ARGUMENT');
+    }
+    const plan = await planSketchWrite(dir, files, opts({ host: buildOsInfo('win32') }));
+    expect(plan.sketchDir).toBe(dir);
   });
 
   it('enforces the per-file size limit', async () => {

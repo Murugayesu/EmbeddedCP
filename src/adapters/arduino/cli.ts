@@ -19,6 +19,7 @@
 
 import { EmbeddedError } from '../../core/errors.js';
 import type { Logger } from '../../core/logging.js';
+import type { OsInfo } from '../../core/os/platform.js';
 import type { ProcessRunner, ResolvedExecutable, RunResult } from '../../core/process/runner.js';
 import type { CompileRequest, IndexOptions, UploadRequest } from './argv.js';
 import {
@@ -40,6 +41,7 @@ import {
 } from './argv.js';
 import { normaliseUploaderText } from './avrdude.js';
 import { boardPropertiesArgv, parseBuildProperties } from './chip/board.js';
+import { assertRecipeSafePath } from './recipe-paths.js';
 import { classifyUploader } from './uploaders.js';
 import type {
   ArduinoDirectories,
@@ -103,6 +105,7 @@ export class ArduinoCli {
     readonly executable: ResolvedExecutable,
     private readonly runner: ProcessRunner,
     private readonly logger: Logger,
+    private readonly host: Pick<OsInfo, 'platform'>,
   ) {}
 
   async version(options: CallOptions = {}): Promise<{ version?: string; date?: string }> {
@@ -206,6 +209,13 @@ export class ArduinoCli {
 
   /** Returns the envelope even on failure: a broken build is data, not an error. */
   async compile(request: CompileRequest, options: CallOptions = {}): Promise<CompileEnvelope> {
+    // A second line of defence behind the tools' own check, so a caller added later
+    // cannot reach a recipe with an unchecked path.
+    assertRecipeSafePath(request.sketch, 'sketch', this.host);
+    if (request.buildPath) assertRecipeSafePath(request.buildPath, 'buildPath', this.host);
+    for (const dir of request.libraries ?? []) {
+      assertRecipeSafePath(dir, 'libraries entry', this.host);
+    }
     const argv = compileArgv(request);
     const run = await this.runner.run(this.executable, argv, {
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
@@ -230,6 +240,7 @@ export class ArduinoCli {
     fqbn: string,
     options: CallOptions & IndexOptions = {},
   ): Promise<string> {
+    assertRecipeSafePath(sketch, 'sketch', this.host);
     const argv = compileShowPropertiesArgv(sketch, fqbn, options);
     const raw = await this.json<RawCompileResult>(argv, options);
     const reported = raw.builder_result?.build_path;
@@ -252,6 +263,9 @@ export class ArduinoCli {
    * back to TOOL_FAILED only for output nothing here recognises.
    */
   async upload(request: UploadRequest, options: CallOptions = {}): Promise<UploadRun> {
+    // The build path is not checked here: when the caller names none it is the
+    // directory arduino-cli itself reported, and refusing that would strand a build.
+    assertRecipeSafePath(request.sketch, 'sketch', this.host);
     const argv = uploadArgv(request);
     const run = await this.runner.run(this.executable, argv, {
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
