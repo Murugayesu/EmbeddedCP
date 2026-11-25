@@ -1,0 +1,64 @@
+/**
+ * The process-level guards in the entry point.
+ *
+ * A fake process stands in for the real one, because emitting these events on
+ * `process` itself would also reach the test runner's own handlers.
+ */
+
+import { EventEmitter } from 'node:events';
+import { describe, expect, it, vi } from 'vitest';
+import { silentLogger } from '../../src/core/logging.js';
+import { installCrashGuards } from '../../src/index.js';
+
+function fakeProcess() {
+  const emitter = new EventEmitter();
+  const exit = vi.fn();
+  const proc = {
+    on: emitter.on.bind(emitter),
+    once: emitter.once.bind(emitter),
+    exit,
+  } as unknown as Pick<NodeJS.Process, 'on' | 'once' | 'exit'>;
+  return { emitter, exit, proc };
+}
+
+describe('crash guards', () => {
+  it('keeps serving after a rejection nobody awaited, and does not shut down', async () => {
+    const { emitter, exit, proc } = fakeProcess();
+    const shutdown = vi.fn(async () => undefined);
+    installCrashGuards({ shutdown }, silentLogger(), proc);
+
+    emitter.emit('unhandledRejection', new Error('Not connected'), Promise.resolve());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(shutdown).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('releases ports through shutdown before exiting on an uncaught exception', async () => {
+    const { emitter, exit, proc } = fakeProcess();
+    const order: string[] = [];
+    const shutdown = vi.fn(async () => {
+      order.push('shutdown');
+    });
+    exit.mockImplementation(() => {
+      order.push('exit');
+    });
+    installCrashGuards({ shutdown }, silentLogger(), proc);
+
+    emitter.emit('uncaughtException', new Error('boom'));
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+
+    expect(order).toEqual(['shutdown', 'exit']);
+  });
+
+  it('still exits when shutdown itself fails', async () => {
+    const { emitter, exit, proc } = fakeProcess();
+    const shutdown = vi.fn(async () => {
+      throw new Error('port stuck');
+    });
+    installCrashGuards({ shutdown }, silentLogger(), proc);
+
+    emitter.emit('uncaughtException', new Error('boom'));
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+  });
+});

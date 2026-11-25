@@ -269,6 +269,38 @@ describe('progress', () => {
     expect(fake.notifications[0]?.method).toBe('notifications/progress');
     expect(fake.notifications[0]?.params?.progressToken).toBe('tok');
   });
+
+  it('never rejects once the client has gone, so a build that fires progress keeps running', async () => {
+    const { fake, reg } = setup();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      reg.tool({
+        name: 'test_progress_gone',
+        title: 'T',
+        description: 'd',
+        input: z.object({}),
+        summarize: () => 'done',
+        handler: async (_args, ctx) => {
+          // Builds fire progress without awaiting it.
+          void ctx.progress({ progress: 1, message: 'compiling' });
+          await ctx.progress({ progress: 2, message: 'linking' });
+          return { built: true };
+        },
+      });
+      const result = await fake.tools
+        .get('test_progress_gone')
+        ?.call({}, { progressToken: 'tok', disconnected: true });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(result?.isError).not.toBe(true);
+      expect(result?.structuredContent).toMatchObject({ ok: true, data: { built: true } });
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
 });
 
 describe('portability constraints', () => {

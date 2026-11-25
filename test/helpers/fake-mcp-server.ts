@@ -24,6 +24,8 @@ export interface CapturedTool {
 export interface FakeCallOptions {
   progressToken?: string | number;
   signal?: AbortSignal;
+  /** Makes every notification reject, as the SDK does once the transport has closed. */
+  disconnected?: boolean;
 }
 
 export interface CapturedResult {
@@ -62,6 +64,7 @@ export function createFakeServer(): FakeServer {
                   ? undefined
                   : { progressToken: opts.progressToken },
               notify: async (n: { method: string; params?: Record<string, unknown> }) => {
+                if (opts.disconnected) throw new Error('Not connected');
                 notifications.push(n);
               },
             },

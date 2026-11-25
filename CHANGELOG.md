@@ -170,6 +170,12 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A client that disconnected during `esp_build` or `pio_build` crashed the server: the next
+  progress notification was rejected and nothing handled it, so shutdown never ran and the port
+  lease, its lock file and any recording were left behind. Progress is now best effort, a stray
+  rejection is logged instead of ending the process, and an uncaught exception runs shutdown
+  before exiting. The disconnect path was traced in the SDK's source and tested with a scripted
+  transport, not with a real client.
 - A tool cancelled while it waited for a port no longer starts its program once the port is
   free. On Windows, a cancelled or timed-out tool whose program left a child process holding its
   output now returns instead of waiting for that child; the child itself is not yet killed.

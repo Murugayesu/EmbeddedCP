@@ -192,10 +192,20 @@ export function createRegistrar(options: RegistrarOptions): ToolRegistrar {
             progress: async (update) => {
               const token = sdkCtx.mcpReq._meta?.progressToken;
               if (token === undefined) return;
-              await sdkCtx.mcpReq.notify({
-                method: 'notifications/progress',
-                params: { progressToken: token, ...update },
-              });
+              // Progress is advisory, and builds fire it without awaiting. Once the
+              // client disconnects the SDK rejects every notify, and an unhandled
+              // rejection there ended the process mid-build, before shutdown could
+              // release a port lease or finish a recording.
+              try {
+                await sdkCtx.mcpReq.notify({
+                  method: 'notifications/progress',
+                  params: { progressToken: token, ...update },
+                });
+              } catch (err) {
+                toolLogger.debug('progress not delivered', {
+                  error: asEmbeddedError(err).message,
+                });
+              }
             },
           };
 

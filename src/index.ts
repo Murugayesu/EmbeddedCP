@@ -15,9 +15,10 @@ import type { CliOverrides } from './core/config/load.js';
 import { loadConfig } from './core/config/load.js';
 import type { Config } from './core/config/schema.js';
 import { asEmbeddedError, EmbeddedError } from './core/errors.js';
-import type { LogLevel } from './core/logging.js';
+import type { Logger, LogLevel } from './core/logging.js';
 import { createLogger, installStdoutGuard, isLogLevel, silentLogger } from './core/logging.js';
 import { currentOsInfo } from './core/os/platform.js';
+import type { ServerContext } from './server.js';
 import { createContext, createServer } from './server.js';
 import { renderDoctor, runDoctor } from './tools/doctor.js';
 
@@ -193,6 +194,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   logger.info('starting', { version, node: process.version, platform: os.platform });
 
   const ctx = createContext({ os, config, logger, version });
+  installCrashGuards(ctx, logger);
 
   // Imported here so the doctor path never loads the transport.
   const { serveStdio } = await import('@modelcontextprotocol/server/stdio');
@@ -223,6 +225,38 @@ export async function main(argv: readonly string[]): Promise<number> {
   });
 
   return 0;
+}
+
+/** Long enough to close sessions and release leases; a hung port must not keep a dead server alive. */
+const SHUTDOWN_DEADLINE_MS = 5_000;
+
+/**
+ * Keeps one stray failure from leaving hardware in a bad state.
+ *
+ * Node ends the process on an unhandled rejection, and that skips shutdown: a
+ * port lease and its lock file stay held, a suspended monitor never resumes and a
+ * recording is cut off. A rejection nobody awaited belongs to work that has already
+ * answered or will time out, so it is logged and the server keeps serving. A
+ * synchronous throw that escaped every handler may have left state half-changed,
+ * so that one still ends the process, but only after shutdown has run.
+ */
+export function installCrashGuards(
+  ctx: Pick<ServerContext, 'shutdown'>,
+  logger: Logger,
+  proc: Pick<NodeJS.Process, 'on' | 'once' | 'exit'> = process,
+): void {
+  proc.on('unhandledRejection', (reason) => {
+    logger.error('unhandled rejection', { error: asEmbeddedError(reason).message });
+  });
+  proc.once('uncaughtException', (error) => {
+    logger.error('uncaught exception', { error: error.message, stack: error.stack });
+    const deadline = setTimeout(() => proc.exit(1), SHUTDOWN_DEADLINE_MS);
+    deadline.unref();
+    void ctx
+      .shutdown()
+      .catch(() => undefined)
+      .finally(() => proc.exit(1));
+  });
 }
 
 /**
