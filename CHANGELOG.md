@@ -74,6 +74,11 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- The MCP SDK and zod are bundled into the published file, so a user's `npm audit` never sees
+  them. The SDK goes from 2.0.0 to 2.4.0, past GHSA-jm63-cq47-j5jp, GHSA-46jr-4wx8-v453,
+  GHSA-f897-62hf-6gxq and GHSA-rvq5-wwqv-78pq (all in the HTTP transports and bearer auth,
+  which this stdio server does not use), and zod from 4.5.4 to 4.6.7, past GHSA-mrhx-c7xc-m3w5,
+  which applies to every tool's input validation. Both are now pinned exactly.
 - PlatformIO: the folders `platformio.ini` names (`lib_dir`, `libdeps_dir`, `boards_dir`,
   `lib_extra_dirs`, `build_dir`), and their defaults, are now resolved through links before the
   project-root check, so a junction or symlink inside the project cannot lead the scan, the build
