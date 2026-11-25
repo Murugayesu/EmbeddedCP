@@ -18,10 +18,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 
 interface SetOwnerModule {
   ownerProblem(owner: unknown): string | undefined;
-  fillDocument(text: string, owner: string): string;
+  repoProblem(repo: unknown): string | undefined;
+  fillDocument(text: string, owner: string, repo?: string): string;
 }
 
-const { ownerProblem, fillDocument } = (await import(
+const { ownerProblem, repoProblem, fillDocument } = (await import(
   pathToFileURL(path.join(repoRoot, 'scripts/set-owner.mjs')).href
 )) as SetOwnerModule;
 
@@ -146,6 +147,22 @@ describe('which owners are accepted', () => {
   });
 });
 
+describe('which repository names are accepted', () => {
+  it.each(['embedded-mcp', 'EmbeddedCP', 'a', 'x.y_z-1'])('accepts %s', (repo) => {
+    expect(repoProblem(repo)).toBeUndefined();
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['an owner/repo pair', 'acme/embedded-mcp'],
+    ['a space', 'embedded mcp'],
+    ['the parent folder', '..'],
+    ['a .git suffix, which provenance would not match', 'EmbeddedCP.git'],
+  ])('refuses %s', (_name, repo) => {
+    expect(repoProblem(repo)).toBeDefined();
+  });
+});
+
 describe('filling a document', () => {
   it('replaces every placeholder form that is an address', () => {
     expect(
@@ -154,6 +171,20 @@ describe('filling a document', () => {
         'acme',
       ),
     ).toBe('github.com/acme/x io.github.acme/x acme/embedded-mcp https://github.com/acme/x');
+  });
+
+  it('names a repository not called embedded-mcp, and keeps the registry name', () => {
+    expect(
+      fillDocument(
+        'github.com/OWNER/embedded-mcp/issues io.github.OWNER/embedded-mcp ' +
+          'gh repo view <owner>/embedded-mcp io.github.<owner>/embedded-mcp',
+        'acme',
+        'AcmeBoards',
+      ),
+    ).toBe(
+      'github.com/acme/AcmeBoards/issues io.github.acme/embedded-mcp ' +
+        'gh repo view acme/AcmeBoards io.github.acme/embedded-mcp',
+    );
   });
 
   it('leaves the word alone when it is prose and not an address', () => {
@@ -182,6 +213,30 @@ describe('running it', () => {
       repository: { type: 'git', url: `${site}.git` },
       support: `${site}/issues`,
     });
+  });
+
+  it('points every address at a repository with another name, and keeps the package name', () => {
+    const result = setOwner('acme', '--repo', 'AcmeBoards');
+    expect(result.out).toContain('repository AcmeBoards');
+    expect(result.code).toBe(0);
+
+    const site = 'https://github.com/acme/AcmeBoards';
+    expect(json('package.json')).toMatchObject({
+      name: 'embedded-mcp',
+      repository: { type: 'git', url: `git+${site}.git` },
+      mcpName: 'io.github.acme/embedded-mcp',
+    });
+    expect(json('server.json')).toMatchObject({
+      name: 'io.github.acme/embedded-mcp',
+      repository: { url: site, source: 'github' },
+    });
+    expect(json('packaging/mcpb/manifest.json')).toMatchObject({ support: `${site}/issues` });
+  });
+
+  it('refuses a bad repository name and writes nothing', () => {
+    const result = setOwner('acme', '--repo', 'acme/AcmeBoards');
+    expect(result.code).not.toBe(0);
+    expect(git('status', '--porcelain')).toBe('');
   });
 
   it('clears everything preflight refuses about the owner, and exits clean', () => {

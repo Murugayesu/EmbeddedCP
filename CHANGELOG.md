@@ -26,7 +26,9 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Serial reads kept every byte at 921600 baud from the ESP32-C3 (110,920 lines in 10 s) and at
   1,000,000 baud from the UNO.
 - `scripts/set-owner.mjs` fills in the GitHub owner in one step, and
-  `.github/FIRST-PUSH.md` lists the commands for putting the project on GitHub.
+  `.github/FIRST-PUSH.md` lists the commands for putting the project on GitHub. `--repo <name>`
+  points every address at a repository with another name, while the npm package and the MCP
+  Registry name stay `embedded-mcp`.
 - Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
   `serial_open` takes `telemetry: true` to start from the first line. Run on a XIAO ESP32-C3 and

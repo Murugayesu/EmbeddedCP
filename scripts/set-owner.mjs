@@ -13,8 +13,12 @@
  * is a decision and not a side effect. Nothing is committed, so the result can
  * be read first.
  *
- *   node scripts/set-owner.mjs <owner>
- *   npm run set-owner -- <owner>
+ *   node scripts/set-owner.mjs <owner> [--repo <name>]
+ *   npm run set-owner -- <owner> [--repo <name>]
+ *
+ * `--repo` names the GitHub repository when it is not called `embedded-mcp`. It
+ * changes the addresses only: the npm package and the MCP Registry name stay
+ * `embedded-mcp`, because users install and look the server up by that name.
  *
  * The exit code is preflight's, so a clean exit means nothing is still refused.
  */
@@ -29,7 +33,10 @@ import { GITHUB_LOGIN, OWNER_PLACEHOLDER } from './preflight-release.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 
+/** The npm package and the MCP Registry name, whatever the repository is called. */
 const PROJECT = 'embedded-mcp';
+/** GitHub's own rule for a repository name. `.` and `..` are refused separately. */
+const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const OWNER_NAME = new RegExp(`^${GITHUB_LOGIN}$`);
 /** The changelog records what happened, so a mention of the placeholder there stays. */
 const HISTORICAL_DOCS = new Set(['CHANGELOG.md']);
@@ -52,9 +59,20 @@ export function ownerProblem(owner) {
   return undefined;
 }
 
+/** Why this repository name cannot be used, or undefined when it can. */
+export function repoProblem(repo) {
+  if (typeof repo !== 'string' || !REPO_NAME.test(repo) || repo === '.' || repo === '..') {
+    return 'A GitHub repository name has 1 to 100 letters, digits, dots, hyphens or underscores.';
+  }
+  // npm provenance compares the URL with the repository that ran the workflow, so a
+  // stray suffix fails the first publish rather than here.
+  if (repo.toLowerCase().endsWith('.git')) return 'Give the repository name without ".git".';
+  return undefined;
+}
+
 /** Each field a manifest needs, in the order it is written. */
-export function ownerFields(owner) {
-  const site = `https://github.com/${owner}/${PROJECT}`;
+export function ownerFields(owner, repo = PROJECT) {
+  const site = `https://github.com/${owner}/${repo}`;
   const registryName = `io.github.${owner}/${PROJECT}`;
   return [
     {
@@ -86,9 +104,13 @@ export function ownerFields(owner) {
   ];
 }
 
-/** The two shapes the placeholder takes, in a manifest or a document. */
-function fillAddresses(text, owner) {
+/**
+ * The two shapes the placeholder takes, in a manifest or a document. The repository
+ * segment of a GitHub address is renamed first; the registry name keeps PROJECT.
+ */
+function fillAddresses(text, owner, repo = PROJECT) {
   return text
+    .replaceAll(`github.com/${OWNER_PLACEHOLDER}/${PROJECT}`, `github.com/${owner}/${repo}`)
     .replaceAll(`github.com/${OWNER_PLACEHOLDER}`, `github.com/${owner}`)
     .replaceAll(`io.github.${OWNER_PLACEHOLDER}`, `io.github.${owner}`);
 }
@@ -107,8 +129,8 @@ function insertAfter(text, file, anchor, key, value) {
 }
 
 /** The new text of one manifest. Throws when it already names someone else. */
-export function fillManifest(text, { file, after, fields }, owner) {
-  let next = fillAddresses(text, owner);
+export function fillManifest(text, { file, after, fields }, owner, repo = PROJECT) {
+  let next = fillAddresses(text, owner, repo);
   // Added last first, so each lands straight after the anchor and the order holds.
   for (const [key, value] of Object.entries(fields).reverse()) {
     const current = JSON.parse(next)[key];
@@ -126,8 +148,13 @@ export function fillManifest(text, { file, after, fields }, owner) {
 }
 
 /** In a document `<owner>` is always this project's owner; bare capitals may be prose. */
-export function fillDocument(text, owner) {
-  return fillAddresses(text, owner).replaceAll('<owner>', owner);
+export function fillDocument(text, owner, repo = PROJECT) {
+  // `gh` commands name the repository as <owner>/embedded-mcp; a registry name
+  // written io.github.<owner>/embedded-mcp keeps the package's name.
+  const repoRefs = new RegExp(String.raw`(?<!io\.github\.)<owner>/${PROJECT}`, 'g');
+  return fillAddresses(text, owner, repo)
+    .replace(repoRefs, `${owner}/${repo}`)
+    .replaceAll('<owner>', owner);
 }
 
 function git(args) {
@@ -142,15 +169,15 @@ function trackedDocuments() {
 }
 
 /** Every file that would change, as `{ file, text }`, with nothing yet written. */
-function planChanges(owner) {
+function planChanges(owner, repo) {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-  const manifests = ownerFields(owner).map((target) => {
+  const manifests = ownerFields(owner, repo).map((target) => {
     const before = read(target.file);
-    return { file: target.file, before, text: fillManifest(before, target, owner) };
+    return { file: target.file, before, text: fillManifest(before, target, owner, repo) };
   });
   const documents = trackedDocuments().map((file) => {
     const before = read(file);
-    return { file, before, text: fillDocument(before, owner) };
+    return { file, before, text: fillDocument(before, owner, repo) };
   });
   return [...manifests, ...documents].filter((change) => change.text !== change.before);
 }
@@ -183,9 +210,13 @@ function runPreflight() {
 
 function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 1) return refuse('Usage: node scripts/set-owner.mjs <owner>');
+  const usage = 'Usage: node scripts/set-owner.mjs <owner> [--repo <name>]';
+  const flag = args.indexOf('--repo');
+  const repo = flag === -1 ? PROJECT : args[flag + 1];
+  if (flag !== -1) args.splice(flag, 2);
+  if (args.length !== 1) return refuse(usage);
   const [owner] = args;
-  const problem = ownerProblem(owner);
+  const problem = ownerProblem(owner) ?? repoProblem(repo);
   if (problem) return refuse(problem);
 
   // A clean tree is what makes the summary below mean exactly what this did, and
@@ -199,7 +230,7 @@ function main() {
 
   let changes;
   try {
-    changes = planChanges(owner);
+    changes = planChanges(owner, repo);
   } catch (err) {
     return refuse(err instanceof Error ? err.message : String(err));
   }
@@ -209,7 +240,7 @@ function main() {
   if (changes.length === 0) {
     log(`Nothing to change: the project already belongs to ${owner}.`);
   } else {
-    log(`Set the owner to ${owner}:`);
+    log(`Set the owner to ${owner}${repo === PROJECT ? '' : `, repository ${repo}`}:`);
     process.stdout.write(git(['--no-pager', 'diff', '--stat']).stdout);
     log('Nothing is committed. Read it with `git diff`, or undo it with `git restore .`.');
   }
