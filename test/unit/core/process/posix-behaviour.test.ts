@@ -78,6 +78,15 @@ describe('killTree on POSIX', () => {
   });
 });
 
+describe('killTree on Windows', () => {
+  it('closes pipes held after the direct child exits', async () => {
+    const child = fakeChild({ exitCode: 0 });
+    await killTree(asChild(child), { platform: 'win32', graceMs: 1 });
+    expect(child.stdout.destroy).toHaveBeenCalled();
+    expect(child.stderr.destroy).toHaveBeenCalled();
+  });
+});
+
 describe('starting a program that cannot start', () => {
   it('does not call an existing program missing', async () => {
     // Node reports a bad working directory as ENOENT for the program, as Linux

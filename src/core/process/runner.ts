@@ -125,6 +125,9 @@ export class RealProcessRunner implements ProcessRunner {
     args: readonly string[],
     options: RunOptions = {},
   ): Promise<RunResult> {
+    if (options.signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', `\`${basename(cmd)}\` was cancelled before it started.`);
+    }
     const platform = options.platform ?? process.platform;
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
@@ -202,6 +205,8 @@ export class RealProcessRunner implements ProcessRunner {
       void stop();
     };
     options.signal?.addEventListener('abort', onAbort, { once: true });
+    // An abort that raced with setup must still stop the process we just spawned.
+    if (options.signal?.aborted) onAbort();
 
     try {
       const { code, signal } = await waitForClose(child, cmd, args);

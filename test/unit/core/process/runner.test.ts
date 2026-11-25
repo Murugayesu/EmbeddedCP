@@ -95,6 +95,14 @@ describe('RealProcessRunner', () => {
     expect((err as EmbeddedError).code).toBe('CANCELLED');
   });
 
+  it('does not start a process when its signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      runner.run(node, ['-e', 'process.exit(7)'], { signal: controller.signal }),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
   it('maps a missing executable to TOOLCHAIN_NOT_FOUND', async () => {
     const err = await runner
       .run(markResolved(path.join(fixtures, 'definitely-not-here')), [])

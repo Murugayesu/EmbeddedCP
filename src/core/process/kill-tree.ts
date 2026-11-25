@@ -42,10 +42,13 @@ export async function killTree(child: ChildProcess, options: KillTreeOptions = {
   const exited = child.exitCode !== null || child.signalCode !== null;
 
   if (platform === 'win32') {
-    if (exited) return;
-    await runTaskkill(pid);
-    // taskkill /F is already forceful; nothing softer to escalate from.
-    await waitForExit(child, graceMs);
+    if (!exited) await runTaskkill(pid);
+    // A wrapper may exit while a descendant keeps its pipes open. taskkill cannot
+    // find that tree by the exited parent's PID, so stop waiting on those pipes.
+    if (!(await waitForExit(child, graceMs))) {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    }
     return;
   }
 

@@ -159,6 +159,10 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A tool cancelled while it waited for a port no longer starts its program once the port is
+  free. On Windows, a cancelled or timed-out tool whose program left a child process holding its
+  output now returns instead of waiting for that child; the child itself is not yet killed.
+  Tested with unit tests, and the Windows pipe release in a standalone run on Windows 11.
 - Arduino: `arduino_upload` to an ESP32 on its own USB (for example an ESP32-C3 running
   MicroPython) failed with arduino-cli's bare `exit status 2`. When esptool reports "No serial
   data received" or "Unable to verify flash chip connection" on a `303a` port, the error now
