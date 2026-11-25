@@ -153,6 +153,12 @@ export async function mcpHandshake(entry, cwd, env = process.env) {
   } finally {
     clearTimeout(timer);
     child.stdin.end();
-    child.kill();
+    // The caller deletes `cwd` next, and Windows refuses to delete a folder that
+    // a live process has as its working directory, so wait for the exit itself.
+    if (child.exitCode === null && child.signalCode === null) {
+      const gone = once(child, 'exit').catch(() => undefined);
+      child.kill();
+      await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, 5_000).unref())]);
+    }
   }
 }
