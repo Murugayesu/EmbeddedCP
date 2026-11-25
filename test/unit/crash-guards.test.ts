@@ -34,7 +34,7 @@ describe('crash guards', () => {
     expect(exit).not.toHaveBeenCalled();
   });
 
-  it('releases ports through shutdown before exiting on an uncaught exception', async () => {
+  it('stops serving, then releases ports through shutdown, then exits on an uncaught exception', async () => {
     const { emitter, exit, proc } = fakeProcess();
     const order: string[] = [];
     const shutdown = vi.fn(async () => {
@@ -43,12 +43,29 @@ describe('crash guards', () => {
     exit.mockImplementation(() => {
       order.push('exit');
     });
-    installCrashGuards({ shutdown }, silentLogger(), proc);
+    const stopServing = vi.fn(async () => {
+      order.push('stop serving');
+    });
+    installCrashGuards({ shutdown }, silentLogger(), proc, stopServing);
 
     emitter.emit('uncaughtException', new Error('boom'));
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
 
-    expect(order).toEqual(['shutdown', 'exit']);
+    expect(order).toEqual(['stop serving', 'shutdown', 'exit']);
+  });
+
+  it('still shuts down when closing the transport fails', async () => {
+    const { emitter, exit, proc } = fakeProcess();
+    const shutdown = vi.fn(async () => undefined);
+    const stopServing = vi.fn(async () => {
+      throw new Error('transport already closed');
+    });
+    installCrashGuards({ shutdown }, silentLogger(), proc, stopServing);
+
+    emitter.emit('uncaughtException', new Error('boom'));
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+
+    expect(shutdown).toHaveBeenCalled();
   });
 
   it('still exits when shutdown itself fails', async () => {

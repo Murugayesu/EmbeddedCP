@@ -194,7 +194,8 @@ export async function main(argv: readonly string[]): Promise<number> {
   logger.info('starting', { version, node: process.version, platform: os.platform });
 
   const ctx = createContext({ os, config, logger, version });
-  installCrashGuards(ctx, logger);
+  let stopServing: (() => Promise<void>) | undefined;
+  installCrashGuards(ctx, logger, process, () => stopServing?.());
 
   // Imported here so the doctor path never loads the transport.
   const { serveStdio } = await import('@modelcontextprotocol/server/stdio');
@@ -205,6 +206,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     legacy: 'serve',
     onerror: (error) => logger.error('transport error', { error: error.message }),
   });
+  stopServing = () => handle.close();
 
   await new Promise<void>((resolve) => {
     const shutdown = (signal: string) => {
@@ -239,11 +241,17 @@ const SHUTDOWN_DEADLINE_MS = 5_000;
  * answered or will time out, so it is logged and the server keeps serving. A
  * synchronous throw that escaped every handler may have left state half-changed,
  * so that one still ends the process, but only after shutdown has run.
+ *
+ * Serving stops first. Otherwise a call arriving during shutdown could take a port
+ * and start a write that the exit then cuts off, and a call already running would
+ * keep its process going after its lease was released. Closing the transport also
+ * aborts the calls in flight, which stops their processes.
  */
 export function installCrashGuards(
   ctx: Pick<ServerContext, 'shutdown'>,
   logger: Logger,
   proc: Pick<NodeJS.Process, 'on' | 'once' | 'exit'> = process,
+  stopServing: () => Promise<void> | void = () => undefined,
 ): void {
   proc.on('unhandledRejection', (reason) => {
     logger.error('unhandled rejection', { error: asEmbeddedError(reason).message });
@@ -252,8 +260,10 @@ export function installCrashGuards(
     logger.error('uncaught exception', { error: error.message, stack: error.stack });
     const deadline = setTimeout(() => proc.exit(1), SHUTDOWN_DEADLINE_MS);
     deadline.unref();
-    void ctx
-      .shutdown()
+    void Promise.resolve()
+      .then(stopServing)
+      .catch(() => undefined)
+      .then(() => ctx.shutdown())
       .catch(() => undefined)
       .finally(() => proc.exit(1));
   });
