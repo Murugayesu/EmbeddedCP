@@ -44,7 +44,7 @@ git update-index --chmod=+x bin/embedded-mcp.js
 **Fill in the owner.** Run this with the real GitHub user or organisation:
 
 ```bash
-node scripts/set-owner.mjs <owner>
+node scripts/set-owner.mjs Murugayesu
 ```
 
 It checks the name, refuses a dirty tree, makes the changes below all together or
@@ -55,18 +55,18 @@ ship in the package and fail provenance. Preflight refuses anything still unfill
 `package.json` gains:
 
 ```json
-"repository": { "type": "git", "url": "git+https://github.com/OWNER/embedded-mcp.git" },
-"homepage": "https://github.com/OWNER/embedded-mcp#readme",
-"bugs": { "url": "https://github.com/OWNER/embedded-mcp/issues" },
-"mcpName": "io.github.OWNER/embedded-mcp",
+"repository": { "type": "git", "url": "git+https://github.com/Murugayesu/EmbeddedCP.git" },
+"homepage": "https://github.com/Murugayesu/EmbeddedCP#readme",
+"bugs": { "url": "https://github.com/Murugayesu/EmbeddedCP/issues" },
+"mcpName": "io.github.Murugayesu/embedded-mcp",
 ```
 
-`server.json`: `"name"` becomes `io.github.OWNER/embedded-mcp`, equal to that `mcpName`,
-and it gains `"repository": { "url": "https://github.com/OWNER/embedded-mcp", "source": "github" }`.
+`server.json`: `"name"` becomes `io.github.Murugayesu/embedded-mcp`, equal to that `mcpName`,
+and it gains `"repository": { "url": "https://github.com/Murugayesu/EmbeddedCP", "source": "github" }`.
 
 `packaging/mcpb/manifest.json` gains
-`"repository": { "type": "git", "url": "https://github.com/OWNER/embedded-mcp.git" }`
-and `"support": "https://github.com/OWNER/embedded-mcp/issues"`.
+`"repository": { "type": "git", "url": "https://github.com/Murugayesu/EmbeddedCP.git" }`
+and `"support": "https://github.com/Murugayesu/EmbeddedCP/issues"`.
 
 **At tag time, fold `[Unreleased]` into `[0.1.0]`** in `CHANGELOG.md`, with the tag's
 date. The version stays `0.1.0`, because nothing has been published under it. The release
@@ -140,7 +140,7 @@ settings page that configures it belongs to a package that already exists. So:
 5. Complete a publish through it within 2 days, or the configuration expires.
 
 **MCP Registry** `[R]`: nothing to set up. The workflow logs in with GitHub OIDC,
-which works for the `io.github.OWNER` namespace of the repository it runs in. The
+which works for the `io.github.Murugayesu` namespace of the repository it runs in. The
 `release` environment changes that token's subject, and the registry ignores the
 subject, so the same login works.
 
@@ -231,7 +231,7 @@ because anyone who could replace the bundle could replace the checksum too. The
 attestation does that, and it needs the GitHub CLI:
 
 ```bash
-gh attestation verify embedded-mcp-1.2.3.mcpb --repo <owner>/embedded-mcp
+gh attestation verify embedded-mcp-1.2.3.mcpb --repo Murugayesu/EmbeddedCP
 ```
 
 Attestations `[R]` need a public repository on the Free, Pro and Team plans, and on a

@@ -151,7 +151,7 @@ repository is not called `embedded-mcp`, add `--repo <name>`: every address then
 it, and the npm package and the MCP Registry name stay `embedded-mcp`.
 
 ```bash
-node scripts/set-owner.mjs <owner> && git commit -am "Set the GitHub owner"
+node scripts/set-owner.mjs Murugayesu && git commit -am "Set the GitHub owner"
 git show --stat
 ```
 
@@ -205,7 +205,7 @@ push that contains workflow files needs it.
 
 ```bash
 gh auth status
-gh repo create <owner>/embedded-mcp --private --source=. --remote=origin
+gh repo create Murugayesu/EmbeddedCP --private --source=. --remote=origin
 git remote -v
 ```
 
@@ -215,7 +215,7 @@ If the private, empty repository already exists, add it as the remote instead, a
 it is still empty: `git ls-remote` must print nothing.
 
 ```bash
-git remote add origin https://github.com/<owner>/embedded-mcp.git
+git remote add origin https://github.com/Murugayesu/EmbeddedCP.git
 git ls-remote origin
 ```
 
@@ -356,8 +356,8 @@ git ls-remote origin
 Then flip. The last line must print `PUBLIC`.
 
 ```bash
-gh repo edit <owner>/embedded-mcp --visibility public --accept-visibility-change-consequences
-gh repo view <owner>/embedded-mcp --json visibility --jq .visibility
+gh repo edit Murugayesu/EmbeddedCP --visibility public --accept-visibility-change-consequences
+gh repo view Murugayesu/EmbeddedCP --json visibility --jq .visibility
 ```
 
 ## 9. Turn on what needs a public repository **[R]**
@@ -367,8 +367,8 @@ they come now. Private vulnerability reporting needs a public repository on ever
 Do it first, because `SECURITY.md` points there and the link fails until it is on.
 
 ```bash
-gh api -X PUT repos/<owner>/embedded-mcp/private-vulnerability-reporting
-gh api repos/<owner>/embedded-mcp/private-vulnerability-reporting
+gh api -X PUT repos/Murugayesu/EmbeddedCP/private-vulnerability-reporting
+gh api repos/Murugayesu/EmbeddedCP/private-vulnerability-reporting
 ```
 
 The second command must print `{"enabled":true}`.

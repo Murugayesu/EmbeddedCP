@@ -21,6 +21,15 @@
   ],
   "author": "embedded-mcp contributors",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Murugayesu/EmbeddedCP.git"
+  },
+  "homepage": "https://github.com/Murugayesu/EmbeddedCP#readme",
+  "bugs": {
+    "url": "https://github.com/Murugayesu/EmbeddedCP/issues"
+  },
+  "mcpName": "io.github.Murugayesu/embedded-mcp",
   "type": "module",
   "engines": {
     "node": ">=22"

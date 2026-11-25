@@ -251,7 +251,7 @@ are listed here with what was done about them.
 - Dependabot stays at `open-pull-requests-limit: 0` during the private phase, raised after.
 - At tag time the `[Unreleased]` notes fold into `[0.1.0]` with the tag date; the version
   stays 0.1.0 because nothing was ever published.
-- `.github/FIRST-PUSH.md` is the ordered checklist; `node scripts/set-owner.mjs <owner>`
+- `.github/FIRST-PUSH.md` is the ordered checklist; `node scripts/set-owner.mjs Murugayesu`
   fills every placeholder and runs preflight.
 - The very first `npm publish` must be done by hand so npm can trust the workflow afterwards,
   and the `release` GitHub environment needs a required reviewer. Both are in `RELEASING.md`.

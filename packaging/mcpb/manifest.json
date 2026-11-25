@@ -9,6 +9,11 @@
     "name": "embedded-mcp contributors"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Murugayesu/EmbeddedCP.git"
+  },
+  "support": "https://github.com/Murugayesu/EmbeddedCP/issues",
   "keywords": [
     "embedded",
     "firmware",
