@@ -92,13 +92,22 @@ function clearOwner(): void {
   const url = (json('package.json').repository as { url?: string } | undefined)?.url ?? '';
   const [, owner, repo] =
     /github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/.exec(url) ?? [];
+  // The owner may also be named as the author, and to the copy's preflight, which
+  // runs as another owner, that name is a stranger's.
+  const anonymous = 'embedded-mcp contributors';
   const pkg = strip('package.json', ['repository', 'homepage', 'bugs', 'mcpName']);
+  pkg.author = anonymous;
   write('package.json', `${JSON.stringify(pkg, null, 2)}\n`);
   const server = strip('server.json', ['repository']);
   server.name = 'io.github.OWNER/embedded-mcp';
   write('server.json', `${JSON.stringify(server, null, 2)}\n`);
   const manifest = strip('packaging/mcpb/manifest.json', ['repository', 'support']);
+  manifest.author = { name: anonymous };
   write('packaging/mcpb/manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
+  write(
+    'LICENSE',
+    read('LICENSE').replace(/^Copyright \(c\) (\d{4}) .*$/m, `Copyright (c) $1 ${anonymous}`),
+  );
 
   let releasing = read('.github/RELEASING.md');
   if (owner && repo) {

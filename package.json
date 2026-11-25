@@ -19,7 +19,7 @@
     "probe-rs",
     "serial"
   ],
-  "author": "embedded-mcp contributors",
+  "author": "Murugayesu (https://github.com/Murugayesu)",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -6,7 +6,8 @@
   "description": "Discover boards, build firmware, flash it and read serial output using the toolchains you already have.",
   "long_description": "Lets an AI assistant work with real hardware by driving the embedded toolchains already installed on your computer: Arduino, ESP32 and ESP-IDF, STM32, Raspberry Pi Pico, MicroPython, PlatformIO, probe-rs and Raspberry Pi boards.\n\nThe server only builds and flashes from the project folders you choose here. It installs no toolchain itself. Run it once and it reports what it found on your machine, with install steps for anything missing.",
   "author": {
-    "name": "embedded-mcp contributors"
+    "name": "Murugayesu",
+    "url": "https://github.com/Murugayesu"
   },
   "license": "MIT",
   "repository": {
