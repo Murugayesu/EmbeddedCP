@@ -37,7 +37,14 @@ interface Tree {
   dirs?: Record<string, string[]>;
   /** Calls under these prefixes never return, like a dead network drive. */
   hung?: string[];
+  /** Link path to target. Opening one by its own name fails, as O_NOFOLLOW does. */
+  symlinks?: Record<string, string>;
 }
+
+const eloop = () => Object.assign(new Error('ELOOP'), { code: 'ELOOP' });
+
+/** What every Linux host has, and what a no-follow read of the mount table trips on. */
+const LINUX_LINKS: Record<string, string> = { '/proc/mounts': 'self/mounts' };
 
 function memoryFs(tree: Tree): VolumeFs & { calls: string[]; pending: () => number } {
   const calls: string[] = [];
@@ -58,6 +65,7 @@ function memoryFs(tree: Tree): VolumeFs & { calls: string[]; pending: () => numb
     },
     readText: async (path, max) => {
       await touch(path);
+      if (path in { ...LINUX_LINKS, ...tree.symlinks }) throw eloop();
       const text = tree.files?.[path];
       if (text === undefined) throw absent();
       return text.slice(0, max);
@@ -283,6 +291,99 @@ describe('macOS', () => {
     expect(parseMountOutput('/dev/disk3s1s1 on / (apfs, local)\nsomething else\n').size).toBe(0);
   });
 
+  describe('autofs map entries on a stock Mac', () => {
+    const stock = readFileSync(
+      new URL('../../../fixtures/uf2/mount/darwin-stock-autofs.synthetic.txt', import.meta.url),
+      'utf8',
+    );
+
+    it('ignores the map auto_home and map -hosts lines and accepts the msdos volume', () => {
+      const types = parseMountOutput(stock);
+      expect(types.get('/Volumes/RPI-RP2')).toBe('msdos');
+      expect(types.get('/')).toBe('apfs');
+      expect(types.has('/System/Volumes/Data/home')).toBe(false);
+      expect(types.has('/Network/Hosts')).toBe(false);
+    });
+
+    it('reads an autofs mount that has a device as an ordinary autofs entry, never FAT', () => {
+      const types = parseMountOutput(`${stock}auto_home on /home (autofs, nobrowse)\n`);
+      expect(types.get('/home')).toBe('autofs');
+    });
+
+    it('finds the UF2 volume through the scanner on that output', async () => {
+      const fs = memoryFs({
+        dirs: { '/Volumes': ['RPI-RP2'] },
+        files: { '/Volumes/RPI-RP2/INFO_UF2.TXT': RP2040_INFO },
+      });
+      const { volumes } = await scanner(
+        'darwin',
+        fs,
+        {},
+        { mountTypes: async () => parseMountOutput(stock) },
+      ).scan();
+      expect(volumes.map((v) => v.path)).toEqual(['/Volumes/RPI-RP2']);
+    });
+
+    it.each([
+      ['an unrecognised line', `${stock}something else\n`],
+      ['a map line that is not autofs', `map auto_home on /home (hfs, local)\n${stock}`],
+      ['a map line with no suffix', `${stock}map auto_home on /home\n`],
+      [
+        'an unclosed autofs group swallowing the real suffix',
+        `${stock}/dev/disk4s1 on /Volumes/A (msdos, local)\nmap x on /z (autofs, nobrowse (hfs, local)\n`,
+      ],
+      ['an autofs options list holding parentheses', `${stock}map x on /z (autofs, a (b) c)\n`],
+      [
+        'an autofs group followed by the real type',
+        `${stock}map x on /z (autofs, nobrowse) tail (hfs, local)\n`,
+      ],
+    ])('empties the table for %s', (_name, text) => {
+      expect(parseMountOutput(text).size).toBe(0);
+    });
+  });
+
+  describe('forged volume names', () => {
+    it('does not read an earlier group as the type when the name holds parentheses', () => {
+      const types = parseMountOutput(
+        '/dev/disk9s1 on /Volumes/Y (msdos, local (hfs, local, journaled)\n',
+      );
+      expect(types.get('/Volumes/Y (msdos, local')).toBe('hfs');
+      expect([...types.values()]).not.toContain('msdos');
+    });
+
+    it('keeps the real final group when the name ends in an autofs fragment', () => {
+      const types = parseMountOutput('/dev/disk9s1 on /Volumes/Z (autofs, nobrowse (hfs, local)\n');
+      expect(types.get('/Volumes/Z (autofs, nobrowse')).toBe('hfs');
+    });
+
+    it('empties the table when a newline leaves a fragment with no suffix', () => {
+      const text =
+        '/dev/disk9s1 on /Volumes/map x on /z (autofs, nobrowse\n/dev/disk9s1 on /Volumes/B (hfs, local)\n';
+      expect(parseMountOutput(text).size).toBe(0);
+    });
+
+    it('empties the table when a name forges a second claim on a real mount point', () => {
+      const text = [
+        '/dev/disk4s1 on /Volumes/A (hfs, local, journaled)',
+        '/dev/disk5s1 on /Volumes/A (msdos, local)',
+        '/dev/x on /Volumes/B (hfs, local, journaled)',
+        '',
+      ].join('\n');
+      expect(parseMountOutput(text).size).toBe(0);
+    });
+
+    it('empties the table for a name with a newline and autofs text before the real line', () => {
+      const text = [
+        '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)',
+        '/dev/disk9s1 on /Volumes/N',
+        'map x on /z (autofs, nobrowse)',
+        '/dev/disk9s1 on /Volumes/RPI-RP2 (msdos, local) (hfs, local)',
+        '',
+      ].join('\n');
+      expect(parseMountOutput(text).size).toBe(0);
+    });
+  });
+
   it('parses the system mount table', () => {
     const types = parseMountOutput(
       '/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, nosuid, noowners)\n',
@@ -297,10 +398,10 @@ describe('Linux', () => {
     ['/media/me/RPI-RP2', 'vfat'],
     ['/run/media/me/RPI-RP2', 'msdos'],
     ['/mnt/RPI-RP2', 'exfat'],
-  ])('finds the FAT mount %s (%s) through /proc/mounts', async (mount, type) => {
+  ])('finds the FAT mount %s (%s) through /proc/self/mounts', async (mount, type) => {
     const fs = memoryFs({
       files: {
-        '/proc/mounts': `/dev/sda1 ${mount} ${type} rw 0 0\n`,
+        '/proc/self/mounts': `/dev/sda1 ${mount} ${type} rw 0 0\n`,
         [`${mount}/INFO_UF2.TXT`]: RP2040_INFO,
       },
     });
@@ -313,7 +414,7 @@ describe('Linux', () => {
     async (type) => {
       const fs = memoryFs({
         files: {
-          '/proc/mounts': `/dev/sdb1 /mnt/evil ${type} rw 0 0\n`,
+          '/proc/self/mounts': `/dev/sdb1 /mnt/evil ${type} rw 0 0\n`,
           '/mnt/evil/INFO_UF2.TXT': RP2040_INFO,
         },
       });
@@ -336,7 +437,7 @@ describe('Linux', () => {
     const fs = {
       ...memoryFs({
         files: {
-          '/proc/mounts': '/dev/sda1 /srv/pico vfat rw 0 0\n',
+          '/proc/self/mounts': '/dev/sda1 /srv/pico vfat rw 0 0\n',
           '/srv/pico/INFO_UF2.TXT': RP2040_INFO,
         },
       }),
@@ -345,10 +446,10 @@ describe('Linux', () => {
     expect((await scanner('linux', fs).scan()).volumes).toEqual([]);
   });
 
-  it('finds a mount only /proc/mounts knows about, with an escaped space', async () => {
+  it('finds a mount only the mount table knows about, with an escaped space', async () => {
     const fs = memoryFs({
       files: {
-        '/proc/mounts': '/dev/sda1 /srv/my\\040pico vfat rw 0 0\n',
+        '/proc/self/mounts': '/dev/sda1 /srv/my\\040pico vfat rw 0 0\n',
         '/srv/my pico/INFO_UF2.TXT': RP2040_INFO,
       },
     });
@@ -359,7 +460,7 @@ describe('Linux', () => {
   it('accepts the lower-case name a mount option can produce', async () => {
     const fs = memoryFs({
       files: {
-        '/proc/mounts': '/dev/sda1 /mnt/pico vfat rw 0 0\n',
+        '/proc/self/mounts': '/dev/sda1 /mnt/pico vfat rw 0 0\n',
         '/mnt/pico/info_uf2.txt': RP2350_INFO,
       },
     });
@@ -390,7 +491,7 @@ describe('Linux', () => {
     const fs = memoryFs({
       dirs: { '/dev/disk/by-label': ['RPI-RP2'] },
       files: {
-        '/proc/mounts': '/dev/sda1 /mnt/RPI-RP2 vfat rw 0 0\n',
+        '/proc/self/mounts': '/dev/sda1 /mnt/RPI-RP2 vfat rw 0 0\n',
         '/mnt/RPI-RP2/INFO_UF2.TXT': RP2040_INFO,
       },
     });
@@ -405,6 +506,42 @@ describe('Linux', () => {
 
   it('reads no sysfs on other platforms', async () => {
     expect(await scanner('darwin', memoryFs({})).usbIds()).toBeUndefined();
+  });
+});
+
+describe('Linux mount table and no-follow reads', () => {
+  it('reads the mount table through a path that is not a symlink, so O_NOFOLLOW cannot refuse it', async () => {
+    const fs = memoryFs({
+      files: {
+        '/proc/self/mounts': '/dev/sda1 /media/me/RPI-RP2 vfat rw 0 0\n',
+        '/media/me/RPI-RP2/INFO_UF2.TXT': RP2040_INFO,
+      },
+    });
+    await expect(fs.readText('/proc/mounts', 1024)).rejects.toMatchObject({ code: 'ELOOP' });
+    const scan = await scanner('linux', fs, { USER: 'me' }).scan();
+    expect(scan.volumes.map((v) => v.path)).toEqual(['/media/me/RPI-RP2']);
+    expect(fs.calls).toContain('/proc/self/mounts');
+  });
+
+  it('finds no drive when the only copy of the table sits behind the symlink', async () => {
+    const fs = memoryFs({
+      files: {
+        '/proc/mounts': '/dev/sda1 /media/me/RPI-RP2 vfat rw 0 0\n',
+        '/media/me/RPI-RP2/INFO_UF2.TXT': RP2040_INFO,
+      },
+    });
+    expect((await scanner('linux', fs, { USER: 'me' }).scan()).volumes).toEqual([]);
+  });
+
+  it('still refuses a symlinked INFO_UF2.TXT inside a FAT mount', async () => {
+    const fs = memoryFs({
+      files: {
+        '/proc/self/mounts': '/dev/sda1 /mnt/pico vfat rw 0 0\n',
+        '/mnt/pico/INFO_UF2.TXT': RP2040_INFO,
+      },
+      symlinks: { '/mnt/pico/INFO_UF2.TXT': '/etc/passwd' },
+    });
+    expect((await scanner('linux', fs, { USER: 'me' }).scan()).volumes).toEqual([]);
   });
 });
 

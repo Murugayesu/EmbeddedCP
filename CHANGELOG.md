@@ -176,6 +176,15 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rejection is logged instead of ending the process, and an uncaught exception runs shutdown
   before exiting. The disconnect path was traced in the SDK's source and tested with a scripted
   transport, not with a real client.
+- UF2 drives were never found on Linux or on a stock Mac, so `pico_list`, `pico_info` and
+  `pico_flash` saw no drive. On Linux the mount table was read from `/proc/mounts`, a symlink that
+  the no-follow open refuses; it now reads `/proc/self/mounts`, and every other read still
+  refuses links. On macOS, the `map auto_home` and `map -hosts` lines that `mount` always prints
+  were treated as a forged table and emptied it; only lines that end in an `(autofs, ...)` group
+  are now skipped, parentheses are no longer allowed inside the options of any line, and a mount
+  point listed twice with different types empties the table. Tested only against injected
+  filesystems and a hand-written `mount` fixture. [R] Neither path has been run on a real Linux
+  or macOS machine.
 - A tool cancelled while it waited for a port no longer starts its program once the port is
   free. On Windows, a cancelled or timed-out tool whose program left a child process holding its
   output now returns instead of waiting for that child; the child itself is not yet killed.
