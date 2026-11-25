@@ -111,12 +111,27 @@ describe('assertRecipeSafePath', () => {
       ['/home/Jane Doe/My Sketches/Blink'],
       ['C:\\Users\\Jane Doe\\Documents\\Arduino\\Blink'],
       ['/home/user/zoë/日本語/Blink'],
-      ['/srv/Tom & Jerry (v2) [x]/Blink'],
-      ['/srv/a;b|c<d>e*f?g#h%i~j=k,l!m^n/Blink'],
       ['/srv/{braces}/Blink'],
     ])('leaves %s alone', (value) => {
       expect(assertRecipeSafePath(value, 'sketch', host)).toBe(value);
     });
+  });
+
+  // Punctuation bash ignores inside double quotes but cmd.exe reads as syntax when
+  // the path reaches it unquoted, which is how a path without spaces arrives.
+  const CMD_ONLY = [
+    ['/srv/Tom & Jerry (v2) [x]/Blink'],
+    ['/srv/a;b|c<d>e*f?g#h%i~j=k,l!m^n/Blink'],
+  ];
+
+  it.each(CMD_ONLY)('leaves %s alone on macOS and Linux', (value) => {
+    for (const host of [linux, darwin]) {
+      expect(assertRecipeSafePath(value, 'sketch', host)).toBe(value);
+    }
+  });
+
+  it.each(CMD_ONLY)('refuses %s on Windows', (value) => {
+    expect(() => assertRecipeSafePath(value, 'sketch', win32)).toThrow(EmbeddedError);
   });
 
   it('says which character, which folder and why, without echoing a control raw', () => {
@@ -162,6 +177,49 @@ describe('assertRecipeSafePath', () => {
       ['a backtick', 'C:\\Users\\user\\a`b\\Blink'],
     ])('allows %s on Windows, where the same cores use cmd /c', (_why, value) => {
       expect(assertRecipeSafePath(value, 'buildPath', win32)).toBe(value);
+    });
+
+    it('refuses the build path a security review used to run calc through cmd /c', () => {
+      expect(() =>
+        assertRecipeSafePath('C:\\Users\\user\\Arduino\\q,calc,', 'buildPath', win32),
+      ).toThrow(/`,`/);
+    });
+
+    it.each(['&', '|', '<', '>', '^', ',', ';', '=', '(', ')', '%', '!'])(
+      'refuses %s on Windows, which cmd.exe reads as syntax in an unquoted path',
+      (char) => {
+        const value = `C:\\Users\\user\\a${char}b\\Blink`;
+        let refusal: EmbeddedError | undefined;
+        try {
+          assertRecipeSafePath(value, 'buildPath', win32);
+        } catch (err) {
+          refusal = err as EmbeddedError;
+        }
+        expect(refusal?.code).toBe('INVALID_ARGUMENT');
+        expect(refusal?.hint).toContain('cmd /c');
+      },
+    );
+
+    it('keeps an ordinary Windows path with spaces usable', () => {
+      const value = 'C:\\Users\\Jane Doe\\Documents\\Arduino\\My Blink';
+      expect(assertRecipeSafePath(value, 'sketch', win32)).toBe(value);
+    });
+
+    it('refuses a path ending in a backslash on macOS and Linux, where it escapes the quote', () => {
+      for (const host of [linux, darwin]) {
+        expect(() => assertRecipeSafePath('/home/user/a;y\\', 'sketch', host)).toThrow(
+          /backslash at the end/,
+        );
+      }
+    });
+
+    it('allows a backslash inside a POSIX path and on Windows, where it is the separator', () => {
+      expect(assertRecipeSafePath('/home/user/a\\b/Blink', 'sketch', linux)).toBe(
+        '/home/user/a\\b/Blink',
+      );
+      expect(assertRecipeSafePath('C:\\Users\\user\\Blink\\', 'sketch', win32)).toBe(
+        'C:\\Users\\user\\Blink\\',
+      );
     });
 
     it('names the reason an apostrophe is refused, so the caller knows it is not a typo', () => {

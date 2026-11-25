@@ -25,10 +25,20 @@
  * wraps paths as `bash -c "... "{build.source.path}" ..."` and
  * `bash -c "echo '...' > '{build.path}/flash_args'"`. The splitter strips only the
  * outer quotes, so bash reads the path again: `'` ends a single-quoted path with no
- * space needed, and `$` and the backtick run commands inside the double quotes. Its
- * `.windows` patterns use `cmd /c`, where none of the three is special, which is why
- * the host decides. An apostrophe is otherwise harmless in a `"`-quoted segment,
+ * space needed, and `$` and the backtick run commands inside the double quotes. A
+ * path ending in `\` escapes the closing `"` there, which leaves the next place the
+ * path appears unquoted. An apostrophe is otherwise harmless in a `"`-quoted segment,
  * and `O'Brien` stays usable on Windows.
+ *
+ * The same core's `.windows` hooks use `cmd /c` (`cmd /c if not exist
+ * "{build.path}\partitions.csv" ...`), and there the quotes do not survive either:
+ * arduino-cli strips them, and Go puts quotes back only around an argument holding a
+ * space or tab [R: `syscall.appendEscapeArg`]. So a path without spaces reaches
+ * cmd.exe bare, where `& | < > ^` chain or redirect commands, `, ; =` separate words
+ * as a space does, `( )` group inside `if`, and `% !` expand variables. A build path
+ * such as `C:\x\q,calc,` ran `calc` this way in a security review (the cmd.exe half
+ * was run; the arduino-cli half is [R]). They are refused on Windows whatever the
+ * path holds, because a recipe may also split an unquoted path at its spaces.
  */
 
 import { EmbeddedError } from '../../core/errors.js';
@@ -63,6 +73,19 @@ const SHELL_WHY: Record<string, string> = {
     'backtick still runs commands.',
 };
 
+const CMD_WHY =
+  "some cores' build hooks pass the path to `cmd /c`, unquoted when it has no space, " +
+  'where this character chains, redirects or groups commands, separates words, or ' +
+  'expands a variable.';
+
+/** cmd.exe's command, word and variable syntax outside quotes. */
+const CMD_SPECIAL = new Set(['&', '|', '<', '>', '^', ',', ';', '=', '(', ')', '%', '!']);
+
+const TRAILING_BACKSLASH_WHY =
+  "some cores' build hooks run the path through `bash -c` inside double quotes, where a " +
+  'backslash at its end escapes the closing quote and leaves the rest of the command ' +
+  'unquoted.';
+
 function isControl(code: number): boolean {
   return code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
 }
@@ -76,7 +99,10 @@ function judge(char: string, host: Host): Verdict | undefined {
     };
   }
   if (char === '"') return { name: 'double quote (")', why: QUOTE_WHY };
-  const shellWhy = host.platform === 'win32' ? undefined : SHELL_WHY[char];
+  if (host.platform === 'win32') {
+    return CMD_SPECIAL.has(char) ? { name: `\`${char}\``, why: CMD_WHY } : undefined;
+  }
+  const shellWhy = SHELL_WHY[char];
   if (shellWhy) return { name: `\`${char}\``, why: shellWhy };
   return undefined;
 }
@@ -97,24 +123,33 @@ export function assertRecipeSafePath(value: string, label: string, host: Host): 
   let index = 0;
   for (const char of value) {
     const verdict = judge(char, host);
-    if (verdict) {
-      // JSON escaping keeps a control character from reaching the model's context raw.
-      const component = JSON.stringify(componentAt(value, index));
-      throw new EmbeddedError(
-        'INVALID_ARGUMENT',
-        `The \`${label}\` path has a ${verdict.name} in the folder or file name ${component}.`,
-        {
-          hint: `Refused because ${verdict.why}`,
-          remediation: [
-            `Rename or move the ${label} so no part of its path contains that character.`,
-          ],
-          details: { argument: label, character: verdict.name },
-        },
-      );
-    }
+    if (verdict) refuse(value, label, index, verdict);
     index += char.length;
   }
+  // Only at the very end: inside bash double quotes a backslash is special just
+  // before the closing quote (and before $, the backtick, " and a line break, which
+  // are refused above), and on Windows it is the separator.
+  if (host.platform !== 'win32' && value.endsWith('\\')) {
+    refuse(value, label, value.length - 1, {
+      name: 'backslash at the end',
+      why: TRAILING_BACKSLASH_WHY,
+    });
+  }
   return value;
+}
+
+function refuse(value: string, label: string, index: number, verdict: Verdict): never {
+  // JSON escaping keeps a control character from reaching the model's context raw.
+  const component = JSON.stringify(componentAt(value, index));
+  throw new EmbeddedError(
+    'INVALID_ARGUMENT',
+    `The \`${label}\` path has a ${verdict.name} in the folder or file name ${component}.`,
+    {
+      hint: `Refused because ${verdict.why}`,
+      remediation: [`Rename or move the ${label} so no part of its path contains that character.`],
+      details: { argument: label, character: verdict.name },
+    },
+  );
 }
 
 /**
