@@ -185,6 +185,30 @@ describe('assertRecipeSafePath', () => {
       ).toThrow(/`,`/);
     });
 
+    // Each of these made `cmd /c if not exist C:\x\q<space>ver<space>\...` run ver on
+    // Windows 11 in the second review round, because nothing quotes the path for them.
+    it.each([
+      0x00a0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008,
+      0x2009, 0x200a, 0x202f, 0x205f, 0x3000, 0x180e,
+    ])('refuses the space U+%x on Windows, which cmd.exe splits on but nothing quotes', (code) => {
+      const space = String.fromCodePoint(code);
+      const value = `C:\\Users\\user\\q${space}calc${space}\\Blink`;
+      let refusal: EmbeddedError | undefined;
+      try {
+        assertRecipeSafePath(value, 'buildPath', win32);
+      } catch (err) {
+        refusal = err as EmbeddedError;
+      }
+      expect(refusal?.code).toBe('INVALID_ARGUMENT');
+      expect(refusal?.message).toContain(`U+${code.toString(16).toUpperCase().padStart(4, '0')}`);
+      expect(refusal?.message).not.toContain(space);
+    });
+
+    it('keeps those spaces usable on macOS and Linux, where arduino-cli and bash split on ASCII only', () => {
+      const value = '/home/user/My\u00a0Sketches/Blink';
+      expect(assertRecipeSafePath(value, 'sketch', linux)).toBe(value);
+    });
+
     it.each(['&', '|', '<', '>', '^', ',', ';', '=', '(', ')', '%', '!'])(
       'refuses %s on Windows, which cmd.exe reads as syntax in an unquoted path',
       (char) => {

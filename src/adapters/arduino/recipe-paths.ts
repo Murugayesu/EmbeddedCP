@@ -81,6 +81,21 @@ const CMD_WHY =
 /** cmd.exe's command, word and variable syntax outside quotes. */
 const CMD_SPECIAL = new Set(['&', '|', '<', '>', '^', ',', ';', '=', '(', ')', '%', '!']);
 
+const CMD_SPACE_WHY =
+  "some cores' build hooks pass the path to `cmd /c`, which splits words on this kind of " +
+  'space too. The path is put in quotes only for an ordinary space or tab, so this one ' +
+  'arrives bare and the text after it runs as a command.';
+
+/**
+ * Unicode spaces other than U+0020. cmd.exe splits on them, as a review showed for
+ * U+00A0, U+1680, U+2000-U+200A, U+202F, U+205F, U+3000 and U+180E (run on Windows 11),
+ * while Go and libuv quote an argument only for an ASCII space or tab. `\s` covers all
+ * of those but U+180E, which Unicode no longer counts as a space.
+ */
+function isCmdSpace(char: string): boolean {
+  return char !== ' ' && (/\s/u.test(char) || char === '᠎');
+}
+
 const TRAILING_BACKSLASH_WHY =
   "some cores' build hooks run the path through `bash -c` inside double quotes, where a " +
   'backslash at its end escapes the closing quote and leaves the rest of the command ' +
@@ -100,6 +115,12 @@ function judge(char: string, host: Host): Verdict | undefined {
   }
   if (char === '"') return { name: 'double quote (")', why: QUOTE_WHY };
   if (host.platform === 'win32') {
+    if (isCmdSpace(char)) {
+      return {
+        name: `space character U+${code.toString(16).toUpperCase().padStart(4, '0')}`,
+        why: CMD_SPACE_WHY,
+      };
+    }
     return CMD_SPECIAL.has(char) ? { name: `\`${char}\``, why: CMD_WHY } : undefined;
   }
   const shellWhy = SHELL_WHY[char];
@@ -139,8 +160,12 @@ export function assertRecipeSafePath(value: string, label: string, host: Host): 
 }
 
 function refuse(value: string, label: string, index: number, verdict: Verdict): never {
-  // JSON escaping keeps a control character from reaching the model's context raw.
-  const component = JSON.stringify(componentAt(value, index));
+  // JSON escaping keeps a control character from reaching the model's context raw,
+  // and a Unicode space is spelled out, since printed it looks like an ordinary one.
+  const component = JSON.stringify(componentAt(value, index)).replace(
+    /[^\S ]|᠎/gu,
+    (c) => `\\u${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`,
+  );
   throw new EmbeddedError(
     'INVALID_ARGUMENT',
     `The \`${label}\` path has a ${verdict.name} in the folder or file name ${component}.`,

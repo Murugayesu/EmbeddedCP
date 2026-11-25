@@ -179,7 +179,8 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   build hooks, so more is refused per OS. On macOS and Linux, where it uses `bash -c`: an
   apostrophe, `$`, a backtick and a path ending in `\`, which end a quote or run a command.
   On Windows, where it uses `cmd /c` and a path without spaces arrives unquoted:
-  `& | < > ^ , ; = ( ) % !`. A build path of `C:\x\q,calc,` was shown to run `calc` through
+  `& | < > ^ , ; = ( ) % !`, and every space but the ordinary one (a no-break space, say),
+  which cmd.exe splits on but nothing quotes. A build path of `C:\x\q,calc,` was shown to run `calc` through
   that hook's `cmd /c`; the cmd.exe half was run, the arduino-cli half was read. A folder
   holding one of these characters has to be renamed or moved to build there.
   `arduino_sketch_write` also checks every folder of the sketch path, and refuses to create
