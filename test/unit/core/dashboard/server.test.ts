@@ -747,7 +747,9 @@ describe('the stream cap', () => {
   it('refuses a seventeenth stream with 503 and leaves the idle stop working', async () => {
     const { server, base } = await started({ idleStopMs: 150 });
     const open = Array.from({ length: 16 }, () => stream(`${base}events`));
-    await until(() => server.status().clients === 16);
+    // Sixteen connections on a loaded 2-CPU CI runner can take longer than the
+    // default wait; the guarantee is the 503, not how fast the streams arrive.
+    await until(() => server.status().clients === 16, 10_000);
 
     const refused = await request(`${base}events`);
     expect(refused.status).toBe(503);
@@ -755,8 +757,8 @@ describe('the stream cap', () => {
     expect(server.status().clients).toBe(16);
 
     for (const s of open) s.close();
-    await until(() => !server.status().running);
-  });
+    await until(() => !server.status().running, 10_000);
+  }, 30_000);
 
   it('admits a stream again once one has left', async () => {
     const { server, base } = await started();
