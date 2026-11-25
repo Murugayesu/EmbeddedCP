@@ -30,6 +30,12 @@ parsed as data and are not committed.
 
 None of these was read from a real drive.
 
+## `mount/`: macOS `mount` output
+
+| File | Provenance |
+| --- | --- |
+| `darwin-stock-autofs.synthetic.txt` | Synthetic. Written by hand in the shape of stock macOS `mount` output, which lists the `map auto_home` and `map -hosts` autofs entries. [R] The `map <name> on <path> (autofs, ...)` form is from the `automount(8)` documentation and public bug reports, and the option lists are from memory of it. Nothing here was captured from a Mac, and the `msdos` line is invented. |
+
 ## `uf2families.json`
 
 An unmodified copy of `utils/uf2families.json` from microsoft/uf2, read on 2026-10-31.

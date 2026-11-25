@@ -230,21 +230,48 @@ export function picotoolNotFound(ctx: AdapterContext, why: string): EmbeddedErro
   });
 }
 
-/** `/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, ...)` */
-const MOUNT_LINE = /^\S+ on (.+) \(([a-z0-9_]+)(?:,[^)]*)?\)$/;
+/**
+ * `/dev/disk4s1 on /Volumes/RPI-RP2 (msdos, local, nodev, ...)`
+ *
+ * The options class excludes both parentheses, so the final group has to be the one
+ * `mount` appended itself. With `[^)]*` a name holding `(msdos, x (` would let an
+ * earlier group be read as the type and the real one be swallowed into its options.
+ */
+const MOUNT_LINE = /^\S+ on (.+) \(([a-z0-9_]+)(?:,[^()]*)?\)$/;
+
+/**
+ * Stock macOS always prints these: `map auto_home on /System/Volumes/Data/home (autofs,
+ * automounted, nobrowse)`. They have no device, so MOUNT_LINE rejects them, and
+ * treating that as forgery made every stock Mac accept no UF2 volume at all.
+ *
+ * The suffix is held to the same rule as MOUNT_LINE: no parenthesis inside it, so the
+ * final group is the real one and its type is literally `autofs`. A volume cannot be
+ * made to claim that, since mounting autofs needs root.
+ */
+const AUTOFS_MAP_LINE = /^map \S+ on .+ \(autofs(?:,[^()]*)?\)$/;
 
 /**
  * A volume can be named with a newline, and `mount` prints the name raw, so a volume
  * called `X\n/dev/disk9s1 on /Volumes/Y (msdos, local)` forges a line. Any line that
  * is not the expected shape means that happened or the format changed, and either way
- * nothing printed can be trusted: the result is empty, which accepts no volume.
+ * nothing printed can be trusted: the result is empty, which accepts no volume. Only
+ * autofs map entries are skipped, because they are provable from the line alone and
+ * add nothing to the table.
+ *
+ * A mount point listed twice with different types is the same forgery aimed at a real
+ * mount, so it empties the table as well. [R] No stock Mac has been seen to list one.
  */
 export function parseMountOutput(text: string): Map<string, string> {
   const types = new Map<string, string>();
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue;
     const m = MOUNT_LINE.exec(line);
-    if (!m?.[1] || !m[2]) return new Map();
+    if (!m?.[1] || !m[2]) {
+      if (AUTOFS_MAP_LINE.test(line)) continue;
+      return new Map();
+    }
+    const earlier = types.get(m[1]);
+    if (earlier !== undefined && earlier !== m[2]) return new Map();
     types.set(m[1], m[2]);
   }
   return types;

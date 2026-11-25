@@ -52,6 +52,9 @@ const RP_USB_VENDOR = '2e8a';
 export const RP_BOOTSEL_PRODUCTS = ['0003', '000f'];
 const RP_BOOTSEL_LABELS = ['RPI-RP2', 'RP2350'];
 
+/** Never `/proc/mounts`: that is a symlink, and the read refuses links. */
+export const PROC_MOUNTS = '/proc/self/mounts';
+
 const SYS_USB_DEVICES = '/sys/bus/usb/devices';
 const DISK_BY_LABEL = '/dev/disk/by-label';
 
@@ -364,8 +367,11 @@ export class VolumeScanner {
 
   private async mountsFromProc(): Promise<string[]> {
     try {
+      // `/proc/mounts` is a symlink to `self/mounts`, and `readText` opens with
+      // O_NOFOLLOW, which refuses a link in the final component with ELOOP. The target
+      // is a plain procfs file, so naming it directly keeps no-follow on for every read.
       const text = await withTimeout(
-        this.fs.readText('/proc/mounts', 256 * 1024),
+        this.fs.readText(PROC_MOUNTS, 256 * 1024),
         this.probeTimeoutMs,
       );
       return parseProcMounts(text);
@@ -409,7 +415,7 @@ function volumeLabel(root: string, os: OsInfo): string {
   return os.path.basename(root);
 }
 
-/** Mount points of removable filesystems. `/proc/mounts` escapes spaces as `\040`. */
+/** Mount points of removable filesystems. The mount table escapes spaces as `\040`. */
 export function parseProcMounts(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split('\n')) {
