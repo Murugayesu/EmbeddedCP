@@ -37,6 +37,13 @@ jobs:
     outputs:
       prerelease: ${{ steps.kind.outputs.prerelease }}
     steps:
+      # ci.yml skips every job while the repository is private, and GitHub counts a
+      # skipped job as passed, so a tag pushed then would reach publishing ungated.
+      - name: Refuse a release from a private repository
+        if: ${{ github.event.repository.private }}
+        run: |
+          echo "::error title=Repository is private::CI is skipped while the repository is private, so $RELEASE_TAG would be released without its gates. Nothing was published. Make the repository public first (FIRST-PUSH.md step 8)."
+          exit 1
       # A default checkout is one commit, with no origin/main to compare it with.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
