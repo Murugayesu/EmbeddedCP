@@ -25,6 +25,46 @@ for history. Trust the code over either.
    dashboard and recordings; `docs/clients.md` shows how each AI client registers the server;
    `docs/decisions.md` holds the decision records.
 
+## State on 26 Nov 2026
+
+| Item | State |
+| --- | --- |
+| Branch of record | `release/v0.1.0`, with `main` fast-forwarded to it on 26 Nov. It now holds the 10 to 12 Nov safety fixes (`fix/safety-guards`) and the 25 to 26 Nov release blockers (`fix/release-blockers`), merged after the security review recorded below. |
+| Version | 0.1.0, unreleased. Nothing has been published. |
+| GitHub | The private repository `Murugayesu/EmbeddedCP` exists and is empty. `node scripts/set-owner.mjs Murugayesu --repo EmbeddedCP` fills every address; the npm package and the MCP Registry name stay `embedded-mcp`. |
+| CI | Every job in `ci.yml` is skipped while the repository is private, by the owner's choice: private runners are billed, public ones are free. The first CI run happens after going public. No workflow has run yet. |
+| Gates | Windows 11, 26 Nov: lint, typecheck, build, 5,317 unit and package tests (31 skipped, 0 failed), 12 protocol tests and `smoke:tarball` all pass. macOS has not run since 2 Nov, and Linux never has. |
+| Bundled dependencies | The MCP SDK (2.4.0) and zod (4.6.7) are bundled into `dist/`, so `npm audit --omit=dev` and every user's own audit cannot see them. Check their advisories by hand before each release. Still open, dev-only and not shipped: `@anthropic-ai/mcpb`'s own dependency tree, which has no fixed release. |
+| Tools | 59, unchanged. |
+| Hardware | Unchanged since 2 Nov. None of the fixes listed below has run on a board. |
+
+### What was done on 25 and 26 Nov
+
+A production-readiness review on Windows rechecked every 9 Nov finding against the code, ran
+the gates, and found these blockers, all now fixed on `fix/release-blockers`:
+
+- **Bundled dependencies with advisories**: the MCP SDK went from 2.0.0 to 2.4.0 and zod from
+  4.5.4 to 4.6.7, both pinned exactly.
+- **`smoke:tarball` failed on Windows every time**: it deleted its temporary folder while the
+  server it had killed was still exiting inside it.
+- **UF2 drives were never found on Linux or a stock Mac**: Linux read `/proc/mounts` through
+  a no-follow open, and macOS emptied the mount table on its own autofs lines. Both are `[R]`.
+- **`arduino_compile` passed path values into compiler recipes unfiltered**: a `"` in a folder
+  name could add compiler arguments on macOS and Linux. Quotes and control characters are now
+  refused everywhere, `'`, `$` and the backtick on macOS and Linux, and `arduino_sketch_write`
+  no longer creates `build_opt.h`.
+- **A client disconnecting during a build crashed the server** before shutdown could release
+  the port lease. Progress is now best effort, and a process-level guard runs shutdown.
+- **A timing-sensitive dashboard test** got room for a slow runner.
+- **A cancelled tool no longer starts its program** once a port frees, and on Windows a
+  cancelled tool no longer waits on pipes held by an orphaned grandchild.
+- **PlatformIO project folders are resolved through links** before the roots check.
+- `set-owner --repo`; CI skipped while private; FIRST-PUSH updated to match; the rules every
+  change keeps moved into `CONTRIBUTING.md`.
+
+The review's remaining findings, ranked P1 and P2, are in the maintainer's private review
+notes. Fix or triage them before the first public tag.
+
 ## State on 3 Nov 2026
 
 | Item | State |
@@ -196,6 +236,7 @@ are listed here with what was done about them.
 | 2 Nov | `main...release/v0.1.0` retroactive (everything merged on 1 Nov) | 0 critical. **1 high**: `packaging/linux/99-embedded-mcp.rules` granted seat users `hidraw` access on vendor-only matches (keystroke-capture surface). **10 medium**: Pico UF2 and CircuitPython volume copies followed symlinks on non-FAT volumes (M1, M2); `mpy_run` arbitrary code at tier `normal` (M3); shared 1777 `/tmp` lock dir allowed a local DoS and symlink tricks (M4); `github-release` and `mcp-registry` jobs lacked `environment: release` (M5); `npx` mcpb tree unlocked in the release job (M6); secret/history scanner failed open (M7); deploy trees copied symlink targets past the dotfile check (M8); `rpi_deploy` could plant `~/bin` executables (M9); PlatformIO `lib_deps` git specs ran host code at tier `none` (M10). 10 low, 6 info. **No argv injection anywhere**; the ProcessRunner/argv rule holds in every adapter. All fixed and merged the same day across the cross-OS, adapter and telemetry streams. |
 | 2 Nov | `test/hil-campaigns` (200df2f) | 0 high. 2 medium: a non-XIAO second board got a real upload after only a port-exists check; `303a:1001` is every native-USB Espressif chip, so the erase suite never confirmed a C3. 1 medium pre-existing: the echo suite had no FQBN gate. 4 low. All fixed in bac6748 and fce241a (identity map for FQBN2, `esp_chip_info` target check before any XIAO write, echo suite identity-gated, bridge vendors need an AVR named by arduino-cli, probe bound to the port's serial, per-suite unit guards). Merged at fa8b82d. |
 | 9 Nov | `fix/windows-green` (the 33 Windows failures: Pico's FAT check used `fsutil`, which a standard user cannot run, so no UF2 drive was ever found; the rest test-only or timing) | Reviewer agent, two rounds over the staged diff. Round 1: no security defect; 1 medium (the first replacement, .NET `DriveInfo`, is refused under PowerShell Constrained Language Mode, so managed PCs would still find no UF2 drive), 5 low (refused drives reported as "no UF2 drive"; scan-deadline docblock stale; lock-contender stall unbounded, its signal file outside the temp folder; `createInsideRoots` docblock overstated; fixture layout), 4 info. All fixed: a `Win32_LogicalDisk` query that works unelevated and in that mode, network drives excluded, refusals named with their reason, `powershellPath` accepts only an absolute `X:\` SystemRoot. Round 2: 2 low (the query listed every drive, so a dead mapped drive could stall it; the doctor still said "no UF2 drive"), both fixed (filtered by WMI; the doctor names refused drives). Left open: the same `SystemRoot ?? windir` pattern at five other call sites; requiring a removable drive waits until a real UF2 drive's `DriveType` has been seen. The FAT query is [R] for a FAT drive: run on this PC's C: and an empty letter only. |
+| 25-26 Nov | `fix/safety-guards` and `fix/release-blockers` (`309c2f4..c851939`: firmware guard, ESP eFuse refusal, Arduino fuse confirmation, MicroPython boot files, serial DTR/RTS, process cancel, PlatformIO links, Arduino recipe paths, UF2 on Linux and macOS, SDK and zod, crash guard, CI skipped while private, `set-owner --repo`) | Reviewer agent, three rounds. Round 1: 1 high (on Windows a path with no space reaches the ESP32 core's `cmd /c` hooks unquoted, and a build path of `C:\x\q,calc,` ran `calc`; the cmd.exe half was run), 2 medium (on macOS and Linux a path ending in `\` escaped the closing quote of the `bash -c` hooks, run in bash; the ESP eFuse refusal covers `esp_flash` project mode only), 3 low (shutdown after an uncaught exception kept serving; a tag pushed while private would skip the gates; an ignore rule for personal settings files was dropped), 1 info (the programmer-erase check reads the default upload properties). Round 2: the high was only partly fixed, because cmd.exe also splits on Unicode spaces that nothing quotes; the other findings were fixed. Round 3: every space but U+0020 refused on Windows, self-checked against the reviewer's list of code points. Dependencies: every changed `resolved` URL is on registry.npmjs.org with an integrity hash, and the SDK's licence is now Apache-2.0, which the generated notices show. Left open, to fix before the v0.1.0 tag: the eFuse refusal for `esp_flash` `images` mode and for PlatformIO ESP-IDF uploads, and the programmer-erase check. |
 
 ## Decisions taken for push day (for the owner to confirm)
 
@@ -224,9 +265,27 @@ removed with `git worktree remove`.
 
 ## Next steps, in order
 
-1. **Owner name, then first push.** Follow `.github/FIRST-PUSH.md` from step 0: history
-   rewrite in a publish clone, `set-owner`, private repository, first CI run on Ubuntu,
-   Windows and macOS, fix what breaks, then public, then `RELEASING.md`.
+Updated 26 Nov 2026.
+
+1. **First push.** Merge `fix/release-blockers` into `release/v0.1.0` and `main`, then
+   follow `.github/FIRST-PUSH.md` from step 0, in a publish clone, with
+   `set-owner Murugayesu --repo EmbeddedCP`. Push `main` to the private repository. CI
+   skips while private.
+2. **Before going public:** work through the remaining review findings. Run the gates on
+   macOS, and on Linux if one is available, because CI cannot show cross-OS failures until
+   the repository is public.
+3. **Public, first CI run, release.** FIRST-PUSH steps 8 to 12, then `RELEASING.md`.
+   Publish `0.1.0-rc.0` by hand to claim the name, then tag `v0.1.0` within two days, so
+   0.1.0 itself goes out with provenance.
+4. **On hardware:**
+   - UF2 on Linux and macOS;
+   - `serial_open {dtr: false}` on a CP2102 or CH340 ESP32 DevKit;
+   - the Nano Every fuse confirmation;
+   - the Arduino path refusals on macOS.
+
+Earlier steps, from 3 Nov, still to do:
+
+1. **Owner name, then first push.** Done on 26 Nov as step 1 above.
 2. **Update `docs/boards.md` and the README verification table** with the suite results
    above (the support matrix already lists the three boards).
 3. **Windows hardware pass.** Work through [windows-verification.md](windows-verification.md)
