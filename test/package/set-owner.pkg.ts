@@ -87,6 +87,11 @@ function clearOwner(): void {
     for (const key of keys) delete data[key];
     return data;
   };
+  // The repository may have another name than the package (`set-owner --repo`), so
+  // the addresses to undo are read from the manifest rather than assumed.
+  const url = (json('package.json').repository as { url?: string } | undefined)?.url ?? '';
+  const [, owner, repo] =
+    /github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/.exec(url) ?? [];
   const pkg = strip('package.json', ['repository', 'homepage', 'bugs', 'mcpName']);
   write('package.json', `${JSON.stringify(pkg, null, 2)}\n`);
   const server = strip('server.json', ['repository']);
@@ -95,12 +100,15 @@ function clearOwner(): void {
   const manifest = strip('packaging/mcpb/manifest.json', ['repository', 'support']);
   write('packaging/mcpb/manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
 
-  const owned = /github\.com\/[A-Za-z0-9-]+\/embedded-mcp|io\.github\.[A-Za-z0-9-]+\/embedded-mcp/g;
-  const releasing = read('.github/RELEASING.md').replace(owned, (address) =>
-    address.startsWith('github.com')
-      ? 'github.com/OWNER/embedded-mcp'
-      : 'io.github.OWNER/embedded-mcp',
-  );
+  let releasing = read('.github/RELEASING.md');
+  if (owner && repo) {
+    releasing = releasing
+      .replaceAll(`github.com/${owner}/${repo}`, 'github.com/OWNER/embedded-mcp')
+      .replaceAll(`io.github.${owner}/`, 'io.github.OWNER/')
+      .replaceAll(`${owner}/${repo}`, '<owner>/embedded-mcp')
+      // An owner is letters, digits and hyphens, so it needs no escaping here.
+      .replace(new RegExp(`\\b${owner}\\b`, 'g'), '<owner>');
+  }
   write('.github/RELEASING.md', releasing);
 }
 
