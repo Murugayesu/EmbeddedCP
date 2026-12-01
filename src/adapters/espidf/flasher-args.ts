@@ -12,12 +12,13 @@
  * feature is refused: this server never drives those features. The images say nothing
  * about it. The first plaintext flash of such a build lists every image as
  * `encrypted: "false"`, and it is the bootloader on the board's first boot that burns
- * the eFuses, for good. So the build's own configuration is read too.
+ * the eFuses, for good. So the build's own configuration is read too (`efuse.ts`).
  */
 
 import type path from 'node:path';
 import { EmbeddedError } from '../../core/errors.js';
 import type { AfterReset, BeforeReset, FlashImage, FlashSettings } from './argv.js';
+import { assertNoEfuseBurning } from './efuse.js';
 import type { IdfFs } from './files.js';
 import { readIfPresent } from './files.js';
 
@@ -180,76 +181,6 @@ function canonicalReset(value: unknown, allowed: string[]): string | undefined {
   if (typeof value !== 'string') return undefined;
   const v = value.replaceAll('_', '-');
   return allowed.includes(v) ? v : undefined;
-}
-
-/**
- * Options whose first boot burns eFuses that cannot be reset. `sdkconfig.json` writes
- * them without the `CONFIG_` prefix; both spellings are read. [R] Names from ESP-IDF's
- * Kconfig and security documentation; no secured build has been read here.
- */
-const EFUSE_BURNING = [
-  'SECURE_FLASH_ENC_ENABLED',
-  'SECURE_BOOT',
-  'SECURE_BOOT_V1_ENABLED',
-  'SECURE_BOOT_V2_ENABLED',
-  'SECURE_BOOT_ENABLE_AGGRESSIVE_KEY_REVOKE',
-  'SECURE_DISABLE_ROM_DL_MODE',
-  'SECURE_ENABLE_SECURE_ROM_DL_MODE',
-  'ESP32_DISABLE_BASIC_ROM_CONSOLE',
-];
-
-/**
- * Refuses a build configured to burn eFuses, and a build whose configuration cannot be
- * read, since the answer then is unknown. ESP-IDF writes `config/sdkconfig.json` into
- * the build directory on every build, so its absence means the build is incomplete or
- * was not made by ESP-IDF, and a rebuild fixes it.
- */
-async function assertNoEfuseBurning(
-  buildDir: string,
-  files: IdfFs,
-  pathApi: path.PlatformPath,
-): Promise<void> {
-  const source = pathApi.join(buildDir, 'config', 'sdkconfig.json');
-  const text = await readIfPresent(files, source);
-  if (text === undefined) {
-    throw new EmbeddedError(
-      'ARTIFACT_INVALID',
-      `No config/sdkconfig.json in ${buildDir}, so whether this build turns on flash ` +
-        'encryption or secure boot cannot be checked.',
-      {
-        hint: 'ESP-IDF writes it on every build, so a build directory without it is incomplete.',
-        remediation: ['Rebuild with esp_build, then flash again.'],
-        details: { expected: source },
-      },
-    );
-  }
-  let config: unknown;
-  try {
-    config = JSON.parse(text);
-  } catch {
-    throw invalid(source, 'it is not valid JSON');
-  }
-  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
-    throw invalid(source, 'it is not a configuration object');
-  }
-  const values = config as Record<string, unknown>;
-  const on = EFUSE_BURNING.filter(
-    (name) => values[name] === true || values[`CONFIG_${name}`] === true,
-  );
-  if (on.length === 0) return;
-  throw new EmbeddedError(
-    'NEVER_ALLOWED',
-    `This build turns on ${on.join(', ')}. On its first boot the board burns eFuses that ` +
-      'cannot be reset, and in release mode it can stop taking UART flashing at all, so ' +
-      'this server will not flash it.',
-    {
-      remediation: [
-        "Read Espressif's security guide, then flash it deliberately with `idf.py flash` in an ESP-IDF terminal.",
-        'To flash this project here, turn those options off in menuconfig and rebuild.',
-      ],
-      details: { source, options: on },
-    },
-  );
 }
 
 function invalid(source: string, why: string): EmbeddedError {

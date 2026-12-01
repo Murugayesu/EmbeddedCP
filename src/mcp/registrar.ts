@@ -162,7 +162,10 @@ export function createRegistrar(options: RegistrarOptions): ToolRegistrar {
       const tier = def.destructive ?? 'none';
       const maxChars =
         def.maxResultChars ?? config.limits.maxResultChars ?? DEFAULT_MAX_RESULT_CHARS;
-      const inputSchema = extendForTier(def.input, tier, def.confirmHint);
+      // Strict, so an unknown key is refused rather than stripped. Stripping turned a
+      // misspelled `dry_run` into a real device write: the preview flag vanished
+      // before the handler saw it, and `normal`-tier tools need no `confirm`.
+      const inputSchema = extendForTier(def.input, tier, def.confirmHint).strict();
       const outputSchema = envelopeSchema(def.output);
       const annotations = annotationsFor(tier, def.annotations);
 

@@ -76,6 +76,27 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Every tool refuses an argument it does not declare, and the published schemas say
+  `additionalProperties: false`. Unknown keys used to be stripped, so a misspelled `dry_run`
+  or `dryrun` vanished and the call wrote to the device for real, with no confirmation for a
+  `normal`-tier tool such as `arduino_upload` or `pico_reboot`.
+- ESP eFuses: `pio_upload` of an ESP-IDF project now reads the build's
+  `config/sdkconfig.json` and refuses a build that turns on secure boot, flash encryption or
+  the ROM download-mode options, as `esp_flash` already did from a project. `esp_flash` with
+  `images` looks for that file beside each image and up to two folders above it, and refuses
+  such a build whatever `confirm` says. Images with no build configuration are flagged in the
+  result instead. Both were left open on 26 Nov.
+- Arduino, Windows: recipe paths refuse the 63 characters that Windows' best-fit conversion
+  turns into `"`, `\`, a tab or a cmd.exe special on code pages 874, 932, 936, 949, 950 and
+  1250-1258, such as `＂` (U+FF02) and `＼` (U+FF3C). A program that reads the ANSI command
+  line, as MinGW builds often do, would otherwise see a real quote and split one path into
+  extra compiler or uploader arguments. The list was generated from the Windows API; whether
+  the cores' gcc and avrdude read the ANSI command line is [R].
+- PlatformIO: project, build and library folders get the Arduino recipe-path rules, and on
+  macOS and Linux also sh's syntax characters (`; & | < > ( ) * ? [ ] { } \`). SCons runs its
+  commands through `cmd /C` or `sh -c` and quotes a path only when it holds a space [R], so a
+  folder name used to reach the shell as syntax. `pio_init` refuses such a name before it
+  creates the folder.
 - The MCP SDK and zod are bundled into the published file, so a user's `npm audit` never sees
   them. The SDK goes from 2.0.0 to 2.4.0, past GHSA-jm63-cq47-j5jp, GHSA-46jr-4wx8-v453,
   GHSA-f897-62hf-6gxq and GHSA-rvq5-wwqv-78pq (all in the HTTP transports and bearer auth,

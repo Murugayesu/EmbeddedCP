@@ -28,6 +28,7 @@ import { hex, romLoaderConnection, writeFlashArgv } from '../argv.js';
 import { assertFlashSettings, assertResetModes } from '../chips.js';
 import type { SuspendedSession } from '../device.js';
 import { describePortMove, describeRomLoader, describeSessions, runOnDevice } from '../device.js';
+import { assertImagesBurnNoEfuses, uncheckedImagesNote } from '../efuse.js';
 import { loadFlashPlan } from '../flasher-args.js';
 import type { SizedImage } from '../images.js';
 import { assertImageLayout, checkImages } from '../images.js';
@@ -195,6 +196,15 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
         });
         images = checked.images;
         notes = checked.notes;
+        // `confirm` does not reach past this: a build that burns eFuses is refused here
+        // as it is in project mode. Images with no build beside them are only reported.
+        const unchecked = await assertImagesBurnNoEfuses(
+          images,
+          deps.ctx.config.projectRoots,
+          deps.files,
+          deps.ctx.os.path,
+        );
+        if (unchecked.length > 0) notes.push(uncheckedImagesNote(unchecked, deps.ctx.os.path));
         if (args.flashMode) settings.flashMode = args.flashMode;
         if (args.flashFreq) settings.flashFreq = args.flashFreq;
         if (args.flashSize) settings.flashSize = args.flashSize;

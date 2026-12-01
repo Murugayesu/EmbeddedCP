@@ -237,7 +237,9 @@ Set these when discovery cannot find a tool.
 ## Safety
 
 The confirmation gates are enforced by the server, because no client can be relied on to
-act on tool annotations. A dry run writes nothing and takes no port lease.
+act on tool annotations. A dry run writes nothing and takes no port lease. Every tool refuses
+an argument it does not declare, so a misspelled `dry_run` is an error rather than a real
+write.
 
 | Tier | Meaning | Gate |
 | --- | --- | --- |
@@ -284,7 +286,11 @@ with care, and always pass the target.
 
 No tool asks a toolchain to do these, and no setting or `confirm` value changes that:
 
-- eFuse burning, secure boot and flash encryption
+- eFuse burning, secure boot and flash encryption. These are turned on by the firmware's
+  first boot, so the build's `config/sdkconfig.json` is read and a build that enables them
+  is refused by `esp_flash`, from a project or from images, and by `pio_upload` of an
+  ESP-IDF project. Images with no build configuration beside them, such as a downloaded
+  release, cannot be checked, and the dry run says so before you confirm
 - STM32 readout protection level 2, RDP regression, option-byte and OTP writes, and
   external loaders
 - Nordic APPROTECT and `nrf-recover`

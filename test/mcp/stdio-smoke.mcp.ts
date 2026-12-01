@@ -114,6 +114,25 @@ describe('MCP stdio surface', () => {
     expect(refused.error.code).toBe('CONFIRMATION_REQUIRED');
   });
 
+  it('refuses a misspelled dry-run flag instead of running for real', async () => {
+    // A nonexistent port: before strict schemas, `dry_run` was stripped and the
+    // server tried a real open, answering PORT_NOT_FOUND.
+    for (const key of ['dry_run', 'dryrun', 'DryRun']) {
+      const result = await client.callTool({
+        name: 'serial_open',
+        arguments: { port: 'COM250', [key]: true },
+      });
+      expect(result.isError).toBe(true);
+      const text = (result.content as Array<{ text?: string }>)[0]?.text ?? '';
+      expect(text).toMatch(/Input validation error/);
+      expect(text).toContain(key);
+      expect(result.structuredContent).toBeUndefined();
+    }
+    const { tools } = await client.listTools();
+    const serialOpen = tools.find((t) => t.name === 'serial_open');
+    expect(serialOpen?.inputSchema.additionalProperties).toBe(false);
+  });
+
   it('rejects an unknown tool without crashing the server', async () => {
     await expect(client.callTool({ name: 'no_such_tool', arguments: {} })).rejects.toThrow();
     // The connection must survive a bad call.
