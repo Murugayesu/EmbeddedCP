@@ -15,6 +15,7 @@ import type { PioEnvironment, ProjectConfig } from '../config.js';
 import { longPathSteps } from '../errors.js';
 import type { RunOutcome } from '../parse.js';
 import { missingHeader, PIO_CODES, parseRunOutput } from '../parse.js';
+import { assertPioSafePath } from '../paths.js';
 import { assertInsideRoots } from '../project-code.js';
 import type { PioRuntime } from '../runtime.js';
 
@@ -33,7 +34,14 @@ export async function loadProject(
   dir: string,
   signal: AbortSignal,
 ): Promise<LoadedProject> {
-  const project = await resolveInsideRoots(dir, deps.ctx.config.projectRoots, { label: 'project' });
+  // Checked as given and as resolved: a link inside a root can lead to a folder whose
+  // name the caller never typed, and the resolved form is what SCons receives.
+  assertPioSafePath(dir, 'project', deps.ctx.os);
+  const project = assertPioSafePath(
+    await resolveInsideRoots(dir, deps.ctx.config.projectRoots, { label: 'project' }),
+    'project',
+    deps.ctx.os,
+  );
   await deps.runtime.require();
   return { project, config: await deps.runtime.projectConfig(project, signal) };
 }
@@ -91,7 +99,7 @@ export async function buildDirFor(
           config.buildDir ?? p.join('.pio', 'build'),
           deps.ctx.config.projectRoots,
         );
-  return p.join(base, env);
+  return assertPioSafePath(p.join(base, env), 'build_dir', os);
 }
 
 /**

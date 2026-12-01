@@ -183,7 +183,9 @@ describe('the ESP8266', () => {
 describe('esp_flash with binaries from another build system', () => {
   const bins = async () => {
     const dir = path.join(world.root, 'pio');
-    await fs.mkdir(dir, { recursive: true });
+    // A PlatformIO ESP-IDF build folder holds the configuration beside the images.
+    await fs.mkdir(path.join(dir, 'config'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'config', 'sdkconfig.json'), '{"IDF_TARGET": "esp32"}');
     const named = async (name: string, bytes: number) => {
       const file = path.join(dir, name);
       await fs.writeFile(file, Buffer.alloc(bytes));
@@ -270,6 +272,55 @@ describe('esp_flash with binaries from another build system', () => {
     });
     expect(envelope.data?.notes).toHaveLength(1);
     expect(summary).toContain(right);
+  });
+
+  // The first boot of such a bootloader burns eFuses for good, and `confirm` is the
+  // model's own flag, so no value of it may let one through.
+  it.each([
+    ['beside the images, as PlatformIO lays it out', ['secure'], ['secure']],
+    ['one folder up, as ESP-IDF lays out its bootloader', ['idf'], ['idf', 'bootloader']],
+  ])(
+    'refuses a build that turns on secure boot, with its configuration %s',
+    async (_how, configAt, imageAt) => {
+      const configDir = path.join(world.root, ...configAt);
+      const imageDir = path.join(world.root, ...imageAt);
+      await fs.mkdir(path.join(configDir, 'config'), { recursive: true });
+      await fs.mkdir(imageDir, { recursive: true });
+      await fs.writeFile(
+        path.join(configDir, 'config', 'sdkconfig.json'),
+        '{"SECURE_BOOT_V2_ENABLED": true, "SECURE_FLASH_ENC_ENABLED": true}',
+      );
+      const bootloader = path.join(imageDir, 'bootloader.bin');
+      await fs.writeFile(bootloader, Buffer.alloc(0x5000));
+      const runner = new FakeProcessRunner();
+      for (const dryRun of [true, false]) {
+        const { envelope } = await call(setupTools(world, { runner }), 'esp_flash', {
+          images: [{ offset: '0x1000', path: bootloader }],
+          chip: 'esp32',
+          port: 'COM7',
+          confirm: true,
+          dryRun,
+        });
+        expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+        expect(envelope.error?.message).toContain('SECURE_BOOT_V2_ENABLED');
+      }
+      expect(runner.calls.filter((c) => c.command === world.esptool)).toEqual([]);
+    },
+  );
+
+  it('reports images with no build configuration beside them, rather than refusing them', async () => {
+    const dir = path.join(world.root, 'release');
+    await fs.mkdir(dir, { recursive: true });
+    const firmware = path.join(dir, 'micropython.bin');
+    await fs.writeFile(firmware, Buffer.alloc(0x20000));
+    const { envelope } = await call(setupTools(world), 'esp_flash', {
+      images: [{ offset: '0x0', path: firmware }],
+      chip: 'esp32c3',
+      port: 'COM7',
+      dryRun: true,
+    });
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data?.notes).toEqual([expect.stringContaining('could not be checked')]);
   });
 
   it('asks for the chip when it cannot check a bootloader offset', async () => {

@@ -179,6 +179,66 @@ describe('pio_upload', () => {
     expect(h.ports.calls).toEqual([]);
   });
 
+  describe('of an ESP-IDF build', () => {
+    const espidf = configJson(
+      envSection('esp', {
+        platform: 'espressif32',
+        board: 'esp32dev',
+        framework: 'espidf',
+        upload_protocol: 'esptool',
+      }),
+    );
+    const uploaded = { stdout: fixture('upload-success.handwritten.stdout.txt') };
+    let count = 0;
+
+    async function espProject(sdkconfig?: string): Promise<string> {
+      const dir = path.join(root, `esp${++count}`);
+      const build = path.join(dir, '.pio', 'build', 'esp');
+      await fs.mkdir(path.join(build, 'config'), { recursive: true });
+      await fs.writeFile(path.join(build, 'firmware.bin'), Buffer.alloc(16));
+      if (sdkconfig !== undefined) {
+        await fs.writeFile(path.join(build, 'config', 'sdkconfig.json'), sdkconfig);
+      }
+      return dir;
+    }
+
+    // The first boot of such a build burns eFuses for good, as esp_flash refuses too.
+    it('refuses a build that turns on flash encryption, before taking the port', async () => {
+      const dir = await espProject('{"SECURE_FLASH_ENC_ENABLED": true}');
+      const h = harness(espidf, success, uploaded);
+      const { envelope } = await call(h, 'pio_upload', { dir, port: 'COM250', confirm: true });
+      expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+      expect(envelope.error?.message).toContain('SECURE_FLASH_ENC_ENABLED');
+      expect(uploadCalls(h)).toEqual([]);
+      expect(h.ports.calls).toEqual([]);
+    });
+
+    it('refuses a build whose configuration is missing, since it cannot be checked', async () => {
+      const dir = await espProject();
+      const h = harness(espidf, success, uploaded);
+      const { envelope } = await call(h, 'pio_upload', { dir, port: 'COM250' });
+      expect(envelope.error?.code).toBe('ARTIFACT_INVALID');
+      expect(envelope.error?.remediation).toContain('Rebuild with pio_build, then upload again.');
+      expect(uploadCalls(h)).toEqual([]);
+    });
+
+    it('uploads a build with none of those options on', async () => {
+      const dir = await espProject('{"IDF_TARGET": "esp32", "SECURE_BOOT": false}');
+      const h = harness(espidf, success, uploaded);
+      const { envelope } = await call(h, 'pio_upload', { dir, port: 'COM250' });
+      expect(envelope.ok).toBe(true);
+      expect(uploadCalls(h)).toHaveLength(1);
+    });
+
+    it('says in a dry run that the configuration is checked after the build', async () => {
+      const dir = await espProject();
+      const h = harness(espidf);
+      const { envelope } = await call(h, 'pio_upload', { dir, port: 'COM250', dryRun: true });
+      expect(envelope.data?.notes).toContainEqual(expect.stringContaining('ESP-IDF build'));
+      expect(runCalls(h)).toEqual([]);
+    });
+  });
+
   it('reads the default protocol from the installed platform', async () => {
     const core = path.join(root, 'core');
     const boards = path.join(core, 'platforms', 'ststm32', 'boards');

@@ -50,6 +50,7 @@ import { resolveInsideRoots } from '../../core/paths.js';
 import type { AdapterContext } from '../types.js';
 import type { PioEnvironment, ProjectConfig } from './config.js';
 import { multiValues } from './config.js';
+import { assertPioSafePath } from './paths.js';
 
 export type CodeKind =
   | 'extra-script'
@@ -296,7 +297,8 @@ async function librariesIn(
 
 /**
  * A folder the project names is read, or built into and uploaded from, so it has to
- * be somewhere this server is allowed to work. `platformio.ini` is project content.
+ * be somewhere this server is allowed to work. `platformio.ini` is project content,
+ * and SCons writes these folders into shell commands, so their names are checked too.
  */
 export async function assertInsideRoots(
   os: OsInfo,
@@ -306,8 +308,12 @@ export async function assertInsideRoots(
   roots: readonly string[] | undefined,
 ): Promise<string> {
   const resolved = os.path.resolve(project, value);
-  if (roots === undefined) return resolved;
-  return resolveInsideRoots(resolved, roots, { label: option, mustExist: false });
+  if (roots === undefined) return assertPioSafePath(resolved, option, os);
+  return assertPioSafePath(
+    await resolveInsideRoots(resolved, roots, { label: option, mustExist: false }),
+    option,
+    os,
+  );
 }
 
 async function boardFindings(
@@ -372,6 +378,9 @@ export async function findProjectCode(
     found.push(...(await boardFindings(os, project, config, env, options.roots)));
     found.push(...(await librariesIn(os, project, p.join(libdeps, env.name), [env.name])));
     for (const extra of env.options.lib_extra_dirs ?? []) {
+      // A `!` value is a command, already reported above as a shell value; it names
+      // no folder to look in or to check as a path.
+      if (extra.startsWith('!')) continue;
       const dir = await assertInsideRoots(os, project, 'lib_extra_dirs', extra, options.roots);
       found.push(...(await librariesIn(os, project, dir, [env.name])));
     }

@@ -18,6 +18,7 @@ import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
 import { assertBoardId, initArgv } from '../argv.js';
 import { parseRunOutput, tailLines } from '../parse.js';
+import { assertPioSafePath } from '../paths.js';
 import type { PioToolDeps } from './common.js';
 import { buildRemediation, progressReporter } from './common.js';
 
@@ -54,10 +55,17 @@ export function registerInitTool(reg: ToolRegistrar, deps: PioToolDeps): void {
     summarize: (data: InitData) => summarizeInit(data),
     handler: async (args, tool): Promise<InitData> => {
       const board = assertBoardId(args.board);
-      const project = await resolveInsideRoots(args.dir, deps.ctx.config.projectRoots, {
-        label: 'dir',
-        mustExist: false,
-      });
+      // Before the folder exists: a name SCons would read as shell syntax must not be
+      // created, since every later build of it would run that syntax.
+      assertPioSafePath(args.dir, 'dir', deps.ctx.os);
+      const project = assertPioSafePath(
+        await resolveInsideRoots(args.dir, deps.ctx.config.projectRoots, {
+          label: 'dir',
+          mustExist: false,
+        }),
+        'dir',
+        deps.ctx.os,
+      );
       await deps.runtime.require();
       await fs.mkdir(project, { recursive: true });
 

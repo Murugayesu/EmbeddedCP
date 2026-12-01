@@ -33,6 +33,8 @@ import { EmbeddedError } from '../../../core/errors.js';
 import { toCliPath } from '../../../core/os/ports.js';
 import type { Lease } from '../../../core/ports/types.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
+import { assertNoEfuseBurning, assertNoEfuseBurningIfConfigured } from '../../espidf/efuse.js';
+import { realIdfFs } from '../../espidf/files.js';
 import { buildArgv, uploadArgv } from '../argv.js';
 import {
   assertSafeTargets,
@@ -49,6 +51,7 @@ import type { ProtocolInfo, UploadTarget } from '../target.js';
 import { decideTarget, PROBE_PROTOCOLS, resolveProtocol, targetRequired } from '../target.js';
 import type { EnvBuild, PioToolDeps } from './common.js';
 import {
+  buildDirFor,
   buildEnv,
   buildRemediation,
   isConfirmed,
@@ -56,6 +59,14 @@ import {
   loadProject,
   progressReporter,
 } from './common.js';
+
+/**
+ * An ESP-IDF build can turn on secure boot or flash encryption, whose first boot burns
+ * eFuses for good. `esp_flash` refuses such a build, and so does this, by the same
+ * reading of the build's `config/sdkconfig.json` once it has been built.
+ */
+const ESPIDF_EFUSE_NOTE =
+  'This is an ESP-IDF build: after it builds, its config/sdkconfig.json is read, and a build that turns on secure boot or flash encryption is refused before the upload.';
 
 const UPLOAD_TIMEOUT_MS = 300_000;
 /** Queues behind another flash of this server, short of most clients' request timeouts. */
@@ -176,7 +187,11 @@ export function registerUploadTool(reg: ToolRegistrar, deps: PioToolDeps): void 
           args: argv,
           display: await deps.runtime.display(argv),
           projectCode: found,
-          notes: [...projectCodeNotes(found, dryRun), ...planNotes(env, target, info)],
+          notes: [
+            ...projectCodeNotes(found, dryRun),
+            ...planNotes(env, target, info),
+            ...(env.frameworks.includes('espidf') ? [ESPIDF_EFUSE_NOTE] : []),
+          ],
         };
         if (env.board) data.board = env.board;
         if (info.protocol) data.protocol = info.protocol;
@@ -192,6 +207,21 @@ export function registerUploadTool(reg: ToolRegistrar, deps: PioToolDeps): void 
       });
       if (!build.success)
         throw buildFailed(env.name, build.diagnostics, build.remediation, build.command);
+
+      // Before the lease, so a refusal pauses no monitor. An ESP-IDF build must have
+      // written its configuration; any other build is checked only if it wrote one, as
+      // an Arduino build with a custom sdkconfig can.
+      const buildDir = await buildDirFor(deps, project, config, env.name);
+      if (env.frameworks.includes('espidf')) {
+        await assertNoEfuseBurning(
+          buildDir,
+          realIdfFs,
+          os.path,
+          'Rebuild with pio_build, then upload again.',
+        );
+      } else {
+        await assertNoEfuseBurningIfConfigured(buildDir, realIdfFs, os.path);
+      }
 
       if (!target) {
         info = await resolveProtocol(os, env, config, project);

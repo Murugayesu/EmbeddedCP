@@ -246,6 +246,52 @@ describe('assertRecipeSafePath', () => {
       );
     });
 
+    // An audit found these become `"` on code page 1252 and ran the split they cause in
+    // a child that reads the ANSI command line: `x＂ -wrapper calc ＂y` became four words.
+    it.each([0x02ba, 0x030e, 0x201f, 0x2033, 0x2036, 0xff02])(
+      'refuses U+%x on Windows, which best-fit turns into a double quote',
+      (code) => {
+        const quote = String.fromCodePoint(code);
+        const value = `C:\\root\\x${quote} -wrapper calc ${quote}y`;
+        let refusal: EmbeddedError | undefined;
+        try {
+          assertRecipeSafePath(value, 'buildPath', win32);
+        } catch (err) {
+          refusal = err as EmbeddedError;
+        }
+        expect(refusal?.code).toBe('INVALID_ARGUMENT');
+        expect(refusal?.message).toContain('lookalike of `"`');
+        expect(refusal?.hint).toContain('best-fit');
+      },
+    );
+
+    it.each([
+      [0xff3c, '\\'],
+      [0x2216, '\\'],
+      [0x00a5, '\\'],
+      [0x20a9, '\\'],
+      [0xff06, '&'],
+      [0xff5c, '|'],
+      [0xff05, '%'],
+    ])('refuses U+%x on Windows, a lookalike of %s', (code, target) => {
+      const value = `C:\\Users\\user\\a${String.fromCodePoint(code)}b\\Blink`;
+      expect(() => assertRecipeSafePath(value, 'sketch', win32)).toThrow(
+        `lookalike of \`${target}\``,
+      );
+    });
+
+    it('keeps lookalikes usable on macOS and Linux, which do no best-fit conversion', () => {
+      const value = '/home/user/x\uff02y\uff3cz/Blink';
+      for (const host of [linux, darwin]) {
+        expect(assertRecipeSafePath(value, 'sketch', host)).toBe(value);
+      }
+    });
+
+    it('keeps accented names and typographic apostrophes usable on Windows', () => {
+      const value = 'C:\\Users\\Jos\u00e9\\Documents\\Arduino\\John\u2019s M\u00fcller sketch';
+      expect(assertRecipeSafePath(value, 'sketch', win32)).toBe(value);
+    });
+
     it('names the reason an apostrophe is refused, so the caller knows it is not a typo', () => {
       let refusal: EmbeddedError | undefined;
       try {

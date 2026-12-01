@@ -121,6 +121,33 @@ describe('the confirmation gate', () => {
     expect(Object.keys(schema.shape).sort()).toEqual(['confirm', 'dryRun', 'port']);
   });
 
+  it('refuses unknown keys, so a misspelled dryRun cannot become a real run', () => {
+    const { fake, reg } = setup();
+    for (const [name, tier] of [
+      ['test_read', 'none'],
+      ['test_write', 'local'],
+      ['test_upload', 'normal'],
+      ['test_erase', 'high'],
+    ] as const) {
+      reg.tool({
+        name,
+        title: 'T',
+        description: 'd',
+        input: z.object({ port: z.string() }),
+        destructive: tier,
+        summarize: () => 's',
+        handler: async () => ({}),
+      });
+      const schema = fake.tools.get(name)?.config.inputSchema as z.ZodObject;
+      for (const key of ['dry_run', 'dryrun', 'DryRun', 'preview']) {
+        const parsed = schema.safeParse({ port: 'COM5', [key]: true });
+        expect(parsed.success, `${name} accepted ${key}`).toBe(false);
+      }
+      expect(schema.safeParse({ port: 'COM5' }).success).toBe(true);
+      expect(z.toJSONSchema(schema, { io: 'input' }).additionalProperties).toBe(false);
+    }
+  });
+
   it('honours a policy that requires confirmation for everything', async () => {
     const fake = createFakeServer();
     const reg = createRegistrar({

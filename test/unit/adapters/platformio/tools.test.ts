@@ -247,6 +247,28 @@ describe('pio_build', () => {
     }
   });
 
+  it('refuses a project folder whose name the build shell would read as syntax, before pio runs', async () => {
+    const odd = path.join(root, process.platform === 'win32' ? 'p&calc&' : 'p;touch x;');
+    await fs.mkdir(odd, { recursive: true });
+    const h = harness();
+    const { envelope } = await call(h, 'pio_build', { dir: odd });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(envelope.error?.hint).toContain('SCons');
+    expect(runCalls(h)).toEqual([]);
+  });
+
+  it('refuses a build_dir from platformio.ini whose name the build shell would read as syntax', async () => {
+    const config = configJson(
+      ['platformio', [['build_dir', process.platform === 'win32' ? 'out&calc' : 'out;calc']]],
+      envSection('uno', { platform: 'atmelavr', board: 'uno' }),
+    );
+    const h = harness(config);
+    const { envelope } = await call(h, 'pio_build', { dir: project });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(envelope.error?.message).toContain('build_dir');
+    expect(runCalls(h)).toEqual([]);
+  });
+
   it('honours a moved build directory when looking for the firmware', async () => {
     const moved = path.join(root, 'moved');
     await fs.mkdir(path.join(moved, 'uno'), { recursive: true });
