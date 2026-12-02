@@ -88,6 +88,75 @@ export function registerInfoTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void 
   reg.tool({
     name: 'stm32_info',
     title: 'Identify the connected STM32',
+    output: z.object({
+      probe: z.string(),
+      via: z.string(),
+      board: z.string().optional(),
+      device: z.object({
+        probeSerial: z.string().optional(),
+        probeFirmware: z.string().optional(),
+        board: z.string().optional(),
+        voltage: z.number().optional(),
+        swdFrequencyKHz: z.number().optional(),
+        connectMode: z.string().optional(),
+        resetMode: z.string().optional(),
+        deviceId: z.string().optional(),
+        revision: z.string().optional(),
+        deviceName: z.string().optional(),
+        flashSizeBytes: z.number().optional(),
+        deviceType: z.string().optional(),
+        cpu: z.string().optional(),
+        bootloaderVersion: z.string().optional(),
+      }),
+      family: z
+        .object({
+          series: z.string(),
+          name: z.string(),
+          cpu: z.string(),
+          flash: z
+            .object({
+              unit: z.enum(['sector', 'page']),
+              layouts: z.array(
+                z.object({
+                  dualBank: z.boolean(),
+                  sizeBytes: z.number(),
+                  regions: z.array(
+                    z.object({ codes: z.string(), address: z.string(), bytesEach: z.number() }),
+                  ),
+                }),
+              ),
+              hasEeprom: z.boolean(),
+            })
+            .optional(),
+          source: z.string(),
+        })
+        .optional(),
+      readoutProtection: z
+        .object({
+          level: z.union([z.literal(0), z.literal(0.5), z.literal(1), z.literal(2)]).optional(),
+          raw: z.string(),
+          description: z.string().optional(),
+        })
+        .optional(),
+      productState: z
+        .object({
+          raw: z.string(),
+          open: z.boolean(),
+          description: z.string().optional(),
+        })
+        .optional(),
+      optionBytes: z
+        .array(
+          z.object({
+            name: z.string(),
+            value: z.string(),
+            description: z.string().optional(),
+          }),
+        )
+        .optional(),
+      vcpPorts: z.array(z.string()),
+      warnings: z.array(z.string()),
+    }),
     description:
       'Attaches through the ST-Link without resetting the chip and reports the device name and id, ' +
       'flash size, CPU, target voltage and the readout-protection (RDP) level. Read-only. Run ' +

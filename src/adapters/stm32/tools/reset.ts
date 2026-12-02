@@ -48,6 +48,18 @@ export function registerResetTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
   reg.tool({
     name: 'stm32_reset',
     title: 'Reset an STM32',
+    output: z.object({
+      executed: z.boolean(),
+      kind: z.enum(['software', 'hardware']),
+      target: z.string(),
+      probe: z.string().optional(),
+      probeSource: z.enum(['argument', 'detected', 'unresolved']),
+      board: z.string().optional(),
+      args: z.array(z.string()),
+      display: z.string(),
+      notes: z.array(z.string()),
+      output: z.string().optional(),
+    }),
     description:
       'Resets the chip through the ST-Link so the firmware starts again; flash is not changed. ' +
       'software (default) resets the core over SWD; hardware pulses NRST, which must be wired ' +

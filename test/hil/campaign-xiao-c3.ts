@@ -114,13 +114,12 @@ try {
   });
 
   // ---- esptool: identify -----------------------------------------------------
-  await step('esp_chip_info dryRun shows the command', async () => {
+  await step('esp_chip_info refuses dryRun', async () => {
     const r = await call('esp_chip_info', { port: PORT, dryRun: true });
     return {
-      ok: r.ok,
+      ok: !r.ok,
       code: r.error?.code,
       note: r.text.split('\n')[0]?.slice(0, 200),
-      data: r.data,
     };
   });
   await step('esp_chip_info identifies the C3 (default reset)', async () => {
@@ -236,7 +235,7 @@ try {
   });
   await step('serial_write ping -> pong on the telemetry sketch', async () => {
     const before = await call('serial_read', { sessionId: sid });
-    await call('serial_write', { sessionId: sid, data: 'ping' });
+    await call('serial_write', { sessionId: sid, data: 'ping', confirm: true });
     const rd = await call('serial_read', {
       sessionId: sid,
       sinceCursor: before.data?.cursor,
@@ -340,7 +339,7 @@ try {
       }
       if (lines.length === 0) await sleep(20);
     }
-    await call('serial_write', { sessionId: s, data: 'stop' });
+    await call('serial_write', { sessionId: s, data: 'stop', confirm: true });
     const tail = await call('serial_read', {
       sessionId: s,
       sinceCursor: cursor,

@@ -29,6 +29,15 @@ describe('OutputCollector', () => {
     expect(c.total).toBe(1100);
   });
 
+  it('retains a snapshot of a large chunk instead of referencing its allocation', () => {
+    const c = new OutputCollector({ maxBytes: 100 });
+    const chunk = buf(`START${'x'.repeat(5000)}END`);
+    c.push(chunk);
+    chunk.fill(0x7a);
+    expect(c.toString()).toContain('START');
+    expect(c.toString()).toContain('END');
+  });
+
   it('handles output arriving in many small chunks', () => {
     const c = new OutputCollector({ maxBytes: 10_000 });
     for (let i = 0; i < 100; i++) c.push(buf(`chunk${i} `));
@@ -74,5 +83,28 @@ describe('LineSplitter', () => {
     s.push(buf('no newline'));
     expect(s.flush()).toBe('no newline');
     expect(s.flush()).toBeUndefined();
+  });
+
+  it('bounds an unfinished line and keeps its tail', () => {
+    const s = new LineSplitter(128);
+    expect(s.push(buf(`START${'x'.repeat(100_000)}`))).toEqual([]);
+    const line = s.flush();
+    expect(line?.length).toBeLessThan(200);
+    expect(line).toContain('bytes omitted');
+    expect(line).toContain('x'.repeat(32));
+  });
+
+  it('resets the omission count at a line boundary', () => {
+    const s = new LineSplitter(16);
+    const lines = s.push(buf(`${'x'.repeat(100)}\rnext\n`));
+    expect(lines[0]).toContain('bytes omitted');
+    expect(lines[1]).toBe('next');
+    expect(s.flush()).toBeUndefined();
+  });
+
+  it('consumes CRLF split across chunks as one boundary', () => {
+    const s = new LineSplitter();
+    expect(s.push(buf('a\r'))).toEqual(['a']);
+    expect(s.push(buf('\nb\n'))).toEqual(['b']);
   });
 });

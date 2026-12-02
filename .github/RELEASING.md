@@ -132,7 +132,7 @@ settings page that configures it belongs to a package that already exists. So:
    ```
 
 3. On npmjs.com, open the package's settings and add a trusted publisher:
-   GitHub Actions, your owner, repository `embedded-mcp`, workflow `release.yml`,
+   GitHub Actions, your owner, repository `EmbeddedCP`, workflow `release.yml`,
    environment `release`.
 4. In that same form, **tick the option allowing `npm publish`.** Configurations
    created since September 2026 allow only `npm stage publish` by default, and

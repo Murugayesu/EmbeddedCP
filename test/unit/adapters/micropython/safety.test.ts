@@ -47,7 +47,7 @@ const TOOL_CALLS: Array<[string, string, () => Record<string, unknown>]> = [
   ['mpy_ls', 'a directory', () => ({ path: '/lib' })],
   ['mpy_put', 'a file', () => ({ source: script })],
   ['mpy_put', 'a folder with reset', () => ({ source: folder, destination: '/lib', reset: true })],
-  ['mpy_run', 'a file', () => ({ file: script })],
+  ['mpy_run', 'a file', () => ({ file: script, confirm: true })],
   ['mpy_run', 'a snippet', () => ({ confirm: true, code: 'print(1)' })],
   ['mpy_run', 'without following', () => ({ confirm: true, code: 'print(1)', follow: false })],
 ];

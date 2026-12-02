@@ -43,6 +43,29 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: EspToolDeps): voi
   reg.tool({
     name: 'esp_chip_info',
     title: 'Identify the connected ESP chip',
+    output: z.object({
+      chip: z.string().optional(),
+      revision: z.string().optional(),
+      family: z.string().optional(),
+      features: z.array(z.string()),
+      crystalMHz: z.number().optional(),
+      mac: z.string().optional(),
+      usbMode: z.string().optional(),
+      flashManufacturer: z.string().optional(),
+      flashDevice: z.string().optional(),
+      flashSize: z.string().optional(),
+      secureDownloadMode: z.boolean(),
+      port: z.string(),
+      portSource: z.enum(['argument', 'config', 'detected']),
+      esptool: z.object({ version: z.string().optional(), dialect: z.string() }),
+      command: z.string(),
+      target: z.string().optional(),
+      portAfter: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+      romLoaderRetry: z.object({ reason: z.string() }).optional(),
+    }),
     description:
       'Connects with esptool and reports the chip model and revision, features, crystal, ' +
       'MAC address and detected flash size. Writes nothing, but resets the chip (it restarts ' +

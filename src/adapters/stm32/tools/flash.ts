@@ -71,6 +71,37 @@ export function registerFlashTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
   reg.tool({
     name: 'stm32_flash',
     title: 'Flash firmware to an STM32',
+    output: z.object({
+      executed: z.boolean(),
+      file: z.string(),
+      format: z.enum(['.elf', '.hex', '.bin', '.srec', '.s19']),
+      address: z.string().optional(),
+      target: z.string(),
+      probe: z.string().optional(),
+      probeSource: z.enum(['argument', 'detected', 'unresolved']),
+      board: z.string().optional(),
+      vcpPorts: z.array(z.string()),
+      verify: z.boolean(),
+      reset: z.enum(['software', 'hardware', 'none']),
+      args: z.array(z.string()),
+      display: z.string(),
+      notes: z.array(z.string()),
+      durationMs: z.number().optional(),
+      result: z
+        .object({
+          verified: z.boolean(),
+          resetPerformed: z.boolean(),
+          elapsed: z.string().optional(),
+          sizeText: z.string().optional(),
+          address: z.string().optional(),
+        })
+        .optional(),
+      warnings: z.array(z.string()).optional(),
+      output: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     description:
       'Writes a .elf, .hex, .srec or .bin file to an STM32 and verifies it: over SWD through an ' +
       'ST-Link by default, or with no probe through the ROM bootloader by passing `port` (usb1 for ' +

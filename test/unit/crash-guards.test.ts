@@ -8,7 +8,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { silentLogger } from '../../src/core/logging.js';
-import { installCrashGuards } from '../../src/index.js';
+import { closeBeforeShutdown, installCrashGuards } from '../../src/index.js';
 
 function fakeProcess() {
   const emitter = new EventEmitter();
@@ -77,5 +77,39 @@ describe('crash guards', () => {
 
     emitter.emit('uncaughtException', new Error('boom'));
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1));
+  });
+});
+
+describe('normal shutdown', () => {
+  it('waits for transport close and an in-flight abort before releasing shared state', async () => {
+    const order: string[] = [];
+    const controller = new AbortController();
+    const inFlight = new Promise<void>((resolve) => {
+      controller.signal.addEventListener('abort', () => {
+        order.push('call aborted');
+        resolve();
+      });
+    });
+    const stopServing = vi.fn(async () => {
+      order.push('close transport');
+      controller.abort();
+      await inFlight;
+    });
+    const shutdown = vi.fn(async () => {
+      order.push('release shared state');
+    });
+
+    await closeBeforeShutdown(stopServing, shutdown);
+    expect(order).toEqual(['close transport', 'call aborted', 'release shared state']);
+  });
+
+  it('still releases shared state if closing the transport fails', async () => {
+    const shutdown = vi.fn(async () => undefined);
+    await expect(
+      closeBeforeShutdown(async () => {
+        throw new Error('closed');
+      }, shutdown),
+    ).rejects.toThrow('closed');
+    expect(shutdown).toHaveBeenCalledOnce();
   });
 });

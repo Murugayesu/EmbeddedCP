@@ -42,14 +42,24 @@ export class OutputCollector {
       const room = this.headLimit - this.headBytes;
       const take = rest.subarray(0, room);
       if (take.length > 0) {
-        this.head.push(take);
+        // Copy only the retained bytes. A slice of a huge child chunk keeps
+        // the whole allocation alive until this collector is released.
+        this.head.push(Buffer.from(take));
         this.headBytes += take.length;
       }
       rest = rest.subarray(take.length);
       if (rest.length === 0) return;
     }
 
-    this.tail.push(rest);
+    if (rest.length >= this.tailLimit) {
+      this.droppedBytes += this.tailBytes + rest.length - this.tailLimit;
+      this.tail =
+        this.tailLimit > 0 ? [Buffer.from(rest.subarray(rest.length - this.tailLimit))] : [];
+      this.tailBytes = this.tailLimit;
+      return;
+    }
+
+    this.tail.push(Buffer.from(rest));
     this.tailBytes += rest.length;
     while (this.tailBytes > this.tailLimit && this.tail.length > 0) {
       const first = this.tail[0];
@@ -60,7 +70,7 @@ export class OutputCollector {
         this.tailBytes -= first.length;
         this.droppedBytes += first.length;
       } else {
-        this.tail[0] = first.subarray(excess);
+        this.tail[0] = Buffer.from(first.subarray(excess));
         this.tailBytes -= excess;
         this.droppedBytes += excess;
       }
@@ -93,37 +103,75 @@ export class OutputCollector {
  * Treats `\n`, `\r\n` and a lone `\r` as terminators, so carriage-return
  * progress meters surface as they are drawn instead of accumulating.
  * Decoding happens per complete line, which keeps multi-byte UTF-8 intact
- * across chunk boundaries in every case except a split inside the final
- * partial line.
+ * across chunk boundaries. A truncated line can begin mid-character.
  */
+/** No unfinished progress line may retain more than this many bytes. */
+export const DEFAULT_MAX_PENDING_LINE_BYTES = 64 * 1024;
+
 export class LineSplitter {
   private buffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
+  private droppedBytes = 0;
+  private skipLeadingLf = false;
+
+  constructor(private readonly maxPendingBytes = DEFAULT_MAX_PENDING_LINE_BYTES) {
+    if (!Number.isInteger(maxPendingBytes) || maxPendingBytes < 1) {
+      throw new RangeError('maxPendingBytes must be a positive integer.');
+    }
+  }
 
   push(chunk: Buffer<ArrayBufferLike>): string[] {
-    this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
     const lines: string[] = [];
     let start = 0;
 
-    for (let i = 0; i < this.buffer.length; i++) {
-      const byte = this.buffer[i];
+    // A CRLF pair can straddle two child-process chunks.
+    if (this.skipLeadingLf && chunk.length > 0) {
+      if (chunk[0] === 0x0a) start = 1;
+      this.skipLeadingLf = false;
+    }
+
+    for (let i = start; i < chunk.length; i++) {
+      const byte = chunk[i];
       if (byte !== 0x0a && byte !== 0x0d) continue;
 
-      lines.push(this.buffer.subarray(start, i).toString('utf8'));
+      this.append(chunk.subarray(start, i));
+      lines.push(this.takeLine());
 
-      // Consume a \r\n pair as one terminator.
-      if (byte === 0x0d && this.buffer[i + 1] === 0x0a) i++;
+      if (byte === 0x0d && chunk[i + 1] === 0x0a) i++;
+      else if (byte === 0x0d && i === chunk.length - 1) this.skipLeadingLf = true;
       start = i + 1;
     }
 
-    this.buffer = start === 0 ? this.buffer : this.buffer.subarray(start);
+    this.append(chunk.subarray(start));
     return lines;
   }
 
   /** Any trailing text not yet terminated by a newline. */
   flush(): string | undefined {
-    if (this.buffer.length === 0) return undefined;
-    const text = this.buffer.toString('utf8');
+    if (this.buffer.length === 0 && this.droppedBytes === 0) return undefined;
+    return this.takeLine();
+  }
+
+  private append(chunk: Buffer<ArrayBufferLike>): void {
+    if (chunk.length === 0) return;
+    const combined = this.buffer.length + chunk.length;
+    if (combined <= this.maxPendingBytes) {
+      this.buffer =
+        this.buffer.length === 0 ? Buffer.from(chunk) : Buffer.concat([this.buffer, chunk]);
+      return;
+    }
+
+    this.droppedBytes += combined - this.maxPendingBytes;
+    this.buffer =
+      chunk.length >= this.maxPendingBytes
+        ? Buffer.from(chunk.subarray(chunk.length - this.maxPendingBytes))
+        : Buffer.concat([this.buffer.subarray(combined - this.maxPendingBytes), chunk]);
+  }
+
+  private takeLine(): string {
+    const note = this.droppedBytes > 0 ? `... [${this.droppedBytes} bytes omitted] ...` : '';
+    const text = note + this.buffer.toString('utf8');
     this.buffer = Buffer.alloc(0);
+    this.droppedBytes = 0;
     return text;
   }
 }

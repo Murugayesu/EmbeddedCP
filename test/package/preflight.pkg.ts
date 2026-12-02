@@ -40,7 +40,7 @@ interface SpawnResult {
 type Spawn = (args: string[], cwd: string) => SpawnResult;
 interface ScanModule {
   ScanError: new (message: string) => Error;
-  scanText(text: string, identity?: RegExp): Finding[];
+  scanText(text: string, identity?: RegExp, file?: string): Finding[];
   identityPattern(terms: string[]): RegExp | undefined;
   mask(value: string): string;
   isGitRepo(root: string, spawn?: Spawn): boolean;
@@ -153,6 +153,19 @@ describe('finding personal home directories', () => {
     ['a website path', 'https://example.com/home/page and https://api.github.com/users/octocat'],
   ])('leaves %s alone', (_name, text) => {
     expect(kinds(text)).toEqual([]);
+  });
+
+  it('exempts only the synthetic Unicode home path in its named test source', () => {
+    const file = 'test/unit/adapters/arduino/recipe-paths.test.ts';
+    const line = fs
+      .readFileSync(path.join(repoRoot, file), 'utf8')
+      .split('\n')
+      .find((value) => value.includes('Jos\\u00e9') && value.includes('Users'));
+    expect(line).toBeDefined();
+    expect(scanText(line ?? '', undefined, file)).toEqual([]);
+    expect(
+      scanText(line ?? '', undefined, 'other-file.ts').map((finding) => finding.kind),
+    ).toContain('path');
   });
 });
 
@@ -634,6 +647,30 @@ describe('failing closed when a scan cannot run', () => {
     it('says nothing about a binary file', () => {
       fs.writeFileSync(path.join(repo, 'firmware.bin'), Buffer.from([0, 1, 2]));
       expect(scanFiles(repo, ['firmware.bin'])).toEqual([]);
+    });
+
+    it('scans UTF-16LE text with and without a BOM', () => {
+      const encoded = Buffer.from(`${gitlabToken}\n`, 'utf16le');
+      fs.writeFileSync(path.join(repo, 'plain.txt'), encoded);
+      fs.writeFileSync(
+        path.join(repo, 'bom.txt'),
+        Buffer.concat([Buffer.from([0xff, 0xfe]), encoded]),
+      );
+      expect(scanFiles(repo, ['plain.txt', 'bom.txt']).map((finding) => finding.file)).toEqual([
+        'plain.txt',
+        'bom.txt',
+      ]);
+    });
+
+    it('scans UTF-16BE text with a BOM', () => {
+      const encoded = Buffer.from(`${gitlabToken}\n`, 'utf16le').swap16();
+      fs.writeFileSync(
+        path.join(repo, 'big-endian.txt'),
+        Buffer.concat([Buffer.from([0xfe, 0xff]), encoded]),
+      );
+      expect(scanFiles(repo, ['big-endian.txt']).map((finding) => finding.kind)).toEqual([
+        'secret',
+      ]);
     });
 
     it('keeps readText quiet for the optional files it serves', () => {

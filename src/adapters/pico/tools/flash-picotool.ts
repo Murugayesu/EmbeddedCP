@@ -50,14 +50,13 @@ export async function flashWithPicotool(
   const located = await runtime.requirePicotool(choice.because);
   const force = args.force === true;
 
-  // A write never picks a board by itself. `force` resets a running one, so it needs
-  // a serial outright; `method: picotool` at least shows the caller chose this path.
-  if (!dryRun && serial === undefined && (force || args.method !== 'picotool')) {
+  // A real load must name its target, even when only one board is in BOOTSEL.
+  if (!dryRun && serial === undefined) {
     const boards = await runningBoards(ctx);
     throw unnamedTarget(
       boards.length > 0
         ? `Running boards: ${boards.map((b) => `${b.path} serial ${b.serialNumber ?? 'unknown'}`).join('; ')}`
-        : 'Pass `serial`, or `method: picotool` for the one board in BOOTSEL.',
+        : 'Pass `serial` to choose the board in BOOTSEL.',
     );
   }
 

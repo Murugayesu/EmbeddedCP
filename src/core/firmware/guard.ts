@@ -97,7 +97,7 @@ function refusal(hits: ProtectedHit[], kind: FirmwareKind, file: string): Embedd
     `${file} would write ${hex32(first.start)}-${hex32(first.end - 1)}, inside ` +
       `${describeRegion(first.region)}, from ${where}${first.range.origin}.${others}`,
     {
-      hint: 'This server never writes option bytes, OTP, UICR or FICR, because one wrong value can lock a chip for good, and there is no override.',
+      hint: 'This server refuses known option-byte, OTP, UICR and FICR ranges because one wrong value can lock a chip for good, and there is no override. The STM32WB0/WL3 readout-protection location remains unverified; do not rely on this guard as complete coverage for those chips.',
       remediation: [
         ...stripSteps(first, kind, file),
         'If it is meant to be there, as a bootloader UICR entry may be, flash it yourself with the vendor tool.',

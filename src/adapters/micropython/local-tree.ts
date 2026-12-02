@@ -12,7 +12,9 @@
  * Shared with the Raspberry Pi adapter, which faces the same problem with scp.
  */
 
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { EmbeddedError } from '../../core/errors.js';
 import { resolveInsideRoots } from '../arduino/index.js';
@@ -33,6 +35,151 @@ export interface LocalTree {
 export interface TreeLimits {
   maxFiles: number;
   maxBytes: number;
+}
+
+export interface LocalSnapshot {
+  source: string;
+  tree: LocalTree;
+  cleanup(): Promise<void>;
+}
+
+/**
+ * The copy tools recurse over a path after validation. Give them a private,
+ * bounded copy instead so a changed source tree cannot alter what reaches the
+ * board or the Pi. Each source file is resolved again and read from a checked
+ * handle; the destination contains only names from the validated tree.
+ */
+export async function snapshotLocalTree(
+  source: string,
+  roots: readonly string[],
+  tree: LocalTree,
+  limits: TreeLimits,
+  signal?: AbortSignal,
+): Promise<LocalSnapshot> {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-copy-'));
+  const snapshot = path.join(directory, path.basename(source));
+  const directories = tree.kind === 'directory' ? ['', ...(tree.relativeDirs ?? [])] : [];
+  try {
+    if (process.platform !== 'win32') await fs.chmod(directory, 0o700);
+    if (tree.kind === 'directory') {
+      await fs.mkdir(snapshot, { mode: 0o700 });
+      for (const relative of tree.relativeDirs ?? []) {
+        await fs.mkdir(path.join(snapshot, relative), { recursive: true, mode: 0o700 });
+      }
+    }
+    let bytes = 0;
+    for (const relative of tree.kind === 'file' ? [''] : tree.relativeFiles) {
+      signal?.throwIfAborted();
+      const from = relative ? path.join(source, relative) : source;
+      const to = relative ? path.join(snapshot, relative) : snapshot;
+      bytes += await copyCheckedFile(from, to, roots, limits.maxBytes - bytes, signal);
+      assertWithin(bytes, tree.kind === 'file' ? 1 : tree.relativeFiles.length, limits, source);
+    }
+    const captured = await scanLocalTree(snapshot, [directory], limits);
+    if (
+      captured.kind !== tree.kind ||
+      captured.relativeFiles.length !== tree.relativeFiles.length ||
+      captured.relativeFiles.some((name) => !tree.relativeFiles.includes(name))
+    ) {
+      throw new EmbeddedError('ARTIFACT_INVALID', 'The source tree changed while it was copied.', {
+        remediation: ['Stop modifying the source folder and try again.'],
+      });
+    }
+    if (process.platform !== 'win32') {
+      for (const relative of [...directories].reverse()) {
+        const original = relative ? path.join(source, relative) : source;
+        const checked = await resolveInsideRoots(original, roots, { label: 'source directory' });
+        if (checked !== path.resolve(original)) {
+          throw new EmbeddedError(
+            'PATH_NOT_ALLOWED',
+            `\`${original}\` changed while it was copied.`,
+            {
+              remediation: ['Stop modifying the source folder and try again.'],
+            },
+          );
+        }
+        const stat = await fs.stat(checked);
+        if (!stat.isDirectory()) throw notRegular(original);
+        await fs.chmod(path.join(snapshot, relative), stat.mode & 0o777);
+      }
+    }
+    return {
+      source: snapshot,
+      tree: captured,
+      cleanup: () => removeSnapshot(directory, snapshot, directories),
+    };
+  } catch (err) {
+    await removeSnapshot(directory, snapshot, directories);
+    throw err;
+  }
+}
+
+async function removeSnapshot(
+  directory: string,
+  snapshot: string,
+  directories: readonly string[],
+): Promise<void> {
+  if (process.platform !== 'win32') {
+    for (const relative of directories) {
+      await fs.chmod(path.join(snapshot, relative), 0o700).catch(() => undefined);
+    }
+  }
+  await fs.rm(directory, { recursive: true, force: true });
+}
+
+async function copyCheckedFile(
+  from: string,
+  to: string,
+  roots: readonly string[],
+  remaining: number,
+  signal?: AbortSignal,
+): Promise<number> {
+  const target = await resolveInsideRoots(from, roots, { label: 'source file' });
+  if (target !== path.resolve(from)) {
+    const hidden = await hiddenTarget(target, roots);
+    if (hidden) throw linkedHidden(from, hidden);
+  }
+  const before = await fs.stat(target);
+  if (!before.isFile()) throw notRegular(from);
+  const input = await fs.open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const opened = await input.stat();
+    if (
+      !opened.isFile() ||
+      opened.dev !== before.dev ||
+      opened.ino !== before.ino ||
+      (await fs.realpath(from)) !== target
+    ) {
+      throw new EmbeddedError('PATH_NOT_ALLOWED', `\`${from}\` changed while it was checked.`, {
+        remediation: ['Stop modifying the source folder and try again.'],
+      });
+    }
+    const output = await fs.open(to, 'wx', 0o600);
+    try {
+      const buffer = Buffer.allocUnsafe(64 * 1024);
+      let bytes = 0;
+      for (;;) {
+        signal?.throwIfAborted();
+        const read = await input.read(buffer, 0, buffer.length, null);
+        if (read.bytesRead === 0) break;
+        bytes += read.bytesRead;
+        if (bytes > remaining) assertWithin(bytes, 1, { maxFiles: 1, maxBytes: remaining }, from);
+        await output.writeFile(buffer.subarray(0, read.bytesRead));
+      }
+      const after = await input.stat();
+      if (after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) {
+        throw new EmbeddedError('ARTIFACT_INVALID', `\`${from}\` changed while it was copied.`, {
+          remediation: ['Stop modifying the source folder and try again.'],
+        });
+      }
+      if (process.platform !== 'win32') await output.chmod(opened.mode & 0o777);
+      return bytes;
+    } finally {
+      await output.close();
+    }
+  } finally {
+    await input.close();
+  }
 }
 
 export async function scanLocalTree(

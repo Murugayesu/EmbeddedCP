@@ -58,6 +58,19 @@ export function registerCoreTools(reg: ToolRegistrar, deps: ArduinoToolDeps): vo
   reg.tool({
     name: 'arduino_list_cores',
     title: 'List installed Arduino cores',
+    output: z.object({
+      cores: z.array(
+        z.object({
+          id: z.string(),
+          installedVersion: z.string().optional(),
+          latestVersion: z.string().optional(),
+          maintainer: z.string().optional(),
+          name: z.string().optional(),
+          boards: z.array(z.string()),
+        }),
+      ),
+      updatable: z.array(z.string()),
+    }),
     description:
       'Lists the board platforms installed on this machine, the version of each and whether a ' +
       'newer one exists. A board can only be built for once its core is installed.',
@@ -127,6 +140,15 @@ export function registerCoreTools(reg: ToolRegistrar, deps: ArduinoToolDeps): vo
         .describe('Raise this on a slow connection; large cores download over a gigabyte.'),
     }),
     destructive: 'local',
+    output: z.object({
+      core: z.string(),
+      installed: z.boolean(),
+      durationMs: z.number(),
+      output: z.string(),
+      indexUpdated: z.boolean(),
+      indexWarning: z.string().optional(),
+      additionalUrls: z.array(z.string()).optional(),
+    }),
     summarize: (data: CoreInstallData) => summarizeInstall(data),
     handler: async (args, tool): Promise<CoreInstallData> => {
       assertCoreSpec(args.core);

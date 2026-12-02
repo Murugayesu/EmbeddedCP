@@ -59,6 +59,15 @@ export function registerResetTool(reg: ToolRegistrar, deps: ProbeToolDeps): void
       connectUnderReset: connectUnderResetField,
     }),
     destructive: 'normal',
+    output: z.object({
+      executed: z.boolean(),
+      method: z.enum(['core', 'pin']).optional(),
+      probe: z.string().optional(),
+      probeSource: z.enum(['argument', 'detected', 'unresolved']),
+      args: z.array(z.string()),
+      display: z.string(),
+      notes: z.array(z.string()),
+    }),
     summarize: (data: ResetData) => summarizeReset(data),
     handler: async (args, tool): Promise<ResetData> => {
       const dryRun = isDryRun(args);

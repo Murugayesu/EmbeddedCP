@@ -264,7 +264,32 @@ function walk(root, relative) {
 }
 
 function decode(buffer) {
-  return buffer.subarray(0, 8192).includes(0) ? undefined : buffer.toString('utf8');
+  const sample = buffer.subarray(0, 8192);
+  if (sample[0] === 0xff && sample[1] === 0xfe) return buffer.subarray(2).toString('utf16le');
+  if (sample[0] === 0xfe && sample[1] === 0xff) {
+    const bytes = Buffer.from(buffer.subarray(2, buffer.length - (buffer.length % 2)));
+    return bytes.swap16().toString('utf16le');
+  }
+  if (!sample.includes(0)) return buffer.toString('utf8');
+
+  // Windows text can be UTF-16 without a BOM. A NUL on nearly every other byte
+  // distinguishes its ASCII portions from an arbitrary binary blob.
+  let evenNuls = 0;
+  let oddNuls = 0;
+  for (let i = 0; i < sample.length; i++) {
+    if (sample[i] === 0) {
+      if (i % 2 === 0) evenNuls++;
+      else oddNuls++;
+    }
+  }
+  if (sample.length >= 8 && oddNuls * 4 >= sample.length && oddNuls > evenNuls * 4) {
+    return buffer.toString('utf16le');
+  }
+  if (sample.length >= 8 && evenNuls * 4 >= sample.length && evenNuls > oddNuls * 4) {
+    const bytes = Buffer.from(buffer.subarray(0, buffer.length - (buffer.length % 2)));
+    return bytes.swap16().toString('utf16le');
+  }
+  return undefined;
 }
 
 /**
@@ -356,8 +381,20 @@ export function identityPattern(terms) {
   return new RegExp(`(?<![A-Za-z0-9])(?:${escaped.join('|')})(?![A-Za-z0-9])`, 'gi');
 }
 
+/** The exact source fixtures also exist in old commits, so path scanning needs this context. */
+const UNICODE_HOME_TEST_FILES = new Set([
+  'test/unit/adapters/arduino/recipe-paths.test.ts',
+  'test/unit/adapters/platformio/paths.test.ts',
+]);
+
+function isUnicodeHomeTest(file, line, match) {
+  if (!UNICODE_HOME_TEST_FILES.has(file.replaceAll('\\', '/'))) return false;
+  if (match[1]?.toLowerCase() !== 'jos') return false;
+  return line.slice((match.index ?? 0) + match[0].length).startsWith(String.raw`\u00e9`);
+}
+
 /** Returns findings for one blob of text, never the matched secret itself. */
-export function scanText(text, identity) {
+export function scanText(text, identity, file = '') {
   const findings = [];
   const lines = text.split('\n');
   for (const [index, line] of lines.entries()) {
@@ -365,7 +402,8 @@ export function scanText(text, identity) {
     for (const rule of PATH_RULES) {
       for (const match of line.matchAll(rule)) {
         const name = match[1] ?? '';
-        if (PLACEHOLDER_USERS.has(name.toLowerCase())) continue;
+        if (PLACEHOLDER_USERS.has(name.toLowerCase()) || isUnicodeHomeTest(file, line, match))
+          continue;
         findings.push({ line: at, kind: 'path', detail: `home directory of "${mask(name)}"` });
       }
     }
@@ -405,7 +443,7 @@ export function scanFiles(root, files, identity, read = fs.readFileSync) {
     }
     const text = decode(buffer);
     if (text === undefined) continue;
-    for (const finding of scanText(text, identity)) results.push({ file, ...finding });
+    for (const finding of scanText(text, identity, file)) results.push({ file, ...finding });
   }
   return results;
 }
@@ -453,7 +491,7 @@ export function scanHistory(root, identity, spawn = spawnGit) {
       file = line.slice(4).replace(/^b\//, '').trim();
     } else if (line.startsWith('+')) {
       // A line number would point at nothing: each diff line is scanned alone.
-      for (const { kind, detail } of scanText(line.slice(1), identity)) {
+      for (const { kind, detail } of scanText(line.slice(1), identity, file)) {
         results.push({ file, ...hashes, kind, detail });
       }
     }

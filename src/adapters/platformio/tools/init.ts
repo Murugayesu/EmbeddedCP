@@ -52,6 +52,14 @@ export function registerInitTool(reg: ToolRegistrar, deps: PioToolDeps): void {
         .describe('Defaults to the server build timeout. A toolchain download can be large.'),
     }),
     destructive: 'local',
+    output: z.object({
+      project: z.string(),
+      board: z.string(),
+      environments: z.array(z.string()),
+      defaultEnvs: z.array(z.string()),
+      command: z.string(),
+      durationMs: z.number(),
+    }),
     summarize: (data: InitData) => summarizeInit(data),
     handler: async (args, tool): Promise<InitData> => {
       const board = assertBoardId(args.board);

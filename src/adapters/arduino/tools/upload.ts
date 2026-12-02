@@ -105,6 +105,68 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
   reg.tool({
     name: 'arduino_upload',
     title: 'Compile and upload a sketch to a board',
+    output: z.object({
+      executed: z.boolean(),
+      sketch: z.string(),
+      fqbn: z.string(),
+      port: z.string().optional(),
+      portSource: z.enum(['argument', 'suggested', 'none']),
+      boardCheck: z
+        .union([
+          z.object({ status: z.literal('matched'), detected: z.array(z.string()) }),
+          z.object({ status: z.literal('unidentified') }),
+          z.object({ status: z.literal('unchecked') }),
+          z.object({ status: z.literal('overridden'), detected: z.array(z.string()) }),
+        ])
+        .optional(),
+      uploader: z.string().optional(),
+      portMayChange: z.boolean().optional(),
+      beyondSketch: z.string().optional(),
+      compileFirst: z.boolean(),
+      compileArgs: z.array(z.string()).optional(),
+      compileDisplay: z.string().optional(),
+      args: z.array(z.string()),
+      display: z.string(),
+      build: z
+        .object({
+          buildPath: z.string(),
+          artifact: z
+            .object({
+              path: z.string(),
+              size: z.number(),
+              modified: z.string(),
+              sha256: z.string(),
+            })
+            .optional(),
+          builtFor: z.string().optional(),
+        })
+        .optional(),
+      sections: z
+        .array(
+          z.object({
+            name: z.string(),
+            size: z.number(),
+            maxSize: z.number().optional(),
+            percentUsed: z.number().optional(),
+          }),
+        )
+        .optional(),
+      compileWarnings: z.number().optional(),
+      durationMs: z.number().optional(),
+      compileMs: z.number().optional(),
+      uploadMs: z.number().optional(),
+      output: z.string().optional(),
+      portAfter: z.string().optional(),
+      suspendedSessions: z
+        .array(
+          z.object({
+            sessionId: z.string(),
+            stateAfter: z.string(),
+            movedTo: z.object({ port: z.string(), sessionId: z.string() }).optional(),
+          }),
+        )
+        .optional(),
+    }),
     description:
       'Compiles the sketch from its current sources and, only if that succeeds, uploads exactly ' +
       'that build to a connected board. A failed compile returns BUILD_FAILED with diagnostics ' +

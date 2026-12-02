@@ -129,6 +129,11 @@ export interface SessionTapHandle {
 export interface SerialSessionManager {
   open(port: string, options: SerialOpenOptions): Promise<SessionInfo>;
   read(sessionId: string, options?: SerialReadOptions): Promise<SerialReadResult>;
+  prepareWrite(
+    sessionId: string,
+    data: string,
+    options?: { newline?: NewlineStyle; hex?: boolean },
+  ): { payload: Buffer; newline: NewlineStyle };
   write(
     sessionId: string,
     data: string,

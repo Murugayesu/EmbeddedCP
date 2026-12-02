@@ -12,6 +12,21 @@ export function registerEspDoctorTool(reg: ToolRegistrar, deps: EspToolDeps): vo
   reg.tool({
     name: 'esp_doctor',
     title: 'Diagnose the ESP-IDF toolchain',
+    output: z.object({
+      scope: z.string(),
+      status: z.enum(['ok', 'degraded', 'unusable']),
+      checks: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          status: z.enum(['ok', 'warn', 'fail', 'skip']),
+          summary: z.string(),
+          detail: z.string().optional(),
+          remediation: z.array(z.string()).optional(),
+          durationMs: z.number().optional(),
+        }),
+      ),
+    }),
     description:
       'Checks the ESP-IDF installation, its Python and captured build environment, that idf.py ' +
       'actually runs, esptool, the allowed project directories and which ESP boards are connected ' +

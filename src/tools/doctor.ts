@@ -58,6 +58,47 @@ export function registerDoctorTools(reg: ToolRegistrar, deps: DoctorDeps): void 
   reg.tool({
     name: 'embedded_doctor',
     title: 'Diagnose the embedded toolchain setup',
+    output: z.object({
+      server: z.object({
+        version: z.string(),
+        node: z.string(),
+        platform: z.string(),
+        arch: z.string(),
+        hostBoard: z
+          .object({
+            model: z.string(),
+            family: z.enum(['raspberry-pi', 'other']),
+            armv6: z.boolean(),
+          })
+          .optional(),
+      }),
+      reports: z.array(
+        z.object({
+          scope: z.string(),
+          status: z.enum(['ok', 'degraded', 'unusable']),
+          checks: z.array(
+            z.object({
+              id: z.string(),
+              title: z.string(),
+              status: z.enum(['ok', 'warn', 'fail', 'skip']),
+              summary: z.string(),
+              detail: z.string().optional(),
+              remediation: z.array(z.string()).optional(),
+              durationMs: z.number().optional(),
+            }),
+          ),
+        }),
+      ),
+      toolchains: z.array(
+        z.object({
+          id: z.string(),
+          found: z.boolean(),
+          path: z.string().optional(),
+          version: z.string().optional(),
+          source: z.string().optional(),
+        }),
+      ),
+    }),
     description:
       'Checks which embedded toolchains this server can find, whether serial ports can be listed, ' +
       'and whether the configured project directories are usable. Every problem it reports comes ' +

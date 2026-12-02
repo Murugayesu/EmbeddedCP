@@ -127,6 +127,97 @@ export function registerBoardTools(reg: ToolRegistrar, deps: BoardToolDeps): voi
   reg.tool({
     name: 'board_find',
     title: 'Find a board and how to work with it',
+    output: z.object({
+      query: z.string(),
+      platform: z.enum(['darwin', 'win32', 'linux']),
+      usb: z
+        .object({
+          vid: z.string(),
+          pid: z.string().optional(),
+          description: z.string(),
+          chip: z.string().optional(),
+          vendor: z.string().optional(),
+          commonBoards: z.array(z.string()).optional(),
+          expectsSerialPort: z.boolean(),
+          driver: z
+            .object({
+              name: z.string(),
+              url: z.string(),
+              bundled: z.enum(['recent', 'always']).optional(),
+            })
+            .optional(),
+        })
+        .optional(),
+      matches: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          family: z.string(),
+          mcu: z.string(),
+          build: z.object({
+            arduino: z
+              .object({
+                fqbn: z.string(),
+                core: z.string(),
+                boardManagerUrl: z.string().optional(),
+              })
+              .optional(),
+            platformio: z.object({ board: z.string(), platform: z.string() }).optional(),
+            espIdfTarget: z.string().optional(),
+          }),
+          flashMethods: z.array(
+            z.enum([
+              'arduino_upload',
+              'esp_flash',
+              'stm32_flash',
+              'pio_upload',
+              'pico_flash',
+              'probe_flash',
+              'mpy_put',
+              'rpi_deploy',
+            ]),
+          ),
+          recommendedPath: z.enum([
+            'arduino',
+            'espidf',
+            'stm32',
+            'platformio',
+            'pico',
+            'micropython',
+            'probe',
+            'rpi',
+          ]),
+          steps: z.array(
+            z.object({
+              tool: z.string(),
+              args: z.record(z.string(), z.string()).optional(),
+              needs: z.array(z.string()).optional(),
+              why: z.string(),
+            }),
+          ),
+          install: z.array(
+            z.object({
+              what: z.string(),
+              command: z.string().optional(),
+              url: z.string().optional(),
+              note: z.string().optional(),
+            }),
+          ),
+          notes: z.array(z.string()),
+          verification: z.object({
+            level: z.enum(['hardware', 'compiled', 'unproven']),
+            evidence: z.string(),
+          }),
+          usb: z.array(z.string()),
+          matchedBy: z.enum(['exact', 'mcu', 'family', 'partial', 'usb', 'bridge']),
+        }),
+      ),
+      total: z.number(),
+      ambiguous: z.boolean().optional(),
+      nextTool: z.object({ tool: z.string(), why: z.string() }),
+      safety: z.string(),
+      hint: z.string().optional(),
+    }),
     description:
       'Looks up a development board by name or USB id and returns how to build and flash it: ' +
       'the Arduino FQBN and core, PlatformIO id, ESP-IDF target, the flash tools that apply, what ' +

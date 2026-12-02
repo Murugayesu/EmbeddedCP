@@ -84,6 +84,70 @@ export function registerListTool(reg: ToolRegistrar, deps: PicoToolDeps): void {
   reg.tool({
     name: 'pico_list',
     title: 'List Raspberry Pi Pico boards and UF2 drives',
+    output: z.object({
+      volumes: z.array(
+        z.object({
+          path: z.string(),
+          label: z.string(),
+          chip: z.string().optional(),
+          boardId: z.string().optional(),
+          model: z.string().optional(),
+          bootloader: z.string().optional(),
+          bootloaderVersion: z.string().optional(),
+          acceptedFamilies: z.array(z.string()),
+        }),
+      ),
+      runningBoards: z.array(
+        z.object({
+          port: z.string(),
+          chip: z.string().optional(),
+          serialNumber: z.string().optional(),
+          usbId: z.string().optional(),
+        }),
+      ),
+      picotool: z.object({
+        found: z.boolean(),
+        version: z.string().optional(),
+        path: z.string().optional(),
+        source: z.string().optional(),
+      }),
+      picotoolDevices: z.array(
+        z.object({
+          chip: z.string().optional(),
+          bus: z.number().optional(),
+          address: z.number().optional(),
+        }),
+      ),
+      blockedDevices: z.array(
+        z.object({
+          chip: z.string(),
+          bus: z.number(),
+          address: z.number(),
+          reason: z.enum([
+            'bootsel-no-access',
+            'stdio-no-access',
+            'stdio-running',
+            'picoprobe',
+            'micropython',
+          ]),
+        }),
+      ),
+      unmounted: z.array(z.object({ usbId: z.string().optional(), device: z.string().optional() })),
+      skippedDrives: z.array(
+        z.object({
+          path: z.string(),
+          reason: z.enum([
+            'timed-out',
+            'still-unresponsive',
+            'scan-deadline',
+            'filesystem-unknown',
+            'not-fat',
+          ]),
+          fileSystem: z.string().optional(),
+        }),
+      ),
+      notes: z.array(z.string()),
+    }),
     description:
       'Finds boards in bootloader mode and running ones: mounted UF2 drives (RP2040, RP2350, and ' +
       'any other UF2 bootloader such as Adafruit nRF52 or SAMD), devices picotool can see, and ' +

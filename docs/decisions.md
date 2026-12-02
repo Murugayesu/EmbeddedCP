@@ -167,7 +167,7 @@ nothing opened. A dry run writes nothing, so it may show a suggestion.
 | Arduino | `arduino_upload` needs `port`, or `noPort: true` for an uploader that really takes no port. |
 | ESP | Tools that open a port need `port`, or the configured default port. A detected port is only ever a suggestion. esptool's own port scan is never used. |
 | PlatformIO | `pio_upload` needs `port`, or a debug probe stated by the project or the caller. A project's `upload_port` does not count, because it may be a pattern or out of date. |
-| Pico | `pico_flash` needs `volume`, `serial`, or `method: "picotool"` for a board already in BOOTSEL. |
+| Pico | `pico_flash` needs `volume` for a UF2 copy or `serial` for a real picotool load. A dry run can inspect a BOOTSEL board without a serial. |
 | MicroPython | Tools that reach a board need `port`, or `drive`. mpremote's `connect auto` is never used. |
 | Serial | `serial_open` needs `port`, or the configured default port. |
 
@@ -205,6 +205,10 @@ everything, so a typo gives a larger tool list rather than an error.
 
 **Verified:** the count of 53, by reading the registrations. The Cursor cap is a report,
 not something measured here.
+
+**Current note, 2026-12-01.** The server now has 59 tools, including 13 always-on tools.
+Unknown adapter ids now fail configuration validation instead of enabling every adapter.
+The counts in this dated decision describe its original state; use the README for current counts.
 
 ## 13. PlatformIO as the broad-coverage path
 

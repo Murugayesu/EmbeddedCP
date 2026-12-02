@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findMovedPort, runOnDevice } from '../../../../src/adapters/espidf/device.js';
 import type { PortEntry } from '../../../../src/core/serial/enumerator.js';
+import { makeDirLink } from '../../../helpers/dir-link.js';
 import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 import { call, callsTo, fakeEnumerator, idfFixture, makeBuild, makeProject } from './helpers.js';
 import type { ToolWorld } from './tool-harness.js';
@@ -307,6 +308,35 @@ describe('esp_flash with binaries from another build system', () => {
       expect(runner.calls.filter((c) => c.command === world.esptool)).toEqual([]);
     },
   );
+
+  it('refuses an eFuse-burning raw image through a linked allowed root', async () => {
+    const actual = path.join(world.root, 'linked-target');
+    const linked = path.join(world.root, 'linked-root');
+    await fs.mkdir(path.join(actual, 'config'), { recursive: true });
+    await fs.writeFile(
+      path.join(actual, 'config', 'sdkconfig.json'),
+      '{"SECURE_BOOT_V2_ENABLED": true}',
+    );
+    const image = path.join(actual, 'bootloader.bin');
+    await fs.writeFile(image, Buffer.alloc(0x5000));
+    await makeDirLink(actual, linked);
+    const runner = new FakeProcessRunner();
+    for (const dryRun of [true, false]) {
+      const { envelope } = await call(
+        setupTools(world, { runner, projectRoots: [linked] }),
+        'esp_flash',
+        {
+          images: [{ offset: '0x1000', path: path.join(linked, 'bootloader.bin') }],
+          chip: 'esp32',
+          port: 'COM7',
+          confirm: true,
+          dryRun,
+        },
+      );
+      expect(envelope.error?.code).toBe('NEVER_ALLOWED');
+    }
+    expect(runner.calls.filter((c) => c.command === world.esptool)).toEqual([]);
+  });
 
   it('reports images with no build configuration beside them, rather than refusing them', async () => {
     const dir = path.join(world.root, 'release');

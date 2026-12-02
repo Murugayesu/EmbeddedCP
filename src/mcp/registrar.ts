@@ -54,7 +54,7 @@ export interface ToolDefinition<TInput extends z.ZodObject, TData> {
    * validate what the tool returns before it reaches the wire, which catches a
    * drifting parser during tests rather than in front of a user.
    */
-  output?: z.ZodType;
+  output?: z.ZodType<NoInfer<TData>>;
   destructive?: DestructiveTier;
   /**
    * The tier the confirmation gate applies to one call. `destructive` still

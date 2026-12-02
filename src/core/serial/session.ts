@@ -196,6 +196,11 @@ export class SerialSession {
     return payload.length;
   }
 
+  /** A dry run must fail for a session that could not accept the real write. */
+  assertWritable(): void {
+    this.requireLive();
+  }
+
   async setSignals(signals: { dtr?: boolean; rts?: boolean; brk?: boolean }): Promise<void> {
     this.touch();
     await this.requireLive().setSignals(signals);

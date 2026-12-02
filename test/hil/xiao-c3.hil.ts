@@ -43,7 +43,6 @@ import type { Bench, FlashImage, PortRow, ReadData, SessionOpen } from './suppor
 import {
   boardGate,
   buildEspImages,
-  commandNamesPort,
   findBootApp0,
   findPort,
   firehoseMissing,
@@ -231,21 +230,19 @@ describe.skipIf(gate)(
 
     // ---- esptool: identify --------------------------------------------------
 
-    it('5. esp_chip_info given dryRun still runs and reports the command it used', async ({
+    it('5. esp_chip_info rejects dryRun because the probe cannot be previewed', async ({
       skip,
     }) => {
       if (esptoolGap) skip(esptoolGap);
       const { server } = benchOrThrow();
-      // esp_chip_info is tier "none" and has no dryRun field, so the server drops
-      // the flag and really probes the chip. The script called this a dry run;
-      // this step records what the tool does with one.
+      // Unknown flags are refused before the handler can reset the board.
       const outcome = await server.call<ChipInfoData>(
         'esp_chip_info',
         { port: env.port, dryRun: true },
         { timeoutMs: PROBE_CALL_TIMEOUT_MS },
       );
-      expect(outcome.ok, outcome.text).toBe(true);
-      expect(commandNamesPort(outcome.data?.command ?? '', env.port), outcome.text).toBe(true);
+      expect(outcome.ok, outcome.text).toBe(false);
+      expect(outcome.text).toContain('dryRun');
       log(`step 5: ${head(outcome.text, 200)}`);
     }, 120_000);
 
@@ -397,7 +394,7 @@ describe.skipIf(gate)(
       const sessionId = prerequisite(telemetry, 'step 12 opened no session.', skip);
       const { server } = benchOrThrow();
       const before = await server.callOk<ReadData>('serial_read', { sessionId });
-      await server.callOk('serial_write', { sessionId, data: 'ping' });
+      await server.callOk('serial_write', { sessionId, data: 'ping', confirm: true });
       const read = await readUntil(server, sessionId, '^pong$', {
         sinceCursor: before.cursor,
         timeoutMs: 3_000,
@@ -508,7 +505,7 @@ describe.skipIf(gate)(
         { port: env.port, baud: FIREHOSE_BAUD, label: 'firehose' },
         async (sessionId) => {
           const sampled = await sampleFirehose(server, sessionId, SAMPLE_MS);
-          await server.callOk('serial_write', { sessionId, data: 'stop' });
+          await server.callOk('serial_write', { sessionId, data: 'stop', confirm: true });
           const tail = await readUntil(server, sessionId, '^stopped$', {
             sinceCursor: sampled.cursor,
             timeoutMs: 2_000,

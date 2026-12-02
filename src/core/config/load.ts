@@ -76,11 +76,9 @@ export async function loadConfig(os: OsInfo, cli: CliOverrides = {}): Promise<Lo
   };
 
   // 1. File
-  const filePath =
-    cli.configFile ??
-    envValue(env, 'EMBEDDED_MCP_CONFIG') ??
-    os.path.join(configDir(os), 'config.json');
-  const fileData = await readConfigFile(filePath);
+  const explicitFile = cli.configFile ?? envValue(env, 'EMBEDDED_MCP_CONFIG');
+  const filePath = explicitFile ?? os.path.join(configDir(os), 'config.json');
+  const fileData = await readConfigFile(filePath, explicitFile !== undefined);
 
   // 2. Environment
   const envToolPaths: Record<string, string> = {};
@@ -200,12 +198,20 @@ export async function loadConfig(os: OsInfo, cli: CliOverrides = {}): Promise<Lo
   };
 }
 
-async function readConfigFile(path: string): Promise<Record<string, unknown> | undefined> {
+async function readConfigFile(
+  path: string,
+  explicit: boolean,
+): Promise<Record<string, unknown> | undefined> {
   let text: string;
   try {
     text = await fs.readFile(path, 'utf8');
-  } catch {
-    return undefined;
+  } catch (err) {
+    if (!explicit && (err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw new EmbeddedError('INVALID_ARGUMENT', `The config file at ${path} could not be read.`, {
+      hint: err instanceof Error ? err.message : String(err),
+      remediation: ['Check the config file path and read permissions.'],
+      cause: err,
+    });
   }
   try {
     const parsed: unknown = JSON.parse(text);

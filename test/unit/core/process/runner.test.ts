@@ -59,6 +59,19 @@ describe('RealProcessRunner', () => {
     expect(lines).toEqual(['progress 0%', 'progress 1%', 'progress 2%', 'progress 3%', 'done']);
   });
 
+  it('bounds an unterminated progress line before delivering it', async () => {
+    const lines: string[] = [];
+    const result = await runner.run(node, ['-e', 'process.stdout.write("x".repeat(200000))'], {
+      maxOutputBytes: 1024,
+      onLine: (line) => lines.push(line),
+    });
+    expect(result.code).toBe(0);
+    expect(result.truncated).toBe(true);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('bytes omitted');
+    expect(lines[0]?.length).toBeLessThan(66_000);
+  });
+
   it('reports a timeout as a structured TIMEOUT error', async () => {
     const err = await runner
       .run(node, [script('slow.mjs')], { timeoutMs: 500 })

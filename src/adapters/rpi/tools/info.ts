@@ -61,6 +61,44 @@ export function registerInfoTool(reg: ToolRegistrar, runtime: RpiRuntime): void 
   reg.tool({
     name: 'rpi_info',
     title: 'Read facts about a Raspberry Pi computer',
+    output: z.object({
+      target: z.enum(['local', 'remote']),
+      host: z.string().optional(),
+      model: z.string().optional(),
+      family: z.enum(['Pi 5', 'Pi 4', 'Pi 3', 'Pi Zero 2 W', 'other Raspberry Pi', 'not a Pi']),
+      os: z.object({
+        prettyName: z.string().optional(),
+        id: z.string().optional(),
+        versionId: z.string().optional(),
+        codename: z.string().optional(),
+      }),
+      kernel: z.string().optional(),
+      architecture: z.string().optional(),
+      temperatureC: z.number().optional(),
+      throttling: z
+        .object({
+          raw: z.string(),
+          healthy: z.boolean(),
+          now: z.array(z.string()),
+          sinceBoot: z.array(z.string()),
+        })
+        .optional(),
+      memory: z.object({ totalKb: z.number().optional(), availableKb: z.number().optional() }),
+      disk: z
+        .object({
+          totalKb: z.number(),
+          usedKb: z.number(),
+          availableKb: z.number(),
+          usedPercent: z.number(),
+        })
+        .optional(),
+      interfaces: z.object({
+        uart: z.object({ enabled: z.boolean(), configured: z.boolean().nullable() }),
+        i2c: z.object({ enabled: z.boolean(), configured: z.boolean().nullable() }),
+        spi: z.object({ enabled: z.boolean(), configured: z.boolean().nullable() }),
+      }),
+      notes: z.array(z.string()),
+    }),
     description:
       'Reports the model, OS, kernel, architecture, temperature, throttling state, memory, disk ' +
       'and whether UART, I2C and SPI are enabled on a Raspberry Pi. Omit `host` when this server ' +
@@ -91,12 +129,19 @@ async function runLocal(runtime: RpiRuntime, signal: AbortSignal): Promise<RunRe
       remediation: ['Check this Linux installation: every distribution provides /bin/sh.'],
     });
   }
-  return runtime.ctx.runner.run(shell.path, ['-s'], {
+  const result = await runtime.ctx.runner.run(shell.path, ['-s'], {
     stdin: RPI_INFO_SCRIPT,
     timeoutMs: INFO_TIMEOUT_MS,
     maxOutputBytes: MAX_OUTPUT_BYTES,
     signal,
   });
+  if (result.code !== 0) {
+    throw new EmbeddedError('TOOL_FAILED', 'The local Raspberry Pi information query failed.', {
+      stderrTail: result.stderr,
+      details: { code: result.code },
+    });
+  }
+  return result;
 }
 
 async function runRemote(

@@ -137,6 +137,82 @@ export function registerChipInfoTool(reg: ToolRegistrar, deps: ArduinoToolDeps):
   reg.tool({
     name: 'arduino_chip_info',
     title: 'Read what the bootloader on an AVR Arduino reports',
+    output: z.object({
+      executed: z.boolean(),
+      fqbn: z.string(),
+      board: z.string().optional(),
+      port: z.string(),
+      portSource: z.enum(['argument', 'detected']),
+      mcu: z.string(),
+      protocol: z.string(),
+      speed: z.number(),
+      avrdude: z.object({ path: z.string(), version: z.string().optional(), config: z.string() }),
+      args: z.array(z.string()),
+      command: z.string(),
+      resetsBoard: z.literal(true),
+      readFlash: z.boolean(),
+      chipIdentity: z.object({ confirmed: z.literal(false), note: z.string() }),
+      signature: z
+        .object({
+          source: z.literal('bootloader'),
+          bytes: z.string(),
+          formatted: z.string(),
+          part: z.string().optional(),
+          avrdudeGuess: z.string().optional(),
+          expected: z.string().optional(),
+          expectedPart: z.string().optional(),
+          bootloaderMatchesFqbn: z.boolean().optional(),
+          invalid: z.boolean(),
+        })
+        .optional(),
+      bootloaderReply: z
+        .object({
+          firmwareVersion: z.string().optional(),
+          hardwareVersion: z.number().optional(),
+        })
+        .optional(),
+      flash: z
+        .object({
+          flashBytes: z.number(),
+          bootloader: z.object({
+            status: z.enum(['exact-match', 'differs', 'empty', 'not-compared']),
+            sectionStart: z.number(),
+            sectionBytes: z.number(),
+            sectionSource: z.enum(['high-fuse', 'extended-fuse', 'stock-hex']),
+            stockFile: z.string().optional(),
+            comparedBytes: z.number().optional(),
+            differingBytes: z.number().optional(),
+            firstDifferences: z.array(z.string()).optional(),
+            extraBytes: z.number().optional(),
+            usedBytes: z.number(),
+            sha256: z.string(),
+            reason: z.string().optional(),
+          }),
+          optibootWord: z.object({ raw: z.string(), version: z.string().optional() }),
+          application: z.object({
+            bytes: z.number(),
+            sha256: z.string().optional(),
+            empty: z.boolean(),
+          }),
+        })
+        .optional(),
+      fuses: z.object({
+        readable: z.literal(false),
+        stockValues: z.object({
+          low: z.string().optional(),
+          high: z.string().optional(),
+          extended: z.string().optional(),
+          lock: z.string().optional(),
+        }),
+        note: z.string(),
+      }),
+      notes: z.array(z.string()),
+      avrdudeOutput: z.string().optional(),
+      durationMs: z.number().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     description:
       'AVR boards only; for other chips use esp_chip_info, stm32_info or pico_info. ' +
       'Reads, through the serial bootloader and with avrdude, the signature that the bootloader ' +

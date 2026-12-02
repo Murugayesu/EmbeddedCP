@@ -134,19 +134,19 @@ with `EMBEDDED_MCP_ADAPTERS`:
 
 | Value | Tools |
 | --- | --- |
-| `arduino` | 27 |
-| `arduino,espidf` | 34 |
-| `arduino,platformio` | 31 |
-| `espidf` | 19 |
-| `stm32,probe` | 22 |
-| `pico,micropython` | 20 |
-| `platformio` | 16 |
+| `arduino` | 28 |
+| `arduino,espidf` | 35 |
+| `arduino,platformio` | 32 |
+| `espidf` | 20 |
+| `stm32,probe` | 23 |
+| `pico,micropython` | 21 |
+| `platformio` | 17 |
 
-Twelve tools are always on: `embedded_doctor`, `port_list`, `board_find`, the five
-`serial_*` tools and the four `telemetry_*` tools. The ids are `arduino`, `espidf`, `stm32`,
-`platformio`, `pico`, `micropython`, `probe` and `rpi`. An unknown id is ignored, and if no
-id is valid every adapter is enabled, so check the spelling. `auto` or `all` also enables
-everything.
+Thirteen tools are always on: `embedded_doctor`, `port_list`, `board_find`, the five
+`serial_*` tools and five `telemetry_*` tools, including `telemetry_dashboard`. The ids are
+`arduino`, `espidf`, `stm32`, `platformio`, `pico`, `micropython`, `probe` and `rpi`.
+An unknown id prevents startup with a configuration error. `auto` or `all` enables
+every adapter.
 
 ## What each toolchain needs
 
@@ -246,7 +246,7 @@ write.
 | `none` | Reads, and builds that stay in the project | Runs freely. Some tools in this tier still reset a board by opening its port: see [docs/tools.md](docs/tools.md) |
 | `local` | Writes files or installs software, touches no hardware | Needs `confirm: true` |
 | `normal` | Writes to or resets a device | Accepts `dryRun: true` to preview the exact command. `esp_flash` also needs `confirm: true` for raw images |
-| `high` | Erases a device | Needs `confirm: true`, and accepts `dryRun: true` |
+| `high` | Erases, overwrites remote files, or runs arbitrary code on a device | Needs `confirm: true`, and accepts `dryRun: true` |
 
 ### Tools must be told which device to use
 
@@ -267,7 +267,7 @@ before any device command, because a board can be attached at any time.
 | `stm32_flash`, `stm32_erase`, `stm32_info`, `stm32_reset` | `probe`, the ST-Link serial from `stm32_list_probes`, or `port` for the ROM bootloader | Stops, even if one ST-Link is attached. A dry run of the flash, erase or reset may suggest it |
 | `probe_flash`, `probe_info`, `probe_reset` | `probe`, from `probe_list` | Stops, even if one probe is attached. A dry run of the flash or reset may suggest it |
 | `pio_upload` | `port`, or a debug probe stated in `upload_protocol` or the `probe` argument | Stops. A project's own `upload_port` is not used by itself, because it may be out of date or a pattern |
-| `pico_flash` | `volume` for a UF2 drive, `serial` for picotool, or `method: "picotool"` for the one board in BOOTSEL | Stops. A dry run may show the one attached drive |
+| `pico_flash` | `volume` for a UF2 drive, or `serial` for picotool | Stops. A dry run may show the one attached drive or BOOTSEL board; a real picotool load needs the serial |
 | `pico_reboot` | `port` or `serial` for a running board | picotool can reach only a board already in BOOTSEL. The serial touch stops |
 | `mpy_put`, `mpy_run` | `port`, or `drive` for `mpy_put` on CircuitPython | Stops and lists candidates |
 | `mpy_info`, `mpy_ls` | `port`, or `drive` for `mpy_ls` | `mpy_info` opens nothing and lists candidates. `mpy_ls` stops, except that it reads a single mounted CIRCUITPY drive, which disturbs nothing |
@@ -292,7 +292,9 @@ No tool asks a toolchain to do these, and no setting or `confirm` value changes 
   ESP-IDF project. Images with no build configuration beside them, such as a downloaded
   release, cannot be checked, and the dry run says so before you confirm
 - STM32 readout protection level 2, RDP regression, option-byte and OTP writes, and
-  external loaders
+  external loaders. The firmware guard covers known protected ranges; the STM32WB0/WL3
+  readout-protection location remains unverified, so do not rely on that guard as complete
+  coverage for those chips
 - Nordic APPROTECT and `nrf-recover`
 - RP2350 OTP, and picotool's `otp`, `seal`, `encrypt`, `partition`, `erase` and `config`
 - PlatformIO targets other than a build or a firmware upload, such as `fuses`, `erase`,
@@ -314,10 +316,10 @@ server does not read or filter the code, and the firmware guard below does not a
 
 What the server does guarantee:
 
-- `mpy_run` with `code` is gated like an erase (`high`): a real run needs `confirm: true`,
+- `mpy_run` with `code` or `file` is gated like an erase (`high`): a real run needs `confirm: true`,
   because a snippet can reach protections this server refuses to expose (nRF UICR and
   APPROTECT, the ESP eFuse controller, STM32 option bytes) through `machine.mem32`. Running a
-  `file` stays `normal`. Either form needs a named `port` and accepts `dryRun: true` to show the
+  Either form needs a named `port` and accepts `dryRun: true` to show the
   exact code first.
 - There is no tool that deletes a file or opens a REPL. `mpy_info` sends one fixed script, and
   no input to `mpy_ls` or `mpy_info` can become code. Board paths and file names copied with

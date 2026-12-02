@@ -78,6 +78,28 @@ export function registerEraseTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
   reg.tool({
     name: 'stm32_erase',
     title: 'Erase STM32 flash',
+    output: z.object({
+      executed: z.boolean(),
+      scope: z.enum(['all', 'sectors']),
+      sectors: z.array(z.number()).optional(),
+      erased: z
+        .array(z.object({ code: z.number(), address: z.number(), sizeBytes: z.number() }))
+        .optional(),
+      target: z.string(),
+      probe: z.string().optional(),
+      probeSource: z.enum(['argument', 'detected', 'unresolved']),
+      board: z.string().optional(),
+      vcpPorts: z.array(z.string()),
+      args: z.array(z.string()),
+      display: z.string(),
+      notes: z.array(z.string()),
+      durationMs: z.number().optional(),
+      warnings: z.array(z.string()).optional(),
+      output: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     description:
       'Erases flash sectors (or pages, on families that use pages) by number, or the whole chip ' +
       'with all: true. Numbering differs by family, so call stm32_info first: it lists the codes ' +

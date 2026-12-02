@@ -49,6 +49,27 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
     description:
       'Lists the serial ports arduino-cli can see and which of them it identified as a board. ' +
       'An empty list means no board is connected, which is a normal answer and not an error.',
+    output: z.object({
+      boards: z.array(
+        z.object({
+          port: z.string(),
+          protocol: z.string().optional(),
+          fqbn: z.string().optional(),
+          name: z.string().optional(),
+          serialNumber: z.string().optional(),
+          vid: z.string().optional(),
+          pid: z.string().optional(),
+        }),
+      ),
+      unidentifiedPorts: z.array(
+        z.object({
+          port: z.string(),
+          protocol: z.string().optional(),
+          label: z.string().optional(),
+        }),
+      ),
+      hint: z.string().optional(),
+    }),
     input: z.object({
       fqbn: z
         .string()
@@ -79,6 +100,19 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
   reg.tool({
     name: 'arduino_board_details',
     title: 'Describe a board',
+    output: z.object({
+      fqbn: z.string().optional(),
+      name: z.string().optional(),
+      version: z.string().optional(),
+      official: z.boolean().optional(),
+      packageName: z.string().optional(),
+      platformName: z.string().optional(),
+      programmers: z.array(z.object({ id: z.string().optional(), name: z.string().optional() })),
+      identificationProperties: z.array(z.record(z.string(), z.string())),
+      toolDependencies: z.array(
+        z.object({ name: z.string().optional(), version: z.string().optional() }),
+      ),
+    }),
     description:
       'Reports what arduino-cli knows about one FQBN: its platform, version, available ' +
       'programmers and the USB identifiers it is recognised by.',
@@ -102,6 +136,19 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
   reg.tool({
     name: 'arduino_search_boards',
     title: 'Search known boards',
+    output: z.object({
+      boards: z.array(
+        z.object({
+          name: z.string().optional(),
+          fqbn: z.string().optional(),
+          platformId: z.string().optional(),
+          platformName: z.string().optional(),
+          installed: z.boolean(),
+        }),
+      ),
+      total: z.number(),
+      note: z.string().optional(),
+    }),
     description:
       'Searches every board the installed cores provide, returning their FQBNs. ' +
       'Use this to turn a board name a user typed into the FQBN the other tools need. With ' +

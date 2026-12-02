@@ -59,6 +59,27 @@ export function registerBoardsTool(reg: ToolRegistrar, deps: PioToolDeps): void 
   reg.tool({
     name: 'pio_boards',
     title: 'Search PlatformIO boards',
+    output: z.object({
+      query: z.string().optional(),
+      matched: z.number(),
+      boards: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          platform: z.string(),
+          vendor: z.string().optional(),
+          mcu: z.string().optional(),
+          frequencyMHz: z.number().optional(),
+          flashBytes: z.number().optional(),
+          ramBytes: z.number().optional(),
+          frameworks: z.array(z.string()),
+          debugTools: z.array(z.string()),
+          uploadProtocols: z.array(z.string()).optional(),
+          defaultUploadProtocol: z.string().optional(),
+        }),
+      ),
+      truncated: z.boolean(),
+    }),
     description:
       'Finds boards PlatformIO supports, across ESP8266, ESP32, STM32, nRF52, RP2040, Teensy, ' +
       'SAM, AVR and RISC-V. Returns each id, name, platform, MCU, clock, flash and RAM size, ' +

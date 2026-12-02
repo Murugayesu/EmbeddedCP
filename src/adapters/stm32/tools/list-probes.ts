@@ -48,6 +48,42 @@ export function registerListProbesTool(reg: ToolRegistrar, deps: Stm32ToolDeps):
   reg.tool({
     name: 'stm32_list_probes',
     title: 'List ST-Link probes and DFU devices',
+    output: z.object({
+      programmer: z.object({
+        path: z.string(),
+        version: z.string().optional(),
+        source: z.string(),
+      }),
+      cubeIde: z.object({ path: z.string(), version: z.string().optional() }).optional(),
+      probes: z.array(
+        z.object({
+          serial: z.string(),
+          firmware: z.string().optional(),
+          board: z.string().optional(),
+          hasVcp: z.boolean().optional(),
+          vcpPorts: z.array(z.string()),
+          vcpMatch: z.enum(['serial', 'only-candidate', 'none']),
+        }),
+      ),
+      dfuDevices: z.array(
+        z.object({
+          port: z.string(),
+          serial: z.string().optional(),
+          productId: z.string().optional(),
+          deviceId: z.string().optional(),
+          firmware: z.string().optional(),
+        }),
+      ),
+      unpairedVcpPorts: z.array(z.string()),
+      driverProblems: z.array(
+        z.object({
+          description: z.string(),
+          reason: z.string(),
+          remediation: z.array(z.string()),
+        }),
+      ),
+      notes: z.array(z.string()),
+    }),
     description:
       'Lists the attached ST-Link debug probes (on-board on Nucleo/Discovery boards, or a separate ' +
       'dongle for a Blue Pill) with serial number, firmware, board name and the virtual COM port ' +

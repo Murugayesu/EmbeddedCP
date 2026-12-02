@@ -7,6 +7,7 @@
  * user made that are not in `sdkconfig.defaults`. It touches no hardware.
  */
 
+import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -39,10 +40,39 @@ export function registerSetTargetTool(reg: ToolRegistrar, deps: EspToolDeps): vo
   reg.tool({
     name: 'esp_set_target',
     title: 'Set the chip an ESP-IDF project builds for',
+    output: z.object({
+      success: z.boolean(),
+      project: z.string(),
+      target: z.string(),
+      previousSdkconfigBackedUp: z.string().optional(),
+      diagnostics: z.array(
+        z.object({
+          severity: z.enum(['error', 'warning', 'note']),
+          message: z.string(),
+          file: z.string().optional(),
+          line: z.number().optional(),
+          column: z.number().optional(),
+          context: z
+            .array(
+              z.object({
+                file: z.string(),
+                line: z.number().optional(),
+                message: z.string(),
+              }),
+            )
+            .optional(),
+          code: z.string().optional(),
+        }),
+      ),
+      hints: z.array(z.string()),
+      durationMs: z.number(),
+      command: z.string(),
+      outputTail: z.string(),
+    }),
     description:
       'Runs `idf.py set-target`. This deletes the project sdkconfig and build cache and ' +
       'regenerates them for the chosen chip, so menuconfig changes not in sdkconfig.defaults ' +
-      'are lost (the old sdkconfig is copied to sdkconfig.embedded-mcp.bak first). Run ' +
+      'are lost (the old sdkconfig is copied to an unused sdkconfig.embedded-mcp.bak name first). Run ' +
       'esp_build afterwards.',
     destructive: 'local',
     input: z.object({
@@ -106,12 +136,25 @@ export function registerSetTargetTool(reg: ToolRegistrar, deps: EspToolDeps): vo
       // user's hand-tuned configuration can be recovered.
       const sdkconfig = path.join(project, 'sdkconfig');
       const backup = path.join(project, 'sdkconfig.embedded-mcp.bak');
-      let backedUp = false;
+      let backedUp: string | undefined;
+      let hasSdkconfig = true;
       try {
-        await fs.copyFile(sdkconfig, backup);
-        backedUp = true;
-      } catch {
-        // No sdkconfig yet: nothing to lose.
+        await fs.stat(sdkconfig);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+        hasSdkconfig = false;
+      }
+      if (hasSdkconfig) {
+        // Preserve earlier recovery copies, even when set-target is called repeatedly.
+        for (let suffix = 0; backedUp === undefined; suffix++) {
+          const candidate = suffix === 0 ? backup : `${backup}.${suffix}`;
+          try {
+            await fs.copyFile(sdkconfig, candidate, constants.COPYFILE_EXCL);
+            backedUp = candidate;
+          } catch (err) {
+            if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+          }
+        }
       }
 
       const started = Date.now();
@@ -131,7 +174,7 @@ export function registerSetTargetTool(reg: ToolRegistrar, deps: EspToolDeps): vo
         command: run.display,
         outputTail: `${run.stdout}\n${run.stderr}`.trim().split(/\r?\n/).slice(-15).join('\n'),
       };
-      if (backedUp) data.previousSdkconfigBackedUp = backup;
+      if (backedUp) data.previousSdkconfigBackedUp = backedUp;
       return data;
     },
   });

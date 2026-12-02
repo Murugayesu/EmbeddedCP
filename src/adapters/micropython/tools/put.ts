@@ -20,7 +20,7 @@ import { resolveInsideRoots } from '../../arduino/index.js';
 import { assertCopiedNames, assertRemotePath, putArgv } from '../argv.js';
 import { copyToVolume } from '../drive.js';
 import type { LocalTree } from '../local-tree.js';
-import { scanLocalTree } from '../local-tree.js';
+import { scanLocalTree, snapshotLocalTree } from '../local-tree.js';
 import { parseUpToDate } from '../parse.js';
 import type { MpyToolDeps, SuspendedSession } from './common.js';
 import {
@@ -195,6 +195,27 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
         .optional()
         .describe('Hard reset the board afterwards, so main.py starts. MicroPython only.'),
     }),
+    output: z.object({
+      executed: z.boolean(),
+      via: z.enum(['mpremote', 'drive']),
+      source: z.string(),
+      kind: z.enum(['file', 'directory']),
+      files: z.number(),
+      bytes: z.number(),
+      destination: z.string(),
+      port: z.string().optional(),
+      drive: z.string().optional(),
+      reset: z.boolean(),
+      args: z.array(z.string()).optional(),
+      display: z.string().optional(),
+      notes: z.array(z.string()),
+      durationMs: z.number().optional(),
+      written: z.array(z.string()).optional(),
+      upToDate: z.array(z.string()).optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     destructive: 'normal',
     // boot.py and main.py run unfiltered Python on every boot, which is the `code` form
     // of mpy_run made permanent, so they get the same gate.
@@ -240,12 +261,25 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
         const lease = await holdDrive(deps, volume.path);
         const started = Date.now();
         try {
-          const written = await copyToVolume(
-            deps.ctx.os,
-            { local: source, tree, volume: volume.path, remotePath, name },
-            deps.drive,
-          );
-          return { ...plan, executed: true, durationMs: Date.now() - started, written };
+          const snapshot = await snapshotLocalTree(source, roots, tree, LIMITS, tool.signal);
+          try {
+            const bootFiles = bootFilesWritten(name, remotePath, snapshot.tree);
+            if (bootFiles.length > 0) requireBootConfirmation(deps, args, bootFiles);
+            const written = await copyToVolume(
+              deps.ctx.os,
+              {
+                local: snapshot.source,
+                tree: snapshot.tree,
+                volume: volume.path,
+                remotePath,
+                name,
+              },
+              deps.drive,
+            );
+            return { ...plan, executed: true, durationMs: Date.now() - started, written };
+          } finally {
+            await snapshot.cleanup();
+          }
         } finally {
           await lease.release();
         }
@@ -285,19 +319,44 @@ export function registerPutTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
       const lease = await holdPort(deps, target.port, 'flash');
       const started = Date.now();
       let stdout: string;
+      let runArgv = argv;
       try {
-        ({ stdout } = await deps.runtime.run(cli, argv, {
-          timeoutMs: Math.min(BASE_TIMEOUT_MS + tree.bytes / SERIAL_BYTES_PER_MS, MAX_TIMEOUT_MS),
-          signal: tool.signal,
-          operation: 'file copy',
-          port: target.port,
-        }));
+        const snapshot = await snapshotLocalTree(source, roots, tree, LIMITS, tool.signal);
+        try {
+          assertCopiedNames([
+            name,
+            ...snapshot.tree.relativeFiles,
+            ...(snapshot.tree.relativeDirs ?? []),
+          ]);
+          const bootFiles = bootFilesWritten(name, remotePath, snapshot.tree);
+          if (bootFiles.length > 0) requireBootConfirmation(deps, args, bootFiles);
+          runArgv = putArgv({
+            port: target.port,
+            local: snapshot.source,
+            remotePath,
+            recursive: snapshot.tree.kind === 'directory',
+            reset,
+          });
+          ({ stdout } = await deps.runtime.run(cli, runArgv, {
+            timeoutMs: Math.min(
+              BASE_TIMEOUT_MS + snapshot.tree.bytes / SERIAL_BYTES_PER_MS,
+              MAX_TIMEOUT_MS,
+            ),
+            signal: tool.signal,
+            operation: 'file copy',
+            port: target.port,
+          }));
+        } finally {
+          await snapshot.cleanup();
+        }
       } finally {
         await lease.release();
       }
 
       const data: PutData = {
         ...plan,
+        args: runArgv,
+        display: deps.runtime.display(cli, runArgv),
         executed: true,
         durationMs: Date.now() - started,
         upToDate: parseUpToDate(stdout),

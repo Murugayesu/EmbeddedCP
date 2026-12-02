@@ -138,16 +138,26 @@ export class SerialSessionManager implements SerialSessionManagerApi {
     return this.require(sessionId).read(options);
   }
 
+  prepareWrite(
+    sessionId: string,
+    data: string,
+    options: { newline?: NewlineStyle; hex?: boolean } = {},
+  ): { payload: Buffer; newline: NewlineStyle } {
+    const session = this.require(sessionId);
+    session.assertWritable();
+    const newline = options.newline ?? session.newline;
+    const payload =
+      options.hex === true ? decodeHex(data) : Buffer.from(data + TERMINATORS[newline], 'utf8');
+    return { payload, newline };
+  }
+
   async write(
     sessionId: string,
     data: string,
     options: { newline?: NewlineStyle; hex?: boolean } = {},
   ): Promise<{ bytes: number }> {
+    const { payload } = this.prepareWrite(sessionId, data, options);
     const session = this.require(sessionId);
-    const payload =
-      options.hex === true
-        ? decodeHex(data)
-        : Buffer.from(data + TERMINATORS[options.newline ?? session.newline], 'utf8');
     const bytes = await session.write(payload);
     return { bytes };
   }

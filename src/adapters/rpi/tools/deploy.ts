@@ -23,7 +23,7 @@ import type { RunResult } from '../../../core/process/runner.js';
 import { displayCommand } from '../../../core/process/runner.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
-import { scanLocalTree } from '../../micropython/local-tree.js';
+import { scanLocalTree, snapshotLocalTree } from '../../micropython/local-tree.js';
 import {
   assertDestination,
   assertLandingName,
@@ -72,7 +72,7 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
       'be ~/ or a folder under it, a folder below /home/<user>/, or under /opt, /srv, /tmp, /mnt, ' +
       '/media or /var/www, and its parent must exist. ~/bin, ~/sbin and ~/.local are refused as they ' +
       'are on the login PATH; /opt and /var/www may be executed by services. Key-based login is required. Call with ' +
-      'dryRun: true first.',
+      'dryRun: true first, then confirm: true to copy and potentially overwrite remote files.',
     input: z.object({
       source: z.string().min(1).describe('File or folder inside a project directory.'),
       host: z
@@ -85,7 +85,23 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
         .describe('Where it goes, such as ~/app. An existing directory receives it inside.'),
       port: portField,
     }),
-    destructive: 'normal',
+    output: z.object({
+      executed: z.boolean(),
+      source: z.string(),
+      kind: z.enum(['file', 'directory']),
+      files: z.number(),
+      bytes: z.number(),
+      host: z.string(),
+      remotePath: z.string(),
+      sftpMode: z.boolean(),
+      args: z.array(z.string()),
+      cwd: z.string(),
+      display: z.string(),
+      notes: z.array(z.string()),
+      durationMs: z.number().optional(),
+    }),
+    destructive: 'high',
+    confirmHint: 'The copy can overwrite files already present on the Pi.',
     annotations: { openWorldHint: true },
     summarize: (data: DeployData) => summarizeDeploy(data),
     handler: async (args, tool): Promise<DeployData> => {
@@ -143,11 +159,29 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
         timeoutMs: WAIT_FOR_HOST_MS,
         suspendSessions: false,
       });
-      const timeoutMs = Math.min(BASE_TIMEOUT_MS + tree.bytes / BYTES_PER_MS, MAX_TIMEOUT_MS);
       const started = Date.now();
       let result: RunResult;
+      let copiedFrom = cwd;
       try {
-        result = await ctx.runner.run(scp.path, argv, { cwd, timeoutMs, signal: tool.signal });
+        const snapshot = await snapshotLocalTree(source, roots, tree, LIMITS, tool.signal);
+        try {
+          const names = [...snapshot.tree.relativeFiles, ...(snapshot.tree.relativeDirs ?? [])];
+          assertPlainNames([name, ...names]);
+          const hidden = names.filter(isDotPath);
+          if (hidden.length > 0) throw hiddenFilesRefused(source, hidden);
+          copiedFrom = ctx.os.path.dirname(snapshot.source);
+          const timeoutMs = Math.min(
+            BASE_TIMEOUT_MS + snapshot.tree.bytes / BYTES_PER_MS,
+            MAX_TIMEOUT_MS,
+          );
+          result = await ctx.runner.run(scp.path, argv, {
+            cwd: copiedFrom,
+            timeoutMs,
+            signal: tool.signal,
+          });
+        } finally {
+          await snapshot.cleanup();
+        }
       } catch (err) {
         if (isEmbeddedError(err, 'TIMEOUT')) {
           throw new EmbeddedError('TIMEOUT', `The copy to ${destination.target} timed out.`, {
@@ -155,7 +189,9 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
               'Part of the project may have been copied. Run it again to finish the copy.',
               'Check the Pi is still reachable.',
             ],
-            details: { timeoutMs },
+            details: {
+              timeoutMs: Math.min(BASE_TIMEOUT_MS + tree.bytes / BYTES_PER_MS, MAX_TIMEOUT_MS),
+            },
             retryable: true,
             cause: err,
           });
@@ -172,7 +208,7 @@ export function registerDeployTool(reg: ToolRegistrar, runtime: RpiRuntime): voi
           code: result.code,
         });
       }
-      return { ...plan, executed: true, durationMs: Date.now() - started };
+      return { ...plan, cwd: copiedFrom, executed: true, durationMs: Date.now() - started };
     },
   });
 }
@@ -201,7 +237,7 @@ function summarizeDeploy(data: DeployData): string {
       ...data.notes,
       `Command: ${data.display}`,
       `Run from: ${data.cwd}`,
-      'Call again without dryRun to run it.',
+      'Call again with confirm: true and without dryRun to copy it.',
     ].join('\n');
   }
   return [

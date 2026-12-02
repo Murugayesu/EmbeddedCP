@@ -47,6 +47,22 @@ export function registerListTool(reg: ToolRegistrar, deps: ProbeToolDeps): void 
         .optional()
         .describe('Search for probe-rs and OpenOCD again instead of using the cached location.'),
     }),
+    output: z.object({
+      canList: z.boolean(),
+      probeRs: z.object({ path: z.string(), version: z.string().optional() }).optional(),
+      openocd: z.object({ path: z.string(), version: z.string().optional() }).optional(),
+      probes: z.array(
+        z.object({
+          selector: z.string(),
+          name: z.string(),
+          serial: z.string().optional(),
+          driver: z.string().optional(),
+          inaccessible: z.boolean(),
+          serialPorts: z.array(z.string()),
+        }),
+      ),
+      notes: z.array(z.string()),
+    }),
     summarize: (data: ListData) => summarizeList(data),
     handler: async (args, tool): Promise<ListData> => {
       const refresh = args.refresh === true;

@@ -76,6 +76,30 @@ export function registerFlashTool(reg: ToolRegistrar, deps: ProbeToolDeps): void
   reg.tool({
     name: 'probe_flash',
     title: 'Flash firmware through a debug probe',
+    output: z.object({
+      executed: z.boolean(),
+      backend: z.enum(['probe-rs', 'openocd']),
+      file: z.string(),
+      format: z.enum(['.elf', '.hex', '.bin']),
+      chip: z.string(),
+      address: z.string().optional(),
+      probe: z.string().optional(),
+      probeSource: z.enum(['argument', 'detected', 'unresolved']),
+      verify: z.boolean(),
+      reset: z.boolean(),
+      args: z.array(z.string()),
+      resetArgs: z.array(z.string()).optional(),
+      display: z.string(),
+      notes: z.array(z.string()),
+      durationMs: z.number().optional(),
+      verified: z.boolean().optional(),
+      resetPerformed: z.boolean().optional(),
+      warnings: z.array(z.string()).optional(),
+      output: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     description:
       'Writes a .elf, .hex or .bin file through any debug probe, for chips such as nRF52/53/91, ' +
       'RP2040/RP2350, SAM and LPC, and for STM32 without ST tools. A .bin needs `address`. Any file ' +

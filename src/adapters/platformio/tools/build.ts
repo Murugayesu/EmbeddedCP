@@ -51,6 +51,71 @@ export function registerBuildTool(reg: ToolRegistrar, deps: PioToolDeps): void {
   reg.tool({
     name: 'pio_build',
     title: 'Build a PlatformIO project',
+    output: z.object({
+      executed: z.boolean(),
+      success: z.boolean(),
+      project: z.string(),
+      environments: z.array(z.string()),
+      builds: z.array(
+        z.object({
+          env: z.string(),
+          board: z.string().optional(),
+          success: z.boolean(),
+          diagnostics: z.array(
+            z.object({
+              severity: z.enum(['error', 'warning', 'note']),
+              message: z.string(),
+              file: z.string().optional(),
+              line: z.number().optional(),
+              column: z.number().optional(),
+              context: z
+                .array(
+                  z.object({ file: z.string(), line: z.number().optional(), message: z.string() }),
+                )
+                .optional(),
+              code: z.string().optional(),
+            }),
+          ),
+          errors: z.number(),
+          warnings: z.number(),
+          ram: z
+            .object({ usedBytes: z.number(), totalBytes: z.number(), percentUsed: z.number() })
+            .optional(),
+          flash: z
+            .object({ usedBytes: z.number(), totalBytes: z.number(), percentUsed: z.number() })
+            .optional(),
+          firmware: z
+            .object({ path: z.string(), bytes: z.number(), modified: z.string() })
+            .optional(),
+          images: z.array(z.object({ path: z.string(), bytes: z.number(), modified: z.string() })),
+          remediation: z.array(z.string()),
+          notes: z.array(z.string()),
+          durationMs: z.number(),
+          command: z.string(),
+        }),
+      ),
+      projectCode: z.array(
+        z.object({
+          kind: z.enum([
+            'extra-script',
+            'shell-value',
+            'python-expression',
+            'custom-platform',
+            'custom-package',
+            'extra-config',
+            'redirected-folder',
+            'upload-command',
+            'upload-flags',
+            'library-script',
+          ]),
+          option: z.string(),
+          value: z.string(),
+          envs: z.array(z.string()),
+        }),
+      ),
+      notes: z.array(z.string()),
+      durationMs: z.number(),
+    }),
     description:
       'Compiles a PlatformIO project and returns compiler and linker diagnostics with file and ' +
       'line, RAM and flash use, and the firmware path. A failed build returns success: false with ' +

@@ -233,6 +233,7 @@ function unusedSerialManager(): SerialSessionManager {
   return {
     open: notUsed('serial.open'),
     read: notUsed('serial.read'),
+    prepareWrite: notUsed('serial.prepareWrite'),
     write: notUsed('serial.write'),
     setSignals: notUsed('serial.setSignals'),
     close: notUsed('serial.close'),

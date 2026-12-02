@@ -70,6 +70,27 @@ export function registerFlashTool(reg: ToolRegistrar, deps: EspToolDeps): void {
   reg.tool({
     name: 'esp_flash',
     title: 'Flash firmware to an ESP chip',
+    output: z.object({
+      executed: z.boolean(),
+      mode: z.enum(['project', 'images']),
+      port: z.string(),
+      portSource: z.enum(['argument', 'config', 'detected']),
+      chip: z.string().optional(),
+      images: z.array(z.object({ offset: z.string(), file: z.string(), bytes: z.number() })),
+      notes: z.array(z.string()),
+      args: z.array(z.string()),
+      command: z.string(),
+      esptool: z.object({ path: z.string(), version: z.string().optional(), dialect: z.string() }),
+      durationMs: z.number().optional(),
+      portAfter: z.string().optional(),
+      verified: z.number().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+      romLoaderRetry: z.object({ reason: z.string() }).optional(),
+      noStub: z.boolean().optional(),
+      outputTail: z.string().optional(),
+    }),
     description:
       'Writes a built ESP-IDF project (give `project`; reads build/flasher_args.json, no rebuild) ' +
       'or raw binaries at offsets (give `images`, for PlatformIO, Arduino or prebuilt .bin files ' +

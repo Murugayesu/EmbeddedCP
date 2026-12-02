@@ -308,6 +308,7 @@ function noSessions(): SerialSessionManager {
   return {
     open: fail('open'),
     read: fail('read'),
+    prepareWrite: fail('prepareWrite'),
     write: fail('write'),
     setSignals: fail('setSignals'),
     close: fail('close'),

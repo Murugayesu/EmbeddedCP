@@ -57,6 +57,39 @@ export function registerCompileTool(reg: ToolRegistrar, deps: ArduinoToolDeps): 
   reg.tool({
     name: 'arduino_compile',
     title: 'Compile an Arduino sketch',
+    output: z.object({
+      success: z.boolean(),
+      sketch: z.string(),
+      fqbn: z.string(),
+      diagnostics: z.array(
+        z.object({
+          severity: z.enum(['error', 'warning', 'note']),
+          message: z.string(),
+          file: z.string().optional(),
+          line: z.number().optional(),
+          column: z.number().optional(),
+          context: z
+            .array(z.object({ file: z.string(), line: z.number().optional(), message: z.string() }))
+            .optional(),
+          code: z.string().optional(),
+        }),
+      ),
+      errors: z.number(),
+      warnings: z.number(),
+      sections: z.array(
+        z.object({
+          name: z.string(),
+          size: z.number(),
+          maxSize: z.number().optional(),
+          percentUsed: z.number().optional(),
+        }),
+      ),
+      artifacts: z.array(z.string()),
+      buildPath: z.string().optional(),
+      remediation: z.array(z.string()),
+      durationMs: z.number(),
+      command: z.string(),
+    }),
     description:
       'Builds a sketch for one board and returns the compiler diagnostics with file, line and ' +
       'column, the size of each memory section, and the paths of the binaries produced. ' +

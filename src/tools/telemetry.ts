@@ -75,11 +75,39 @@ const CAPACITY = z.number().int().min(1).max(MAX_RECORD_CAPACITY);
 const EXPORT_PAGE_RECORDS = 4096;
 
 const PARSER = z.enum(['csv', 'labelled', 'json']);
+const TELEMETRY_STATUS_OUTPUT = z.object({
+  sessionId: z.string(),
+  running: z.boolean(),
+  parser: PARSER.optional(),
+  forced: z.boolean(),
+  channels: z.array(z.string()),
+  cursor: z.number(),
+  dropped: z.number(),
+  logLines: z.number(),
+  capacity: z.number(),
+});
+const RECORDING_STATUS_OUTPUT = z.object({
+  sessionId: z.string(),
+  dir: z.string(),
+  csv: z.string(),
+  report: z.string().optional(),
+  state: z.enum(['recording', 'finishing', 'finished', 'failed']),
+  rows: z.number(),
+  dropped: z.number(),
+  queuedBytes: z.number(),
+  error: z.string().optional(),
+  reportError: z.string().optional(),
+  warnings: z.array(z.string()),
+});
 
 export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDeps): void {
   reg.tool({
     name: 'telemetry_start',
     title: 'Start parsing telemetry',
+    output: z.object({
+      ...TELEMETRY_STATUS_OUTPUT.shape,
+      recording: RECORDING_STATUS_OUTPUT.optional(),
+    }),
     description:
       'Starts turning the numeric lines of an open serial session into channels. Parsing ' +
       'starts now and does not backfill: the header and shape are learned from what is ' +
@@ -144,6 +172,27 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
   reg.tool({
     name: 'telemetry_read',
     title: 'Read telemetry samples',
+    output: z.object({
+      sessionId: z.string(),
+      cursor: z.number(),
+      channels: z.array(z.string()),
+      samples: z.array(
+        z.object({
+          t: z.number(),
+          values: z.record(z.string(), z.number().nullable()),
+        }),
+      ),
+      dropped: z.number(),
+      parser: PARSER,
+      state: z.enum(['open', 'suspended', 'closed', 'error']),
+      sampleRateHz: z.number().optional(),
+      lines: z.array(z.string()).optional(),
+      units: z.record(z.string(), z.string()).optional(),
+      capacity: z.number().optional(),
+      windowStartT: z.number().optional(),
+      windowEndT: z.number().optional(),
+      warnings: z.array(z.string()).optional(),
+    }),
     description:
       'Returns the samples and text lines received since a cursor. The cursor counts samples ' +
       'and text lines together, in arrival order. Pass the returned cursor back as sinceSample ' +
@@ -189,7 +238,11 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
     }),
     summarize: summarizeRead,
     handler: async (args): Promise<ReadData> => {
-      const options: TelemetryWaitOptions = { maxChars: deps.config.limits.maxResultChars };
+      // The hub budgets records only. Leave room for the text summary and
+      // MCP envelope, which share the same on-wire limit.
+      const options: TelemetryWaitOptions = {
+        maxChars: Math.max(100, Math.floor(deps.config.limits.maxResultChars / 4)),
+      };
       if (args.sinceSample !== undefined) options.sinceSample = args.sinceSample;
       if (args.maxSamples !== undefined) options.maxSamples = args.maxSamples;
       if (args.waitMs !== undefined) options.waitMs = args.waitMs;
@@ -203,6 +256,11 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
   reg.tool({
     name: 'telemetry_stop',
     title: 'Stop parsing telemetry',
+    output: z.object({
+      ...TELEMETRY_STATUS_OUTPUT.shape,
+      released: z.boolean(),
+      recording: RECORDING_STATUS_OUTPUT.optional(),
+    }),
     description:
       "Stops parsing a session's lines into samples. The samples already captured stay " +
       'readable with telemetry_read and exportable with telemetry_export, unless release is ' +
@@ -258,6 +316,17 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
   reg.tool({
     name: 'telemetry_export',
     title: 'Export telemetry to CSV or an HTML report',
+    output: z.object({
+      sessionId: z.string(),
+      format: z.enum(['csv', 'html']),
+      path: z.string(),
+      samples: z.number(),
+      channels: z.array(z.string()),
+      bytes: z.number(),
+      dropped: z.number(),
+      droppedFrom: z.enum(['session', 'cursor']),
+      truncated: z.boolean().optional(),
+    }),
     description:
       'Writes the retained samples of a session to a new file inside a configured project ' +
       'directory. format csv (the default) writes a .csv with a time column in milliseconds and ' +

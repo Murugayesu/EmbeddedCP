@@ -67,6 +67,26 @@ export function registerRebootTool(reg: ToolRegistrar, deps: PicoToolDeps): void
   reg.tool({
     name: 'pico_reboot',
     title: 'Reboot a Pico into its application or bootloader',
+    output: z.object({
+      executed: z.boolean(),
+      mode: z.enum(['application', 'bootsel']),
+      method: z.enum(['picotool', 'touch']),
+      because: z.string(),
+      port: z.string().optional(),
+      serial: z.string().optional(),
+      args: z.array(z.string()).optional(),
+      display: z.string().optional(),
+      notes: z.array(z.string()),
+      fellBackFrom: z.string().optional(),
+      confirmed: z.boolean().optional(),
+      evidence: z.string().optional(),
+      volume: z.string().optional(),
+      closedSession: z.string().optional(),
+      output: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     description:
       'Reboots a board into its application or into BOOTSEL. Uses picotool when installed, or ' +
       'the 1200-baud serial touch, which needs no tools and can only enter the bootloader. ' +

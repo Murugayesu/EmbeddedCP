@@ -308,7 +308,7 @@ describe(`SerialEcho on ${PORT || '(no port configured)'} as ${FQBN || '(no FQBN
     if (!sessionId) return;
 
     const before = await server.callOk<ReadData>('serial_read', { sessionId });
-    await server.callOk('serial_write', { sessionId, data: 'ping' });
+    await server.callOk('serial_write', { sessionId, data: 'ping', confirm: true });
     const read = await readUntil(sessionId, '^pong$', {
       sinceCursor: before.cursor,
       timeoutMs: 5_000,
@@ -415,7 +415,11 @@ describe(`SerialEcho on ${PORT || '(no port configured)'} as ${FQBN || '(no FQBN
       expect(read.state, 'the session should notice the board went away').toBe('error');
       expect(read.events).toContain('disconnected');
 
-      const write = await server.call('serial_write', { sessionId: id, data: 'ping' });
+      const write = await server.call('serial_write', {
+        sessionId: id,
+        data: 'ping',
+        confirm: true,
+      });
       expect(write.ok).toBe(false);
       expect(write.error?.code, write.text).toBe('SERIAL_DISCONNECTED');
 

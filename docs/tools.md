@@ -5,8 +5,9 @@ The server has 59 tools. Thirteen are always on. The rest belong to an adapter, 
 whether or not its toolchain is installed: a tool with a missing toolchain returns install
 steps rather than disappearing.
 
-Listing a tool here does not mean it has been proven. Only `arduino_upload` and `pico_flash`
-have written to real hardware. See [Verification status](../README.md#verification-status).
+Listing a tool here does not mean it has been proven. The
+[verification status](../README.md#verification-status) names the tools and boards used
+in recorded hardware runs; most tool paths remain unproven on real hardware.
 
 ## Tiers
 
@@ -17,7 +18,7 @@ The tier decides which gates apply. The server enforces them, not the client.
 | `none` | Reads, and builds that stay in the project | Runs freely |
 | `local` | Writes files or installs software, touches no hardware | Needs `confirm: true` |
 | `normal` | Writes to or resets a device | Accepts `dryRun: true` |
-| `high` | Erases a device | Needs `confirm: true`, and accepts `dryRun: true` |
+| `high` | Erases, overwrites remote files, or runs arbitrary code on a device | Needs `confirm: true`, and accepts `dryRun: true` |
 
 `none` does not always mean harmless to a running board. The tools below marked
 **resets** or **stops the program** write nothing, but they disturb whatever is running.
@@ -41,7 +42,7 @@ tool, and the exceptions.
 | --- | --- | --- |
 | `serial_open` | `normal` | Opens a buffered session on a port and returns its id. Opening asserts DTR, which resets most Arduino and ESP32 boards. `dtr: false` avoids that only on boards behind a USB-to-UART bridge: on USB-Serial-JTAG chips such as the ESP32-C3, and on native USB boards, the host's open can reset the board anyway. `resetLikely` in the result is `true`, `false` or `"unknown"`, and `resetReason` says why. Pass `telemetry: true` to start parsing numeric telemetry from the first line, and `telemetryCapacity` to set how many records it retains. |
 | `serial_read` | `none` | Returns output since a cursor. Can wait, or stop when a line matches a pattern. |
-| `serial_write` | `normal` | Sends text or hex bytes to an open session. |
+| `serial_write` | `high` | Sends text or hex bytes to an open session; real writes need confirmation. |
 | `serial_close` | `none` | Closes a session and frees the port. Buffered output stays readable for a while. |
 | `serial_list` | `none` | Lists the sessions this server holds. |
 
@@ -221,7 +222,7 @@ resets.
 | --- | --- | --- |
 | `pico_list` | `none` | Finds UF2 drives, boards in BOOTSEL and running boards with USB serial. |
 | `pico_info` | `none` | Identifies a firmware file, a UF2 drive or a board in BOOTSEL. Never resets a board. |
-| `pico_flash` | `normal` | Copies a `.uf2` to a drive, or loads a file with picotool, after checking its family against the target. |
+| `pico_flash` | `normal` | Copies a `.uf2` to a drive, or loads a file with picotool, after checking its family against the target. A real picotool load requires the board serial. |
 | `pico_reboot` | `normal` | Moves a board between its application and BOOTSEL, with picotool or a 1200-baud touch. |
 
 ## MicroPython and CircuitPython
@@ -240,7 +241,7 @@ in `drive`. With one mounted and no `drive` given, `mpy_ls` says which drive it 
 | `mpy_info` | `none` | **Stops the program** on the board named by `port`, and does not restart it. Reports firmware, board and free memory. With no `port` it opens nothing and lists candidates. |
 | `mpy_ls` | `none` | **Stops the program** over a serial port, and does not restart it. Lists a directory. Reading a CIRCUITPY drive disturbs nothing. |
 | `mpy_put` | `normal` | Copies a file or folder to the board, overwriting files of the same name. It cannot delete. A `boot.py` or `main.py` is `high` and needs `confirm: true`. |
-| `mpy_run` | `normal` | Runs a local `.py` file or a short snippet without saving it, and returns output and tracebacks. The `code` snippet form is `high` and needs `confirm: true`. Not for CircuitPython. |
+| `mpy_run` | `high` | Runs a local `.py` file or a short snippet without saving it, and returns output and tracebacks. A real run needs `confirm: true`. Not for CircuitPython. |
 
 ## Debug probes
 
@@ -262,4 +263,4 @@ is flashed.
 | Tool | Tier | What it does |
 | --- | --- | --- |
 | `rpi_info` | `none` | Reports model, OS, temperature, throttling, memory, disk and enabled interfaces, locally or by one fixed script over SSH. |
-| `rpi_deploy` | `normal` | Copies a file or folder to a Pi with `scp`. Runs and restarts nothing. Refuses `~/bin`, `~/sbin`, `~/.local` and a folder named `bin` deployed into a home directory, because those are on the login PATH. `/opt` and `/var/www` are allowed, but a service may execute what lands there. |
+| `rpi_deploy` | `high` | Copies a file or folder to a Pi with `scp` after confirmation. Runs and restarts nothing. Refuses `~/bin`, `~/sbin`, `~/.local` and a folder named `bin` deployed into a home directory, because those are on the login PATH. `/opt` and `/var/www` are allowed, but a service may execute what lands there. |

@@ -196,6 +196,29 @@ describe('esp_set_target', () => {
     expect(summary).toContain('now builds for esp32s3');
   });
 
+  it('keeps an earlier backup and reports a new backup path on the next run', async () => {
+    const runner = new FakeProcessRunner();
+    const h = setup({ runner });
+    runner
+      .on(python, idfArgs(h.layout, 'set-target'))
+      .reply({ stdout: 'Set Target to: esp32s3\n' });
+    const oldBackup = path.join(project, 'sdkconfig.embedded-mcp.bak');
+    await fs.writeFile(oldBackup, 'first configuration\n');
+    await fs.writeFile(path.join(project, 'sdkconfig'), 'second configuration\n');
+
+    const { envelope } = await call(h, 'esp_set_target', {
+      project,
+      target: 'esp32s3',
+      confirm: true,
+    });
+
+    const newBackup = envelope.data?.previousSdkconfigBackedUp as string;
+    expect(envelope.data?.success).toBe(true);
+    expect(newBackup).not.toBe(oldBackup);
+    expect(await fs.readFile(oldBackup, 'utf8')).toBe('first configuration\n');
+    expect(await fs.readFile(newBackup, 'utf8')).toBe('second configuration\n');
+  });
+
   it('rejects a target name that is not a chip', async () => {
     const h = setup();
     const { envelope } = await call(h, 'esp_set_target', {

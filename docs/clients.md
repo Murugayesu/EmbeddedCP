@@ -145,17 +145,17 @@ itself. Set `EMBEDDED_MCP_ADAPTERS` to the toolchains you use:
 
 | `EMBEDDED_MCP_ADAPTERS` | Tools |
 | --- | --- |
-| `arduino` | 27 |
-| `arduino,espidf` | 34 |
-| `arduino,platformio` | 31 |
-| `espidf` | 19 |
-| `stm32,probe` | 22 |
-| `pico,micropython` | 20 |
-| `platformio` | 16 |
+| `arduino` | 28 |
+| `arduino,espidf` | 35 |
+| `arduino,platformio` | 32 |
+| `espidf` | 20 |
+| `stm32,probe` | 23 |
+| `pico,micropython` | 21 |
+| `platformio` | 17 |
 
-The count includes the twelve tools that are always on. The cap covers every server you
-have installed, so leave room for the others. An unknown id is ignored, and if no id is
-valid every adapter is enabled. The valid ids are `arduino`, `espidf`, `stm32`,
+The count includes the thirteen tools that are always on. The cap covers every server you
+have installed, so leave room for the others. An unknown id prevents startup with a
+configuration error. The valid ids are `arduino`, `espidf`, `stm32`,
 `platformio`, `pico`, `micropython`, `probe` and `rpi`.
 
 ## OpenAI Codex CLI and the ChatGPT desktop app

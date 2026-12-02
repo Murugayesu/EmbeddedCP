@@ -69,7 +69,19 @@ export function createFakeServer(): FakeServer {
               },
             },
           };
-          return handler(args, ctx);
+          const result = await handler(args, ctx);
+          const output = config.outputSchema as
+            | { safeParse(value: unknown): { success: boolean; error?: unknown } }
+            | undefined;
+          if (output && result.structuredContent) {
+            const checked = output.safeParse(result.structuredContent);
+            if (!checked.success) {
+              throw new Error(
+                `${name} returned data outside its output schema: ${String(checked.error)}`,
+              );
+            }
+          }
+          return result;
         },
       });
       return {};

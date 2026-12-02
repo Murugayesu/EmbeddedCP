@@ -46,6 +46,21 @@ export function registerLibraryTools(reg: ToolRegistrar, deps: ArduinoToolDeps):
   reg.tool({
     name: 'arduino_lib_search',
     title: 'Search the Arduino library index',
+    output: z.object({
+      libraries: z.array(
+        z.object({
+          name: z.string(),
+          latestVersion: z.string().optional(),
+          author: z.string().optional(),
+          sentence: z.string().optional(),
+          architectures: z.array(z.string()),
+          website: z.string().optional(),
+        }),
+      ),
+      total: z.number(),
+      query: z.string(),
+      note: z.string().optional(),
+    }),
     description:
       'Searches the Arduino library index by name or keyword. Use this to find the library that ' +
       'provides a header a compile reported as missing, then install it with arduino_lib_install.',
@@ -76,6 +91,18 @@ export function registerLibraryTools(reg: ToolRegistrar, deps: ArduinoToolDeps):
   reg.tool({
     name: 'arduino_lib_list',
     title: 'List installed Arduino libraries',
+    output: z.object({
+      libraries: z.array(
+        z.object({
+          name: z.string().optional(),
+          version: z.string().optional(),
+          location: z.string().optional(),
+          installDir: z.string().optional(),
+          sentence: z.string().optional(),
+        }),
+      ),
+      sketchbook: z.string().optional(),
+    }),
     description:
       'Lists the libraries installed in the sketchbook, with their versions and locations.',
     input: z.object({
@@ -121,6 +148,7 @@ export function registerLibraryTools(reg: ToolRegistrar, deps: ArduinoToolDeps):
       noDeps: z.boolean().optional().describe('Do not install the library’s dependencies.'),
     }),
     destructive: 'local',
+    output: z.object({ library: z.string(), installed: z.boolean(), output: z.string() }),
     summarize: (data: LibInstallData) =>
       data.installed
         ? `Installed ${data.library} into the sketchbook.`

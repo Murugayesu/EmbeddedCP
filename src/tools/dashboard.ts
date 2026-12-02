@@ -57,6 +57,25 @@ export function registerDashboardTools(reg: ToolRegistrar, deps: DashboardToolDe
   reg.tool({
     name: 'telemetry_dashboard',
     title: 'Live telemetry dashboard',
+    output: z.object({
+      action: z.enum(['start', 'stop', 'status']),
+      status: z.object({
+        running: z.boolean(),
+        host: z.string().optional(),
+        port: z.number().optional(),
+        sessions: z.array(z.object({ sessionId: z.string(), url: z.string() })),
+        clients: z.number(),
+        idleStopMs: z.number(),
+      }),
+      url: z.string().optional(),
+      browser: z
+        .object({
+          opened: z.boolean(),
+          display: z.string().optional(),
+          error: z.string().optional(),
+        })
+        .optional(),
+    }),
     description:
       "Serves a live chart of an open serial session's telemetry in the browser. You cannot draw " +
       'a live chart in chat, so show the user the returned URL (start also opens it when ' +

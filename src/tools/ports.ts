@@ -51,6 +51,65 @@ export function registerPortTools(reg: ToolRegistrar, deps: PortToolDeps): void 
   reg.tool({
     name: 'port_list',
     title: 'List serial ports',
+    output: z.object({
+      ports: z.array(
+        z.object({
+          path: z.string(),
+          key: z.string(),
+          friendlyName: z.string(),
+          vendorId: z.string().optional(),
+          productId: z.string().optional(),
+          serialNumber: z.string().optional(),
+          manufacturer: z.string().optional(),
+          locationId: z.string().optional(),
+          aliases: z.array(z.string()).optional(),
+          chip: z.string().optional(),
+          commonBoards: z.array(z.string()).optional(),
+          likelyBoard: z.boolean(),
+          driver: z.object({
+            status: z.enum(['ok', 'missing', 'error', 'unknown']),
+            hint: z.string().optional(),
+            url: z.string().optional(),
+          }),
+          source: z.array(z.string()),
+        }),
+      ),
+      noSerialPort: z
+        .array(
+          z.object({
+            description: z.string(),
+            vendorId: z.string(),
+            productId: z.string(),
+            serialNumber: z.string().optional(),
+          }),
+        )
+        .optional(),
+      backend: z.object({
+        native: z.enum(['available', 'unavailable']),
+        detail: z.string().optional(),
+      }),
+      unattached: z
+        .array(
+          z.object({
+            description: z.string(),
+            vendorId: z.string().optional(),
+            productId: z.string().optional(),
+            serialNumber: z.string().optional(),
+            chip: z.string().optional(),
+            commonBoards: z.array(z.string()).optional(),
+            reason: z.string(),
+            driver: z.object({
+              status: z.enum(['ok', 'missing', 'error', 'unknown']),
+              hint: z.string().optional(),
+              url: z.string().optional(),
+            }),
+            remediation: z.array(z.string()),
+            source: z.enum(['windows-pnp', 'macos-usb', 'linux-sysfs']),
+          }),
+        )
+        .optional(),
+      hint: z.string().optional(),
+    }),
     description:
       'Lists the serial ports on this machine, with the USB chip and likely board for each, ' +
       'plus development boards that are connected but have no serial port, such as a board in ' +

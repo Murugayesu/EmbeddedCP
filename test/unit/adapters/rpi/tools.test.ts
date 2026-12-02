@@ -230,6 +230,26 @@ describe('rpi_info on the Pi itself', () => {
     expect(h.runner.calls.some((c) => SSH_BIN.test(c.command))).toBe(false);
   });
 
+  it('reports a failed local script instead of parsing its partial stdout', async () => {
+    const shell = /[\\/]sh(\.exe)?$/;
+    const runner = baseRunner().on(shell, ['-s']).reply({
+      code: 2,
+      stdout: PI4(),
+      stderr: 'query failed',
+    });
+    runner.on(shell, ['-c']).reply({});
+    const h = createHarness({
+      runner,
+      platform: 'linux',
+      readText: pi,
+      localShell: await localShell(),
+    });
+    const { envelope } = await call(h, 'rpi_info');
+    expect(envelope.error?.code).toBe('TOOL_FAILED');
+    expect(envelope.error).toMatchObject({ stderrTail: 'query failed' });
+    expect(envelope.data).toBeUndefined();
+  });
+
   it('asks for a host on a machine that is not a Pi', async () => {
     const h = createHarness({ platform: 'linux', readText: async () => undefined });
     const { envelope } = await call(h, 'rpi_info');
@@ -245,7 +265,12 @@ describe('rpi_info on the Pi itself', () => {
 });
 
 describe('rpi_deploy', () => {
-  const args = () => ({ source: folder, host: 'pi@raspberrypi.local', remotePath: '~/app' });
+  const args = () => ({
+    source: folder,
+    host: 'pi@raspberrypi.local',
+    remotePath: '~/app',
+    confirm: true,
+  });
 
   function deployHarness(reply?: FakeReply, usage?: string) {
     const runner = usage ? baseRunner(usage) : baseRunner();
@@ -267,9 +292,25 @@ describe('rpi_deploy', () => {
     return h;
   }
 
+  it('requires confirmation before a remote copy can overwrite files', async () => {
+    const h = deployHarness();
+    const { envelope } = await call(h, 'rpi_deploy', {
+      source: folder,
+      host: 'pi@raspberrypi.local',
+      remotePath: '~/app',
+    });
+    expect(envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    expect(h.ports.calls).toEqual([]);
+    expect(remoteCalls(h)).toEqual([]);
+  });
+
   it('dry-runs with the exact command, and takes no lease', async () => {
     const h = deployHarness();
-    const { envelope, summary } = await call(h, 'rpi_deploy', { ...args(), dryRun: true });
+    const { envelope, summary } = await call(h, 'rpi_deploy', {
+      ...args(),
+      confirm: false,
+      dryRun: true,
+    });
     expect(envelope.data).toMatchObject({ executed: false, files: 2, kind: 'directory' });
     expect(summary).toContain('Nothing was copied');
     expect(h.ports.calls).toEqual([]);
@@ -280,10 +321,33 @@ describe('rpi_deploy', () => {
     const h = deployHarness();
     const { envelope } = await call(h, 'rpi_deploy', args());
     const sent = h.runner.calls.find((c) => c.args.includes('--'));
-    expect(sent?.options.cwd).toBe(root);
+    expect(sent?.options.cwd).toContain('embedded-mcp-copy-');
     expect(sent?.args.slice(-2)).toEqual(['./my app', 'pi@raspberrypi.local:~/app']);
     expect(sent?.args).toEqual(expect.arrayContaining(['-s', '-r']));
     expect(envelope.data?.executed).toBe(true);
+  });
+
+  it('sends a private snapshot even if the original changes when scp starts', async () => {
+    const source = path.join(root, 'snapshot-case');
+    await fs.mkdir(source);
+    const original = path.join(source, 'app.py');
+    await fs.writeFile(original, 'before\n');
+    const h = deployHarness();
+    const run = h.runner.run.bind(h.runner);
+    let captured = '';
+    let staged = '';
+    h.runner.run = async (cmd, argv, options) => {
+      if (SCP_BIN.test(cmd) && argv.includes('--')) {
+        staged = path.join(options?.cwd ?? '', 'snapshot-case', 'app.py');
+        await fs.writeFile(original, 'after\n');
+        captured = await fs.readFile(staged, 'utf8');
+      }
+      return run(cmd, argv, options);
+    };
+    const { envelope } = await call(h, 'rpi_deploy', { ...args(), source });
+    expect(envelope.data?.executed).toBe(true);
+    expect(captured).toBe('before\n');
+    await expect(fs.stat(staged)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('falls back to classic scp on a client without -s, and says so', async () => {
@@ -316,7 +380,7 @@ describe('rpi_deploy', () => {
   it('starts nothing but ssh and scp across both tools', async () => {
     const h = harness({ stdout: PI4() });
     await call(h, 'rpi_info', { host: 'pi' });
-    await call(h, 'rpi_deploy', { source: folder, host: 'pi', remotePath: '~/app' });
+    await call(h, 'rpi_deploy', { source: folder, host: 'pi', remotePath: '~/app', confirm: true });
     expect(h.runner.calls.length).toBeGreaterThan(2);
     for (const c of h.runner.calls) {
       expect(SSH_BIN.test(c.command) || SCP_BIN.test(c.command), c.command).toBe(true);
@@ -333,6 +397,7 @@ describe('rpi_deploy', () => {
   it('refuses a dotfile, which ~/ would turn into a login script', async () => {
     const h = deployHarness();
     const { envelope } = await call(h, 'rpi_deploy', {
+      confirm: true,
       source: path.join(root, '.bashrc'),
       host: 'pi',
       remotePath: '~',
@@ -355,6 +420,7 @@ describe('rpi_deploy', () => {
       const source = await tree('pi', ['.ssh/authorized_keys']);
       const h = deployHarness();
       const { envelope } = await call(h, 'rpi_deploy', {
+        confirm: true,
         source,
         host: 'pi@raspberrypi.local',
         remotePath: '/home',

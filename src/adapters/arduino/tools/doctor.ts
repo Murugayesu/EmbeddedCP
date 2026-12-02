@@ -15,6 +15,21 @@ export function registerArduinoDoctorTool(reg: ToolRegistrar, deps: ArduinoToolD
   reg.tool({
     name: 'arduino_doctor',
     title: 'Diagnose the Arduino toolchain',
+    output: z.object({
+      scope: z.string(),
+      status: z.enum(['ok', 'degraded', 'unusable']),
+      checks: z.array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          status: z.enum(['ok', 'warn', 'fail', 'skip']),
+          summary: z.string(),
+          detail: z.string().optional(),
+          remediation: z.array(z.string()).optional(),
+          durationMs: z.number().optional(),
+        }),
+      ),
+    }),
     description:
       'Checks whether arduino-cli is installed and usable, which cores are present, whether the ' +
       'sketchbook and project directories can be read, and what is connected. Run this first ' +

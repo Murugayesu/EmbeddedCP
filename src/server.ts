@@ -16,7 +16,7 @@ import type { Logger } from './core/logging.js';
 import type { OsInfo } from './core/os/platform.js';
 import { PortCoordinator } from './core/ports/coordinator.js';
 import { PortLockFiles } from './core/ports/lockfile.js';
-import type { ProcessRunner } from './core/process/runner.js';
+import type { LongLivedRunner, ProcessRunner } from './core/process/runner.js';
 import { RealProcessRunner } from './core/process/runner.js';
 import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
 import { NativeSerialBackend } from './core/serial/backends/native.js';
@@ -40,7 +40,7 @@ export interface ServerDeps {
   config: Config;
   logger: Logger;
   version: string;
-  runner?: ProcessRunner & { spawnLongLived?: unknown };
+  runner?: ProcessRunner & LongLivedRunner;
 }
 
 export interface ServerContext {
@@ -48,7 +48,7 @@ export interface ServerContext {
   config: Config;
   logger: Logger;
   version: string;
-  runner: RealProcessRunner;
+  runner: ProcessRunner & LongLivedRunner;
   locator: ToolchainLocator;
   enumerator: SerialPortEnumerator;
   sessions: SerialSessionManager;
@@ -66,7 +66,7 @@ export interface ServerContext {
 
 /** Builds the pieces that outlive a single connection. */
 export function createContext(deps: ServerDeps): ServerContext {
-  const runner = new RealProcessRunner();
+  const runner = deps.runner ?? new RealProcessRunner();
   const locator = new ToolchainLocator({
     os: deps.os,
     runner,

@@ -270,6 +270,7 @@ function unusedSerialManager(): SerialSessionManager {
   return {
     open: notUsed('open'),
     read: notUsed('read'),
+    prepareWrite: notUsed('prepareWrite'),
     write: notUsed('write'),
     setSignals: notUsed('setSignals'),
     close: notUsed('close'),

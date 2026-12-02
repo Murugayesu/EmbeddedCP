@@ -102,14 +102,17 @@ export function serverEnv(dir: string, overrides: Record<string, string>): Recor
   return {
     ...env,
     EMBEDDED_MCP_LOG_LEVEL: 'debug',
-    // A path that does not exist, so a developer's own config file is not read.
-    EMBEDDED_MCP_CONFIG: path.join(dir, 'no-such-config.json'),
+    // startServer writes an empty config here, isolating the developer's own file.
+    EMBEDDED_MCP_CONFIG: path.join(dir, 'empty-config.json'),
     EMBEDDED_MCP_LOCK_DIR: path.join(dir, 'locks'),
     ...overrides,
   };
 }
 
 export async function startServer(env: Record<string, string>): Promise<ServerHarness> {
+  if (env.EMBEDDED_MCP_CONFIG && path.basename(env.EMBEDDED_MCP_CONFIG) === 'empty-config.json') {
+    await fs.writeFile(env.EMBEDDED_MCP_CONFIG, '{}\n');
+  }
   try {
     await fs.access(SERVER_ENTRY);
   } catch {

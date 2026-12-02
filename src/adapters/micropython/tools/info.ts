@@ -46,6 +46,35 @@ export function registerInfoTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
   reg.tool({
     name: 'mpy_info',
     title: 'Identify a MicroPython or CircuitPython board',
+    output: z.object({
+      via: z.enum(['mpremote', 'none']),
+      port: z.string().optional(),
+      candidatePorts: z.array(z.string()).optional(),
+      board: z
+        .object({
+          implementation: z.string().optional(),
+          version: z.string().optional(),
+          machine: z.string().optional(),
+          platform: z.string().optional(),
+          release: z.string().optional(),
+          memFreeBytes: z.number().optional(),
+          memAllocBytes: z.number().optional(),
+          fsTotalBytes: z.number().optional(),
+          fsFreeBytes: z.number().optional(),
+        })
+        .optional(),
+      circuitPython: z.array(
+        z.object({
+          path: z.string(),
+          version: z.string().optional(),
+          boardId: z.string().optional(),
+        }),
+      ),
+      notes: z.array(z.string()),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+    }),
     description:
       'Reports the firmware, version, board, free memory and free flash of the MicroPython board ' +
       'on `port`, and lists mounted CircuitPython drives. This stops any program running on ' +

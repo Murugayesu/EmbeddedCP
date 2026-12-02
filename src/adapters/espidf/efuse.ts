@@ -14,6 +14,7 @@
  * configuration next to them cannot be judged, and the caller says so.
  */
 
+import fs from 'node:fs/promises';
 import type path from 'node:path';
 import { EmbeddedError } from '../../core/errors.js';
 import type { IdfFs } from './files.js';
@@ -97,12 +98,28 @@ export async function assertImagesBurnNoEfuses(
   files: IdfFs,
   pathApi: path.PlatformPath,
 ): Promise<string[]> {
+  // Image paths have already been canonicalized by the allowed-root check.
+  // Compare them with the same form of root, including symlinked roots.
+  const resolvedRoots = await Promise.all(
+    roots.map(async (root) => {
+      const absolute = pathApi.resolve(root);
+      try {
+        return await fs.realpath(absolute);
+      } catch {
+        return absolute;
+      }
+    }),
+  );
   const unchecked: string[] = [];
   const checked = new Set<string>();
   for (const image of images) {
     let dir = pathApi.dirname(image.file);
     let found = false;
-    for (let level = 0; level < SEARCH_LEVELS && insideRoots(dir, roots, pathApi); level++) {
+    for (
+      let level = 0;
+      level < SEARCH_LEVELS && insideRoots(dir, resolvedRoots, pathApi);
+      level++
+    ) {
       const source = pathApi.join(dir, 'config', 'sdkconfig.json');
       if (checked.has(source)) {
         found = true;

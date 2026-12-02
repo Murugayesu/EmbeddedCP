@@ -45,6 +45,27 @@ export function registerLsTool(reg: ToolRegistrar, deps: MpyToolDeps): void {
   reg.tool({
     name: 'mpy_ls',
     title: 'List files on a MicroPython or CircuitPython board',
+    output: z.object({
+      via: z.enum(['mpremote', 'drive']),
+      target: z.string(),
+      path: z.string(),
+      entries: z.array(
+        z.object({
+          name: z.string(),
+          isDirectory: z.boolean(),
+          sizeBytes: z.number().optional(),
+        }),
+      ),
+      notes: z.array(z.string()),
+      suspendedSessions: z
+        .array(
+          z.object({
+            sessionId: z.string(),
+            stateAfter: z.string(),
+          }),
+        )
+        .optional(),
+    }),
     description:
       'Lists a directory on the board. Over a serial port this stops any running program, such ' +
       'as main.py, and does not restart it. A mounted CIRCUITPY drive is listed without ' +

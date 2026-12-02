@@ -62,6 +62,85 @@ export function registerInfoTool(reg: ToolRegistrar, deps: PicoToolDeps): void {
   reg.tool({
     name: 'pico_info',
     title: 'Identify a Pico board or firmware file',
+    output: z.object({
+      subject: z.enum(['file', 'volume', 'device']),
+      file: z
+        .object({
+          path: z.string(),
+          format: z.enum(['uf2', 'elf', 'bin']),
+          bytes: z.number(),
+          uf2: z
+            .object({
+              blocks: z.number(),
+              families: z.array(z.string()),
+              images: z.array(
+                z.object({
+                  family: z.string(),
+                  blocks: z.number(),
+                  declaredBlocks: z.number(),
+                  address: z.string(),
+                  bytes: z.number(),
+                  ram: z.boolean(),
+                  skipped: z.boolean(),
+                }),
+              ),
+              blocksWithoutFamily: z.number(),
+              valid: z.boolean(),
+              problems: z.array(
+                z.object({
+                  kind: z.enum([
+                    'empty',
+                    'too-large',
+                    'not-whole-blocks',
+                    'bad-magic',
+                    'bad-block-number',
+                    'bad-payload-size',
+                    'missing-blocks',
+                    'duplicate-blocks',
+                    'no-usable-blocks',
+                  ]),
+                  message: z.string(),
+                }),
+              ),
+            })
+            .optional(),
+          elf: z
+            .object({
+              architecture: z.enum(['arm', 'riscv', 'other']),
+              entry: z.string(),
+              loadBytes: z.number(),
+              lowestAddress: z.string().optional(),
+              rpAddresses: z.boolean(),
+            })
+            .optional(),
+        })
+        .optional(),
+      volumes: z
+        .array(
+          z.object({
+            path: z.string(),
+            label: z.string(),
+            chip: z.string().optional(),
+            boardId: z.string().optional(),
+            model: z.string().optional(),
+            bootloader: z.string().optional(),
+            bootloaderVersion: z.string().optional(),
+            acceptedFamilies: z.array(z.string()),
+          }),
+        )
+        .optional(),
+      devices: z
+        .array(
+          z.object({
+            chip: z.string().optional(),
+            bus: z.number().optional(),
+            address: z.number().optional(),
+            sections: z.record(z.string(), z.record(z.string(), z.string())),
+          }),
+        )
+        .optional(),
+      notes: z.array(z.string()),
+    }),
     description:
       'With `file`: parses a local .uf2 (families, chips, size, whether it is complete) or .elf ' +
       "(architecture, load address). With `volume`: reads the drive's INFO_UF2.TXT for board id " +

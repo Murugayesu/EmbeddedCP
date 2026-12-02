@@ -190,11 +190,37 @@ describe('mpy_put', () => {
   it('copies a folder recursively under a lease and reports what was skipped', async () => {
     const h = harness({ stdout: fixture('sim-cp-tree-up-to-date.stdout.txt') });
     const { envelope, summary } = await call(h, 'mpy_put', { source: folder, port: 'COM250' });
-    expect(deviceCalls(h)).toEqual([['connect', 'COM250', 'fs', 'cp', '-r', folder, ':']]);
+    const copied = deviceCalls(h)[0] ?? [];
+    expect(copied.slice(0, 5)).toEqual(['connect', 'COM250', 'fs', 'cp', '-r']);
+    expect(copied[5]).toContain('embedded-mcp-copy-');
+    expect(path.basename(copied[5] ?? '')).toBe(path.basename(folder));
+    expect(copied[6]).toBe(':');
     expect(envelope.data).toMatchObject({ executed: true, files: 2, kind: 'directory' });
     expect(envelope.data?.upToDate).toHaveLength(2);
     expect(summary).toContain('2 file(s) were already identical');
     expect(h.ports.calls[0]).toMatchObject({ port: 'COM250', purpose: 'flash', released: true });
+  });
+
+  it('sends a private snapshot even if the original changes when mpremote starts', async () => {
+    const original = path.join(root, 'snapshot-case.py');
+    await fs.writeFile(original, 'before\n');
+    const runner = baseRunner();
+    const run = runner.run.bind(runner);
+    let captured = '';
+    let staged = '';
+    runner.run = async (cmd, argv, options) => {
+      if (argv[2] === 'fs' && argv[3] === 'cp') {
+        staged = argv[4] ?? '';
+        await fs.writeFile(original, 'after\n');
+        captured = await fs.readFile(staged, 'utf8');
+      }
+      return run(cmd, argv, options);
+    };
+    const h = harness({}, runner);
+    const { envelope } = await call(h, 'mpy_put', { source: original, port: 'COM250' });
+    expect(envelope.data?.executed).toBe(true);
+    expect(captured).toBe('before\n');
+    await expect(fs.stat(staged)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('warns that main.py runs on boot, and chains only the fixed reset', async () => {
@@ -221,7 +247,9 @@ describe('mpy_put', () => {
     const h = harness();
     await call(h, 'mpy_put', { source: plus, port: 'COM250' });
     expect(deviceCalls(h)[0]).not.toContain('+');
-    expect(deviceCalls(h)[0]).toContain(plus);
+    expect(deviceCalls(h)[0]?.find((arg) => path.basename(arg) === '+')).toContain(
+      'embedded-mcp-copy-',
+    );
   });
 
   it('refuses a local file whose name would reach the board as Python', async () => {
@@ -311,7 +339,7 @@ describe('mpy_put', () => {
 });
 
 describe('mpy_put to a CircuitPython drive', () => {
-  function driveHarness() {
+  function driveHarness(onCopy?: (from: string, to: string) => Promise<void>) {
     const volume = volumeCandidates(buildOsInfo(HOST, { env: { USER: 'user' } }))[0] ?? '';
     const copies: string[] = [];
     const h = createHarness({
@@ -323,7 +351,8 @@ describe('mpy_put to a CircuitPython drive', () => {
         },
         stat: async (file) => ({ isDirectory: () => file === volume }),
         mkdir: async () => undefined,
-        copyFile: async (_from, to) => {
+        copyFile: async (from, to) => {
+          await onCopy?.(from, to);
           copies.push(to);
         },
         flush: async () => undefined,
@@ -343,6 +372,22 @@ describe('mpy_put to a CircuitPython drive', () => {
     expect(String(envelope.data?.notes)).toContain('reloads');
     expect(h.runner.calls).toEqual([]);
     expect(h.ports.calls[0]?.options.suspendSessions).toBe(false);
+  });
+
+  it('copies from a private snapshot and removes it after the drive write', async () => {
+    const original = path.join(root, 'drive-snapshot.py');
+    await fs.writeFile(original, 'before\n');
+    let staged = '';
+    let captured = '';
+    const { h, volume } = driveHarness(async (from) => {
+      staged = from;
+      await fs.writeFile(original, 'after\n');
+      captured = await fs.readFile(from, 'utf8');
+    });
+    const { envelope } = await call(h, 'mpy_put', { source: original, drive: volume });
+    expect(envelope.data?.executed).toBe(true);
+    expect(captured).toBe('before\n');
+    await expect(fs.stat(staged)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('copies a file with a quote in its name, because a drive write never reaches Python', async () => {
@@ -389,7 +434,11 @@ describe('mpy_run', () => {
 
   it('returns the output of a script that finished', async () => {
     const h = harness({ stdout: 'hi\r\n' });
-    const { envelope, summary } = await call(h, 'mpy_run', { file: script, port: 'COM250' });
+    const { envelope, summary } = await call(h, 'mpy_run', {
+      file: script,
+      port: 'COM250',
+      confirm: true,
+    });
     expect(deviceCalls(h)).toEqual([['connect', 'COM250', 'run', script]]);
     expect(envelope.data).toMatchObject({ completed: true, output: 'hi\r\n' });
     expect(summary).toContain('finished');
@@ -398,7 +447,11 @@ describe('mpy_run', () => {
 
   it('returns a traceback as a result naming the local file, not a tool failure', async () => {
     const h = harness({ code: 1, stdout: fixture('run-traceback.handwritten.txt') });
-    const { envelope, summary } = await call(h, 'mpy_run', { file: script, port: 'COM250' });
+    const { envelope, summary } = await call(h, 'mpy_run', {
+      file: script,
+      port: 'COM250',
+      confirm: true,
+    });
     expect(envelope.ok).toBe(true);
     expect(envelope.data?.completed).toBe(false);
     expect(envelope.data?.exception).toEqual({ type: 'ValueError', message: 'bad value' });
@@ -439,6 +492,7 @@ describe('mpy_run', () => {
     const h = createHarness({ cliPath, projectRoots: [root], runner });
     const { envelope, summary } = await call(h, 'mpy_run', {
       file: script,
+      confirm: true,
       port: 'COM250',
       timeoutSeconds: 2,
     });
@@ -476,6 +530,7 @@ describe('mpy_run', () => {
     const h = harness();
     const { envelope, summary } = await call(h, 'mpy_run', {
       file: script,
+      confirm: true,
       port: 'COM250',
       follow: false,
     });
@@ -509,9 +564,13 @@ describe('mpy_run', () => {
     const data = path.join(root, 'data.bin');
     await fs.writeFile(data, 'x');
     const h = harness();
-    const wrong = await call(h, 'mpy_run', { file: data, port: 'COM250' });
+    const wrong = await call(h, 'mpy_run', { file: data, port: 'COM250', confirm: true });
     expect(wrong.envelope.error?.code).toBe('INVALID_ARGUMENT');
-    const away = await call(h, 'mpy_run', { file: path.join(outside, 'id_rsa'), port: 'COM250' });
+    const away = await call(h, 'mpy_run', {
+      file: path.join(outside, 'id_rsa'),
+      port: 'COM250',
+      confirm: true,
+    });
     expect(away.envelope.error?.code).toBe('PATH_NOT_ALLOWED');
   });
 
@@ -657,7 +716,7 @@ describe('two CircuitPython drives mounted at once (macOS naming)', () => {
 });
 
 describe('the confirmation gate on code that runs unfiltered', () => {
-  it('refuses mpy_run with `code` without confirm, but not a dry run or a file', async () => {
+  it('refuses both file and code without confirm, but allows dry runs', async () => {
     const h = harness();
     const refused = await call(h, 'mpy_run', { code: 'print(1)', port: 'COM250' });
     expect(refused.envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
@@ -667,7 +726,10 @@ describe('the confirmation gate on code that runs unfiltered', () => {
     expect(dry.envelope.error).toBeUndefined();
 
     const file = await call(h, 'mpy_run', { file: script, port: 'COM250' });
-    expect(file.envelope.error?.code).not.toBe('CONFIRMATION_REQUIRED');
+    expect(file.envelope.error?.code).toBe('CONFIRMATION_REQUIRED');
+    const fileDry = await call(h, 'mpy_run', { file: script, port: 'COM250', dryRun: true });
+    expect(fileDry.envelope.error).toBeUndefined();
+    expect(deviceCalls(h)).toEqual([]);
   });
 
   it.each([

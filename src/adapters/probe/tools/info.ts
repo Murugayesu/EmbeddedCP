@@ -43,6 +43,11 @@ export function registerInfoTool(reg: ToolRegistrar, deps: ProbeToolDeps): void 
       speedKHz: speedField,
       connectUnderReset: connectUnderResetField,
     }),
+    output: z.object({
+      probe: z.string(),
+      detectedChip: z.string().optional(),
+      output: z.string(),
+    }),
     summarize: (data: InfoData) => summarizeInfo(data),
     handler: async (args, tool): Promise<InfoData> => {
       const cli = await deps.runtime.requireProbeRs();

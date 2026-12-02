@@ -75,7 +75,7 @@ interface OpenData {
 interface WriteData {
   sessionId: string;
   bytes: number;
-  dryRun?: { sessionId: string; payload: string; hex: boolean };
+  dryRun?: { sessionId: string; payload: string; hex: boolean; newline: string };
 }
 
 interface CloseData {
@@ -88,11 +88,58 @@ interface ListData {
 }
 
 const NEWLINE = z.enum(['lf', 'crlf', 'cr', 'none']);
+const SESSION_INFO_OUTPUT = z.object({
+  sessionId: z.string(),
+  port: z.string(),
+  portKey: z.string(),
+  state: z.enum(['open', 'suspended', 'closed', 'error']),
+  baud: z.number(),
+  openedAt: z.number(),
+  lastDataAt: z.number().optional(),
+  cursor: z.number(),
+  bytesTotal: z.number(),
+  label: z.string().optional(),
+});
 
 export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): void {
   reg.tool({
     name: 'serial_open',
     title: 'Open a serial session',
+    output: z.object({
+      session: SESSION_INFO_OUTPUT.optional(),
+      resetLikely: z.union([z.boolean(), z.literal('unknown')]).optional(),
+      resetReason: z.string().optional(),
+      dryRun: z
+        .object({
+          port: z.string(),
+          baud: z.number(),
+          dtr: z.boolean().optional(),
+          rts: z.boolean().optional(),
+          telemetry: z.boolean().optional(),
+          recordTo: z.string().optional(),
+          telemetryCapacity: z.number().optional(),
+          resetLikely: z.union([z.boolean(), z.literal('unknown')]),
+          resetReason: z.string(),
+        })
+        .optional(),
+      telemetry: z.boolean().optional(),
+      recording: z
+        .object({
+          sessionId: z.string(),
+          dir: z.string(),
+          csv: z.string(),
+          report: z.string().optional(),
+          state: z.enum(['recording', 'finishing', 'finished', 'failed']),
+          rows: z.number(),
+          dropped: z.number(),
+          queuedBytes: z.number(),
+          error: z.string().optional(),
+          reportError: z.string().optional(),
+          warnings: z.array(z.string()),
+        })
+        .optional(),
+      recordingError: z.string().optional(),
+    }),
     description:
       'Opens a buffered serial session on a port and returns its id. Output is retained from ' +
       'this moment, so read it afterwards with serial_read. Opening a port asserts DTR, which ' +
@@ -256,6 +303,22 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
   reg.tool({
     name: 'serial_read',
     title: 'Read from a serial session',
+    output: z.object({
+      sessionId: z.string(),
+      cursor: z.number(),
+      lines: z.array(z.string()),
+      partial: z.string(),
+      dropped: z.number(),
+      matched: z.object({ pattern: z.string(), line: z.string() }).optional(),
+      state: z.enum(['open', 'suspended', 'closed', 'error']),
+      events: z.array(
+        z.object({
+          at: z.number(),
+          type: z.enum(['opened', 'suspended', 'resumed', 'closed', 'error', 'disconnected']),
+          detail: z.string().optional(),
+        }),
+      ),
+    }),
     description:
       'Returns everything received since a cursor, as complete lines plus any trailing ' +
       'fragment. Pass the returned cursor back as sinceCursor to continue without gaps or ' +
@@ -312,11 +375,25 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
   reg.tool({
     name: 'serial_write',
     title: 'Write to a serial session',
+    output: z.object({
+      sessionId: z.string(),
+      bytes: z.number(),
+      dryRun: z
+        .object({
+          sessionId: z.string(),
+          payload: z.string(),
+          hex: z.boolean(),
+          newline: z.string(),
+        })
+        .optional(),
+    }),
     description:
       'Sends text to the board over an open session, appending the session line ending unless ' +
       'newline says otherwise. Marked destructive because a board acts on what it receives: a ' +
-      'command sent to a bootloader or a shell can erase flash or change configuration.',
-    destructive: 'normal',
+      'command sent to a bootloader or a shell can erase flash or change configuration. ' +
+      'Call with dryRun: true to preview, then confirm: true to send.',
+    destructive: 'high',
+    confirmHint: 'Serial input can be an arbitrary command to a bootloader or shell.',
     input: z.object({
       sessionId: z.string(),
       data: z.string().max(8192).describe('Text to send, or hex digits when hex is true.'),
@@ -325,21 +402,28 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
     }),
     summarize: (data: WriteData) => {
       if (data.dryRun) {
-        return `Would send ${data.dryRun.payload} to ${data.dryRun.sessionId}. Nothing was sent.`;
+        const plan = data.dryRun;
+        return `Would send ${plan.hex ? 'hex bytes' : 'text'} ${JSON.stringify(plan.payload)} to ${plan.sessionId}${plan.hex ? '' : ` with ${plan.newline} line ending`}. Nothing was sent.`;
       }
       return `Sent ${data.bytes} bytes to ${data.sessionId}.`;
     },
     handler: async (args): Promise<WriteData> => {
-      if (isDryRun(args)) {
-        return {
-          sessionId: args.sessionId,
-          bytes: 0,
-          dryRun: { sessionId: args.sessionId, payload: args.data, hex: args.hex ?? false },
-        };
-      }
       const options: { newline?: (typeof NEWLINE)['options'][number]; hex?: boolean } = {};
       if (args.newline !== undefined) options.newline = args.newline;
       if (args.hex !== undefined) options.hex = args.hex;
+      if (isDryRun(args)) {
+        const { payload, newline } = deps.sessions.prepareWrite(args.sessionId, args.data, options);
+        return {
+          sessionId: args.sessionId,
+          bytes: 0,
+          dryRun: {
+            sessionId: args.sessionId,
+            payload: args.hex ? payload.toString('hex') : payload.toString('utf8'),
+            hex: args.hex ?? false,
+            newline,
+          },
+        };
+      }
       const { bytes } = await deps.sessions.write(args.sessionId, args.data, options);
       return { sessionId: args.sessionId, bytes };
     },
@@ -348,6 +432,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
   reg.tool({
     name: 'serial_close',
     title: 'Close a serial session',
+    output: z.object({ sessionId: z.string(), state: z.literal('closed') }),
     description:
       'Closes a session and releases the port. Buffered output stays readable for a while ' +
       'afterwards, so a final serial_read still works. Close sessions when finished: an open ' +
@@ -366,6 +451,7 @@ export function registerSerialTools(reg: ToolRegistrar, deps: SerialToolDeps): v
   reg.tool({
     name: 'serial_list',
     title: 'List serial sessions',
+    output: z.object({ sessions: z.array(SESSION_INFO_OUTPUT) }),
     description:
       'Lists the serial sessions this server holds, with the port, state and cursor of each. ' +
       'A suspended session is one that was set aside so a flash could use the port.',

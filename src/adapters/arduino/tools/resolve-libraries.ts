@@ -62,6 +62,36 @@ export function registerResolveLibrariesTool(reg: ToolRegistrar, deps: ArduinoTo
   reg.tool({
     name: 'arduino_resolve_libraries',
     title: 'Find and install the libraries a sketch needs',
+    output: z.object({
+      sketch: z.string(),
+      fqbn: z.string(),
+      success: z.boolean(),
+      headers: z.array(
+        z.object({
+          header: z.string(),
+          status: z.enum(['resolved', 'ambiguous', 'unresolved', 'already_installed']),
+          candidates: z.array(
+            z.object({
+              name: z.string(),
+              version: z.string().optional(),
+              author: z.string().optional(),
+              why: z.string(),
+              official: z.boolean(),
+              installed: z.boolean(),
+              dependencies: z.array(z.string()).optional(),
+            }),
+          ),
+          install: z.string().optional(),
+          question: z.string().optional(),
+          unsupported: z.array(z.string()).optional(),
+        }),
+      ),
+      questions: z.array(z.string()),
+      otherErrors: z.number(),
+      installed: z.array(z.string()).optional(),
+      installFailed: z.array(z.object({ library: z.string(), reason: z.string() })).optional(),
+      stillMissing: z.array(z.string()).optional(),
+    }),
     description:
       'Compiles a sketch, works out which library provides each missing header, and returns a ' +
       'plan with candidates and why. With install: true and confirm: true it installs the ' +

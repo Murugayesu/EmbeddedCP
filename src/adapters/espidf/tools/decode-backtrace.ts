@@ -48,6 +48,33 @@ export function registerDecodeBacktraceTool(reg: ToolRegistrar, deps: EspToolDep
   reg.tool({
     name: 'esp_decode_backtrace',
     title: 'Decode an ESP32 panic into source lines',
+    output: z.object({
+      reason: z.string().optional(),
+      corrupted: z.boolean(),
+      elf: z.string(),
+      arch: z.enum(['xtensa', 'riscv']),
+      frames: z.array(
+        z.object({
+          address: z.string(),
+          source: z.enum(['pc', 'backtrace', 'ra', 'stack']),
+          function: z.string().optional(),
+          file: z.string().optional(),
+          line: z.number().optional(),
+          inlined: z
+            .array(
+              z.object({
+                function: z.string(),
+                file: z.string().optional(),
+                line: z.number().optional(),
+              }),
+            )
+            .optional(),
+        }),
+      ),
+      elfMatches: z.boolean().optional(),
+      notes: z.array(z.string()),
+      command: z.string().optional(),
+    }),
     description:
       'Takes the text of a crash (Guru Meditation, abort, assert, Backtrace lines, or a RISC-V ' +
       'register and stack dump, as serial_read returned it) and the ELF of the same build, and ' +

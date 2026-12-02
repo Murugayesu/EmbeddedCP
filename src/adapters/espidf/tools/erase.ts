@@ -45,6 +45,19 @@ export function registerEraseTool(reg: ToolRegistrar, deps: EspToolDeps): void {
   reg.tool({
     name: 'esp_erase_flash',
     title: 'Erase the whole flash of an ESP chip',
+    output: z.object({
+      executed: z.boolean(),
+      port: z.string(),
+      portSource: z.enum(['argument', 'config', 'detected']),
+      args: z.array(z.string()),
+      command: z.string(),
+      durationMs: z.number().optional(),
+      portAfter: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
+      outputTail: z.string().optional(),
+    }),
     description:
       'Erases the entire flash: firmware, bootloader, partition table and all stored data ' +
       '(NVS, Wi-Fi credentials). The board will not boot until flashed again. Requires ' +

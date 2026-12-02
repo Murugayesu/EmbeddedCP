@@ -81,8 +81,14 @@ describe('the command', () => {
   it('builds load -v -x with the type spelled out, and reports the path used', async () => {
     const file = await writeFirmware(root, 'app.elf', elf(40, 0x10000000));
     const h = harness(rp2040);
-    const { envelope, summary } = await call(h, 'pico_flash', { file, method: 'picotool' });
-    expect(picotoolCalls(h, 'load')).toEqual([['load', '-v', '-x', file, '-t', 'elf']]);
+    const { envelope, summary } = await call(h, 'pico_flash', {
+      file,
+      method: 'picotool',
+      serial: SERIAL,
+    });
+    expect(picotoolCalls(h, 'load')).toEqual([
+      ['load', '-v', '-x', file, '-t', 'elf', '--ser', SERIAL],
+    ]);
     expect(envelope.data).toMatchObject({
       method: 'picotool',
       executed: true,
@@ -95,7 +101,12 @@ describe('the command', () => {
   it('loads a .bin at the address given', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness(rp2040);
-    await call(h, 'pico_flash', { file, method: 'picotool', address: '0x10010000' });
+    await call(h, 'pico_flash', {
+      file,
+      method: 'picotool',
+      address: '0x10010000',
+      serial: SERIAL,
+    });
     expect(picotoolCalls(h, 'load')[0]).toEqual([
       'load',
       '-v',
@@ -105,6 +116,8 @@ describe('the command', () => {
       'bin',
       '-o',
       '0x10010000',
+      '--ser',
+      SERIAL,
     ]);
   });
 
@@ -122,7 +135,12 @@ describe('the command', () => {
     async (address) => {
       const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
       const h = harness(rp2040);
-      const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', address });
+      const { envelope } = await call(h, 'pico_flash', {
+        file,
+        method: 'picotool',
+        address,
+        serial: SERIAL,
+      });
       expect(envelope.error?.code).toBe('ADDRESS_INVALID');
       expect(picotoolCalls(h, 'load')).toEqual([]);
     },
@@ -133,7 +151,7 @@ describe('the command', () => {
     async (address) => {
       const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
       const h = harness(rp2040);
-      await call(h, 'pico_flash', { file, method: 'picotool', address });
+      await call(h, 'pico_flash', { file, method: 'picotool', address, serial: SERIAL });
       expect(picotoolCalls(h, 'load')).toHaveLength(1);
     },
   );
@@ -141,7 +159,7 @@ describe('the command', () => {
   it('drops -v when verification is turned off', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness(rp2040);
-    await call(h, 'pico_flash', { file, method: 'picotool', verify: false });
+    await call(h, 'pico_flash', { file, method: 'picotool', verify: false, serial: SERIAL });
     expect(picotoolCalls(h, 'load')[0]).not.toContain('-v');
   });
 
@@ -151,6 +169,7 @@ describe('the command', () => {
       file,
       method: 'picotool',
       address: '0x10000000',
+      serial: SERIAL,
     });
     expect(envelope.error?.code).toBe('ADDRESS_INVALID');
   });
@@ -158,7 +177,12 @@ describe('the command', () => {
   it('refuses an address or serial shaped like an option', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness(rp2040);
-    const a = await call(h, 'pico_flash', { file, method: 'picotool', address: '-x' });
+    const a = await call(h, 'pico_flash', {
+      file,
+      method: 'picotool',
+      address: '-x',
+      serial: SERIAL,
+    });
     expect(a.envelope.error?.code).toBe('ADDRESS_INVALID');
     const b = await call(h, 'pico_flash', { file, method: 'picotool', serial: '--force' });
     expect(b.envelope.error?.code).toBe('INVALID_ARGUMENT');
@@ -177,13 +201,17 @@ describe('the command', () => {
 });
 
 describe('naming the target', () => {
-  it('refuses a write with no serial and no explicit choice of picotool', async () => {
-    const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
-    const h = harness(rp2040);
-    const { envelope } = await call(h, 'pico_flash', { file });
-    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
-    expect(picotoolCalls(h, 'load')).toEqual([]);
-  });
+  it.each([undefined, 'picotool'])(
+    'refuses a real write with no serial, method %s',
+    async (method) => {
+      const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
+      const h = harness(rp2040);
+      const { envelope } = await call(h, 'pico_flash', { file, ...(method ? { method } : {}) });
+      expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+      expect(picotoolCalls(h, 'load')).toEqual([]);
+      expect(h.coordinator.status()).toEqual([]);
+    },
+  );
 
   it('never resets a running board without a named serial', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
@@ -232,8 +260,8 @@ describe('naming the target', () => {
   it('never passes -f to the listing it uses to look at the board', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness(rp2040);
-    await call(h, 'pico_flash', { file, method: 'picotool' });
-    expect(picotoolCalls(h, 'info')).toEqual([['info', '-d']]);
+    await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
+    expect(picotoolCalls(h, 'info')).toEqual([['info', '-d', '--ser', SERIAL]]);
   });
 
   it('refuses asking for picotool and a drive in the same call', async () => {
@@ -247,7 +275,7 @@ describe('naming the target', () => {
   it('calls several boards ambiguous', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness({ stdout: picotoolFixture('info-device-multiple.stdout.txt') });
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', dryRun: true });
     expect(envelope.error?.code).toBe('PORT_AMBIGUOUS');
   });
 });
@@ -256,7 +284,7 @@ describe('picotool loading only the first image of a UF2', () => {
   it('refuses a universal file on an RP2350, whose image is not the first', async () => {
     const file = await writeFirmware(root, 'blink.uf2', universalImage());
     const h = harness(rp2350);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.error?.code).toBe('BOARD_MISMATCH');
     expect(envelope.error?.message).toContain('wrong image');
     expect(picotoolCalls(h, 'load')).toEqual([]);
@@ -265,7 +293,7 @@ describe('picotool loading only the first image of a UF2', () => {
   it('allows it on an RP2040, whose image is first', async () => {
     const file = await writeFirmware(root, 'blink.uf2', universalImage());
     const h = harness(rp2040);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.data?.executed).toBe(true);
   });
 
@@ -282,7 +310,7 @@ describe('the family check', () => {
   it('refuses an RP2350 UF2 for an RP2040 seen by picotool', async () => {
     const file = await writeFirmware(root, 'app.uf2', rp2350Image());
     const h = harness(rp2040);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.error?.code).toBe('BOARD_MISMATCH');
     expect(picotoolCalls(h, 'load')).toEqual([]);
   });
@@ -297,7 +325,7 @@ describe('the family check', () => {
   it('refuses a UF2 for a chip picotool cannot flash', async () => {
     const file = await writeFirmware(root, 'app.uf2', image(FAM.NRF52840));
     const h = harness(rp2040);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.error?.code).toBe('BOARD_MISMATCH');
     expect(envelope.error?.message).toContain('only flashes RP-series');
   });
@@ -305,14 +333,14 @@ describe('the family check', () => {
   it('refuses a RISC-V ELF for an RP2040', async () => {
     const file = await writeFirmware(root, 'app.elf', elf(243, 0x10000000));
     const h = harness(rp2040);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.error?.code).toBe('BOARD_MISMATCH');
   });
 
   it('refuses an STM32 ELF by where it links', async () => {
     const file = await writeFirmware(root, 'app.elf', elf(40, 0x08000000));
     const h = harness(rp2040);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.error?.code).toBe('BOARD_MISMATCH');
     expect(envelope.error?.message).toContain('0x08000000');
   });
@@ -328,7 +356,7 @@ describe('failures', () => {
   const load = async (reply: FakeReply) => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = createHarness({ root, picotoolPath, runner: runner(rp2040, reply) });
-    return (await call(h, 'pico_flash', { file, method: 'picotool' })).envelope;
+    return (await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL })).envelope;
   };
 
   it('explains .elf without picotool, per OS, and says it is optional', async () => {
@@ -342,7 +370,7 @@ describe('failures', () => {
   it('reports no board with advice, and runs no load', async () => {
     const file = await writeFirmware(root, 'app.bin', Buffer.alloc(1024));
     const h = harness(none);
-    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool' });
+    const { envelope } = await call(h, 'pico_flash', { file, method: 'picotool', serial: SERIAL });
     expect(envelope.error?.code).toBe('TARGET_NOT_FOUND');
     expect(picotoolCalls(h, 'load')).toEqual([]);
   });

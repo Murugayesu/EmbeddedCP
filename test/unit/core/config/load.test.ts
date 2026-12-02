@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../../../../src/core/config/load.js';
 import { buildOsInfo, lockDir } from '../../../../src/core/os/platform.js';
@@ -5,7 +8,7 @@ import { buildOsInfo, lockDir } from '../../../../src/core/os/platform.js';
 const osFor = (env: NodeJS.ProcessEnv) =>
   buildOsInfo('darwin', {
     homeDir: '/Users/dev',
-    env: { ...env, EMBEDDED_MCP_CONFIG: '/nonexistent.json' },
+    env,
   });
 
 describe('a lock directory that is not absolute', () => {
@@ -27,6 +30,34 @@ describe('a lock directory that is not absolute', () => {
 });
 
 describe('configuration precedence', () => {
+  it('rejects an explicitly selected missing file from CLI or environment', async () => {
+    const missing = path.join(
+      os.tmpdir(),
+      `embedded-mcp-missing-${process.pid}-${Date.now()}.json`,
+    );
+    await expect(loadConfig(osFor({}), { configFile: missing })).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+    await expect(loadConfig(osFor({ EMBEDDED_MCP_CONFIG: missing }))).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+  });
+
+  it('rejects unknown top-level and nested file settings', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-config-'));
+    const configFile = path.join(dir, 'config.json');
+    try {
+      for (const data of [{ projetRoots: ['/a'] }, { safety: { confim: 'never' } }]) {
+        await fs.writeFile(configFile, JSON.stringify(data));
+        await expect(loadConfig(osFor({}), { configFile })).rejects.toMatchObject({
+          code: 'INVALID_ARGUMENT',
+        });
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('falls back to sane defaults with no settings at all', async () => {
     const { config } = await loadConfig(osFor({}));
     expect(config.logLevel).toBe('info');

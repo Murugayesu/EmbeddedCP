@@ -65,6 +65,56 @@ export function registerBuildTool(reg: ToolRegistrar, deps: EspToolDeps): void {
   reg.tool({
     name: 'esp_build',
     title: 'Build an ESP-IDF project',
+    output: z.object({
+      success: z.boolean(),
+      project: z.string(),
+      buildDir: z.string(),
+      target: z.string().optional(),
+      diagnostics: z.array(
+        z.object({
+          severity: z.enum(['error', 'warning', 'note']),
+          message: z.string(),
+          file: z.string().optional(),
+          line: z.number().optional(),
+          column: z.number().optional(),
+          context: z
+            .array(z.object({ file: z.string(), line: z.number().optional(), message: z.string() }))
+            .optional(),
+          code: z.string().optional(),
+        }),
+      ),
+      errors: z.number(),
+      warnings: z.number(),
+      sizes: z.array(
+        z.object({
+          kind: z.enum(['app', 'bootloader']),
+          binary: z.string().optional(),
+          sizeBytes: z.number(),
+          limitBytes: z.number().optional(),
+          freeBytes: z.number(),
+          freePercent: z.number(),
+        }),
+      ),
+      memory: z
+        .array(
+          z.object({
+            name: z.string(),
+            usedBytes: z.number(),
+            totalBytes: z.number().optional(),
+            freeBytes: z.number().optional(),
+          }),
+        )
+        .optional(),
+      images: z
+        .array(z.object({ offset: z.string(), file: z.string(), bytes: z.number() }))
+        .optional(),
+      hints: z.array(z.string()),
+      remediation: z.array(z.string()),
+      notes: z.array(z.string()),
+      durationMs: z.number(),
+      command: z.string(),
+      idf: z.object({ version: z.string().optional(), path: z.string(), envSource: z.string() }),
+    }),
     description:
       'Runs `idf.py build` for an ESP-IDF project and returns compiler, linker and CMake ' +
       'diagnostics with file and line, the app and bootloader sizes against their partitions, ' +

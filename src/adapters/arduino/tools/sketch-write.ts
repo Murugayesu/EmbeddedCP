@@ -97,6 +97,51 @@ export function registerSketchWriteTool(
   reg.tool({
     name: 'arduino_sketch_write',
     title: 'Write an Arduino sketch',
+    output: z.object({
+      sketch: z.string(),
+      mainIno: z.string(),
+      folderCreated: z.boolean(),
+      files: z.array(
+        z.object({
+          name: z.string(),
+          path: z.string(),
+          action: z.enum(['created', 'overwritten', 'unchanged']),
+          bytes: z.number(),
+          sha256: z.string(),
+          bytesBefore: z.number().optional(),
+          previousSha256: z.string().optional(),
+          lines: z
+            .object({
+              linesBefore: z.number(),
+              linesAfter: z.number(),
+              added: z.number(),
+              removed: z.number(),
+              approximate: z.boolean(),
+            })
+            .optional(),
+          backup: z.string().optional(),
+        }),
+      ),
+      ide: z.enum([
+        'shown-in-ide',
+        'same-name-shown-in-ide',
+        'not-in-visible-ide-window',
+        'ide-not-running',
+        'unknown',
+      ]),
+      opened: z
+        .object({
+          launched: z.boolean(),
+          reason: z.string().optional(),
+          command: z.string().optional(),
+          pid: z.number().optional(),
+          idePath: z.string().optional(),
+          ideVersion: z.string().optional(),
+        })
+        .optional(),
+      warnings: z.array(z.string()),
+      next: z.array(z.string()),
+    }),
     description:
       'Creates or updates source files in an Arduino sketch folder inside the project roots, so ' +
       'the user sees the code in the Arduino IDE; optionally opens the sketch there. The folder ' +

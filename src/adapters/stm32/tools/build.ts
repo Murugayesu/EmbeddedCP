@@ -55,6 +55,40 @@ export function registerBuildTool(reg: ToolRegistrar, deps: Stm32ToolDeps): void
   reg.tool({
     name: 'stm32_build',
     title: 'Build an STM32CubeIDE project',
+    output: z.object({
+      success: z.boolean(),
+      project: z.string(),
+      projectName: z.string(),
+      configuration: z.string(),
+      diagnostics: z.array(
+        z.object({
+          severity: z.enum(['error', 'warning', 'note']),
+          message: z.string(),
+          file: z.string().optional(),
+          line: z.number().optional(),
+          column: z.number().optional(),
+          context: z
+            .array(z.object({ file: z.string(), line: z.number().optional(), message: z.string() }))
+            .optional(),
+          code: z.string().optional(),
+        }),
+      ),
+      errors: z.number(),
+      warnings: z.number(),
+      size: z
+        .object({
+          text: z.number(),
+          data: z.number(),
+          bss: z.number(),
+          flashBytes: z.number(),
+          ramBytes: z.number(),
+        })
+        .optional(),
+      artifacts: z.array(z.string()),
+      durationMs: z.number(),
+      command: z.string(),
+      outputTail: z.string().optional(),
+    }),
     description:
       'Builds an STM32CubeIDE project headlessly (the IDE may stay open) and returns compiler ' +
       'and linker diagnostics with file, line and column, flash and RAM use, and the .elf to ' +

@@ -209,16 +209,20 @@ export async function main(argv: readonly string[]): Promise<number> {
   stopServing = () => handle.close();
 
   await new Promise<void>((resolve) => {
+    let stopping: Promise<void> | undefined;
     const shutdown = (signal: string) => {
+      if (stopping) return;
       logger.info('shutting down', { signal });
-      // Close sessions before the transport: a monitor left open holds the
-      // port, and the next process to want it would be told it is busy by a
-      // lock whose owner has already gone.
-      void ctx
-        .shutdown()
-        .catch(() => undefined)
-        .then(() => handle.close())
-        .then(resolve, resolve);
+      // Ask the transport to stop and abort calls in flight before their
+      // leases and sessions are released by shared shutdown.
+      stopping = closeBeforeShutdown(
+        () => handle.close(),
+        () => ctx.shutdown(),
+      )
+        .catch((err: unknown) => {
+          logger.error('shutdown failed', { error: asEmbeddedError(err).message });
+        })
+        .then(resolve);
     };
     process.once('SIGINT', () => shutdown('SIGINT'));
     process.once('SIGTERM', () => shutdown('SIGTERM'));
@@ -227,6 +231,18 @@ export async function main(argv: readonly string[]): Promise<number> {
   });
 
   return 0;
+}
+
+/** Close serving before releasing shared ports and sessions. */
+export async function closeBeforeShutdown(
+  stopServing: () => Promise<void>,
+  shutdown: () => Promise<void>,
+): Promise<void> {
+  try {
+    await stopServing();
+  } finally {
+    await shutdown();
+  }
 }
 
 /** Long enough to close sessions and release leases; a hung port must not keep a dead server alive. */

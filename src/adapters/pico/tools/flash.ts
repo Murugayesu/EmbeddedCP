@@ -22,6 +22,34 @@ export function registerFlashTool(reg: ToolRegistrar, deps: PicoToolDeps): void 
   reg.tool({
     name: 'pico_flash',
     title: 'Flash firmware to a Pico or UF2 board',
+    output: z.object({
+      executed: z.boolean(),
+      method: z.enum(['volume', 'picotool']),
+      because: z.string(),
+      file: z.string(),
+      format: z.enum(['uf2', 'elf', 'bin']),
+      bytes: z.number(),
+      fileFamilies: z.array(z.string()).optional(),
+      matchedFamilies: z.array(z.string()).optional(),
+      target: z.object({
+        volume: z.string().optional(),
+        chip: z.string().optional(),
+        board: z.string().optional(),
+        serial: z.string().optional(),
+      }),
+      destination: z.string().optional(),
+      args: z.array(z.string()).optional(),
+      display: z.string().optional(),
+      notes: z.array(z.string()),
+      durationMs: z.number().optional(),
+      bytesWritten: z.number().optional(),
+      copyEnded: z.enum(['clean', 'interrupted']).optional(),
+      confirmed: z.boolean().optional(),
+      evidence: z.string().optional(),
+      newPort: z.string().optional(),
+      warnings: z.array(z.string()).optional(),
+      output: z.string().optional(),
+    }),
     description:
       "Writes firmware and reports which path was used. A .uf2 is copied to the board's UF2 " +
       'drive, which needs no tools and also works for Adafruit nRF52, SAMD and ESP32-S2/S3 ' +

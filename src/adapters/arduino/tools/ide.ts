@@ -57,6 +57,89 @@ export function registerIdeStatusTool(
   reg.tool({
     name: 'arduino_ide_status',
     title: 'Arduino IDE status',
+    output: z.object({
+      ide: z.object({
+        installed: z.boolean(),
+        path: z.string().optional(),
+        version: z.string().optional(),
+        source: z.enum(['override', 'path', 'well-known', 'sibling']).optional(),
+        installs: z.array(z.object({ path: z.string(), version: z.string().optional() })),
+      }),
+      running: z.union([z.boolean(), z.literal('unknown')]),
+      windows: z.array(
+        z.object({
+          pid: z.number(),
+          sketchName: z.string(),
+          ideVersion: z.string(),
+          sketchPath: z.string().optional(),
+          unsavedMarker: z.boolean(),
+        }),
+      ),
+      serialMonitorRunning: z.union([z.boolean(), z.literal('unknown')]),
+      portHolders: z.array(
+        z.object({
+          image: z.string(),
+          pid: z.number().optional(),
+          description: z.string(),
+          certain: z.boolean().optional(),
+        }),
+      ),
+      settings: z.object({
+        autoSave: z.string(),
+        autoSaveDelayMs: z.number(),
+        source: z.enum(['settings', 'default']),
+      }),
+      recentSketches: z.array(
+        z.object({
+          path: z.string(),
+          lastOpenedAt: z.string().optional(),
+          insideProjectRoots: z.boolean(),
+        }),
+      ),
+      sketch: z
+        .object({
+          path: z.string(),
+          name: z.string(),
+          source: z.enum(['argument', 'ide-window', 'recent']),
+          insideProjectRoots: z.boolean(),
+          exists: z.boolean(),
+          mainIno: z.string(),
+          mainInoPresent: z.boolean(),
+          ide: z.enum([
+            'shown-in-ide',
+            'same-name-shown-in-ide',
+            'not-in-visible-ide-window',
+            'ide-not-running',
+            'unknown',
+          ]),
+          files: z
+            .array(
+              z.object({
+                name: z.string(),
+                bytes: z.number(),
+                sha256: z.string(),
+                modifiedAt: z.string(),
+                modifiedSecondsAgo: z.number(),
+                content: z.string().optional(),
+                contentOmitted: z.boolean().optional(),
+              }),
+            )
+            .optional(),
+          sketchYaml: z
+            .object({
+              default_fqbn: z.string().optional(),
+              default_port: z.string().optional(),
+              default_protocol: z.string().optional(),
+              default_programmer: z.string().optional(),
+              default_profile: z.string().optional(),
+            })
+            .optional(),
+          defaultPortConnected: z.boolean().optional(),
+        })
+        .optional(),
+      hints: z.array(z.string()),
+      notes: z.array(z.string()),
+    }),
     description:
       'Reports the Arduino IDE 2.x on this computer: install path and version, whether it is ' +
       'running and which sketch its window shows, whether its Serial Monitor is running (it ' +
