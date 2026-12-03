@@ -15,7 +15,8 @@ The [release-readiness report](../docs/release-readiness-2026-12-02.md) records 
 - [x] Clear the code and tool audit findings, run the local unit/package, MCP protocol, strict toolchain integration, lint, typecheck, build, preflight, dependency audit, npm tarball smoke and MCPB verification gates.
 - [x] Meet the fixed performance thresholds for 59-tool registration, startup, tool calls, synthetic serial and telemetry throughput, memory, large results, concurrent calls and shutdown under load in the source, npm tarball and MCPB forms.
 - [x] Push the candidate to `origin/main` (`68bac41`).
-- [ ] Run and require passing Linux, macOS, Windows, ARM and Node 22/24/26 CI matrix results. GitHub run `47066620702` was skipped because the repository is private; make it public or explicitly enable private runner jobs with their billing implications.
+- [x] Make the repository public so the CI matrix can run without private-runner charges (completed 2026-12-03; prior runs were skipped).
+- [ ] Run and require passing Linux, macOS, Windows, ARM and Node 22/24/26 CI matrix results on a new public commit.
 - [ ] Verify physical flash and serial paths on each board claimed as tested for this release, or retain only the clearly marked historical hardware evidence.
 - [ ] Confirm repository visibility, GitHub Actions, private vulnerability reporting, the `release` environment and reviewer, the `v*` tag ruleset, and Dependabot settings.
 - [ ] Confirm npm package ownership/availability, perform first-publish bootstrap if needed, and configure Trusted Publishing for `release.yml`.

@@ -6,7 +6,7 @@ This report records the software-only validation on the `v0.1.0` candidate tree 
 
 - **Software-only validation:** All checks on the current candidate tree ran on Windows (`win32-x64`) with **no physical boards attached**.
 - **Historical hardware evidence only:** Physical-board runs documented in [README.md](../README.md) and [boards.md](boards.md) (Windows Arduino UNO R3 and Seeed XIAO RP2040; macOS 1 Nov 2026 Seeed XIAO ESP32-C3 and Arduino UNO R3) are historical pre-remediation runs, not fresh verification of the current candidate.
-- **Cross-platform CI is pending:** Commit `68bac41` was pushed to `origin/main`. GitHub reports the repository is private and CI run `47066620702` completed as **skipped**; no Linux, macOS, Windows or ARM runner tests ran. The workflow deliberately skips jobs for a private repository.
+- **Cross-platform CI is pending:** Commit `68bac41` was pushed to `origin/main` while the repository was private, and CI run `47066620702` completed as **skipped**. The repository became public on 2026-12-03; a fresh public matrix run is required before release.
 
 ## Final local source and package gates (current tree)
 
@@ -19,7 +19,7 @@ This report records the software-only validation on the `v0.1.0` candidate tree 
 | Unit & package suite | `npm test` (`--maxWorkers=2`) | Passed (`174 passed \| 1 skipped (175)` files; `5489 passed \| 32 skipped (5521)` tests; `243.74s`) |
 | Release preflight | `npm run preflight` | Passed (`1` warning: historical non-noreply commit identity) |
 | Release preflight (CI) | `node scripts/preflight-release.mjs --ci` | Passed (`0` warnings) |
-| Dependency audit | `npm run audit` | Passed with accepted dev-only build-tool exception (`GHSA-mrhx-c7xc-m3w5`, see below) |
+| Dependency audit | `npm run audit`; repeated online with `npm_config_offline=false` on 2026-12-03 | Passed with accepted dev-only build-tool exception (`GHSA-mrhx-c7xc-m3w5`, see below) |
 | Tarball smoke | `npm run smoke:tarball` | Passed (`11` files, `676,044` bytes packed, `2,976,277` unpacked; isolated install, `--doctor`, `serialport` `win32-x64`, `59` tools over MCP) |
 | MCPB bundle | `npm run build:mcpb` | Passed (`1,617,386` bytes, sha256 `ea09f04d278d5689d3aa7a94fabeff3ab93a2b31176a71cd86f90bf72735825b`, all 7 `@serialport/bindings-cpp` prebuild dirs present, `59` tools over MCP, `SHA256SUMS` written) |
 
@@ -57,9 +57,9 @@ The audit fixes cover path and symlink containment in Arduino, ESP-IDF, MicroPyt
 
 ## Pending external & release prerequisites
 
-1. **Cross-platform CI:** The candidate was pushed, but GitHub CI run `47066620702` was skipped because the repository is private. Make the repository public or explicitly authorize and enable private runner jobs, then require passing Linux, macOS, Windows, ARM, Node 22/24/26, package, MCPB, and Arduino integration matrix results before release. `gh auth status` remains unauthenticated on this host, though the cached Git credential was sufficient to push and read the GitHub API.
+1. **Cross-platform CI:** The repository is now public, but runs `47066620702` and `47067373751` were skipped before that change. Push a new commit and require passing Linux, macOS, Windows, ARM, Node 22/24/26, package, MCPB, and Arduino integration matrix results before release. `gh auth status` remains unauthenticated on this host; the cached Git credential can push and read the GitHub API.
 2. **Current hardware claims:** No physical board was attached for this candidate. Keep the Oct/Nov results explicitly historical. Connect and run the hardware-in-the-loop suite on each board that will be claimed as verified for this release; otherwise make no current hardware verification claim.
-3. **Publishing setup:** Confirm npm package availability and ownership. If this is the first publish, complete the manual bootstrap and then configure npm Trusted Publishing for `Murugayesu/EmbeddedCP` (`release.yml`, environment `release`, allowing `npm publish`). Configure the GitHub `release` environment, tag ruleset, private vulnerability reporting and Dependabot before tagging.
+3. **Publishing setup:** The npm registry returned HTTP 404 for `embedded-mcp` on 2026-12-03 and `npm whoami` returned `ENEEDAUTH`; verify ownership and log in before the first manual publish. GitHub API inspection found no `release` environment or tag ruleset, while `.github/dependabot.yml` still limits update PRs to zero. Complete the bootstrap, configure Trusted Publishing for `Murugayesu/EmbeddedCP` (`release.yml`, environment `release`, allowing `npm publish`), and verify private vulnerability reporting and Dependabot before tagging.
 4. **Historical identity warning:** `npm run preflight` reports one historical non-noreply commit identity. That history is already tracked by `origin/main`; review and explicitly accept the warning or plan a coordinated history rewrite. Do not rewrite published history as a routine release step.
 
 Accepted implementation limits: the macOS USB probe propagates cancellation without cross-caller scan coalescing; an in-flight toolchain version check in `embedded_doctor` may finish after cancellation. Both are covered by the bounded shutdown behavior measured above, but should be revisited if production use shows contention.
