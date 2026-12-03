@@ -136,7 +136,12 @@ export function registerPortTools(reg: ToolRegistrar, deps: PortToolDeps): void 
         if (p.aliases?.length) bits.push(`also ${p.aliases.join(', ')}`);
         return `- ${bits.join(' — ')}`;
       });
-      return [`${data.ports.length} serial port(s):`, ...lines, ...portlessLines(data)].join('\n');
+      return [
+        `${data.ports.length} serial port(s):`,
+        ...lines,
+        ...portlessLines(data),
+        ...(data.hint ? [data.hint] : []),
+      ].join('\n');
     },
     handler: async (args, ctx): Promise<PortListData> => {
       const ports = await deps.enumerator.list({
@@ -152,11 +157,19 @@ export function registerPortTools(reg: ToolRegistrar, deps: PortToolDeps): void 
       if (ports.length === 0) {
         const unattached = await deps.enumerator.devicesWithoutPorts({ signal: ctx.signal });
         if (unattached.length > 0) data.unattached = unattached;
+        const probeIssue = deps.enumerator.probeIssue?.();
         data.hint =
           (await deps.enumerator.emptyListHint()) ??
-          (backend.native === 'available'
-            ? 'No board is connected, or its USB driver is missing. Run embedded_doctor for driver diagnosis.'
-            : 'The native serial backend could not be loaded and the OS probe found no ports. Run embedded_doctor for diagnosis.');
+          (probeIssue
+            ? `The OS USB probe failed, so the port list may be incomplete: ${probeIssue}`
+            : backend.native === 'available'
+              ? 'No board is connected, or its USB driver is missing. Run embedded_doctor for driver diagnosis.'
+              : 'The native serial backend could not be loaded and the OS probe found no ports. Run embedded_doctor for diagnosis.');
+      } else {
+        const probeIssue = deps.enumerator.probeIssue?.();
+        if (probeIssue) {
+          data.hint = `The OS USB probe failed, so additional boards may be missing: ${probeIssue}`;
+        }
       }
       return data;
     },

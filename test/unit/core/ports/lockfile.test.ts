@@ -233,8 +233,10 @@ describe('releasing', () => {
     const runtimeDir = path.join(root, 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
 
+    const hostPlatform =
+      process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux';
     const locks = new PortLockFiles({
-      os: buildOsInfo('win32', { env: { XDG_RUNTIME_DIR: runtimeDir } }),
+      os: buildOsInfo(hostPlatform, { env: { XDG_RUNTIME_DIR: runtimeDir } }),
       logger: silentLogger(),
       dir: primary,
     });

@@ -167,6 +167,7 @@ const CACHE_TTL_MS = 3000;
 
 export class SerialPortEnumerator {
   private cache?: { at: number; ports: PortEntry[] };
+  private probeFailure?: { at: number; message: string };
   private nativeStatus?: SerialBackendStatus;
   private uarts?: Promise<Map<string, UserUart>>;
   private readonly os: OsInfo;
@@ -210,6 +211,12 @@ export class SerialPortEnumerator {
     return this.nativeStatus ?? { native: 'unavailable', detail: 'not probed' };
   }
 
+  /** A recent OS USB probe failure, when port and driver results may be incomplete. */
+  probeIssue(): string | undefined {
+    if (!this.probeFailure || Date.now() - this.probeFailure.at >= CACHE_TTL_MS) return undefined;
+    return this.probeFailure.message;
+  }
+
   /**
    * Development hardware that is attached but has no serial port, with the
    * reason. This is the answer to "I plugged the board in and nothing happened".
@@ -221,10 +228,8 @@ export class SerialPortEnumerator {
     if (options.signal?.aborted) {
       throw new EmbeddedError('CANCELLED', 'USB device probe was cancelled.');
     }
-    const result = await this.probe.scan({
-      refresh: options.refresh ?? false,
-      ...(options.signal ? { signal: options.signal } : {}),
-    });
+    const result = await this.probeQuietly(options.refresh ?? false, options.signal);
+    if (!result) return [];
     const ports = await this.list({
       includeAll: true,
       refresh: options.refresh ?? false,
@@ -381,15 +386,22 @@ export class SerialPortEnumerator {
     if (signal?.aborted) {
       throw new EmbeddedError('CANCELLED', 'USB device probe was cancelled.');
     }
+    // A failed PowerShell probe can take its full timeout. Avoid launching it
+    // again for each part of one port_list or doctor call; refresh still retries.
+    if (!refresh && this.probeIssue()) return undefined;
     try {
-      return await this.probe.scan({ refresh, ...(signal ? { signal } : {}) });
+      const result = await this.probe.scan({ refresh, ...(signal ? { signal } : {}) });
+      this.probeFailure = undefined;
+      return result;
     } catch (err) {
       if (signal?.aborted || (err instanceof EmbeddedError && err.code === 'CANCELLED')) {
         throw err;
       }
+      const message = err instanceof Error ? err.message : String(err);
+      this.probeFailure = { at: Date.now(), message };
       this.logger.debug('usb device probe failed', {
         kind: this.probe.kind,
-        error: err instanceof Error ? err.message : String(err),
+        error: message,
       });
       return undefined;
     }

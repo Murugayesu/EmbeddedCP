@@ -578,9 +578,17 @@ describe('failing closed when a scan cannot run', () => {
       expect(identities).toContain(person);
     });
 
-    it('accepts a root reached through a symlink, whose history would otherwise be skipped', () => {
+    it('accepts a root reached through a symlink, whose history would otherwise be skipped', async () => {
       const link = `${repo}-link`;
-      fs.symlinkSync(repo, link, 'junction');
+      for (let attempt = 0; ; attempt++) {
+        try {
+          fs.symlinkSync(repo, link, 'junction');
+          break;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EBUSY' || attempt === 4) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+        }
+      }
       try {
         expect(isGitRepo(link)).toBe(true);
       } finally {

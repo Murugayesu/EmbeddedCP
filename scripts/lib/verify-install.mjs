@@ -71,12 +71,21 @@ export function runDoctor(entry, cwd, env = doctorEnv(cwd)) {
     timeout: TIMEOUT_MS * 4,
     windowsHide: true,
   });
-  if (result.status !== 0) fail(`--doctor exited ${result.status}\n${result.stderr}`);
+  let report;
   try {
-    return JSON.parse(result.stdout);
+    report = JSON.parse(result.stdout);
   } catch {
-    return fail(`--doctor did not print clean JSON:\n${result.stdout.slice(0, 500)}`);
+    return fail(
+      `--doctor did not print clean JSON (exit ${result.status}):\n${result.stdout?.slice(0, 500) ?? result.stderr}`,
+    );
   }
+  const unusable =
+    Array.isArray(report?.reports) && report.reports.some((item) => item?.status === 'unusable');
+  if (result.status !== 0 && !(result.status === 1 && unusable)) {
+    fail(`--doctor exited ${result.status}\n${result.stderr}`);
+  }
+  if (result.status === 0 && unusable) fail('--doctor reported unusable setup but exited 0');
+  return report;
 }
 
 export function runVersion(entry, cwd) {

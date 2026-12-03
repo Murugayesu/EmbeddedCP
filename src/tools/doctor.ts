@@ -250,11 +250,15 @@ async function coreChecks(
         ...(signal ? { signal } : {}),
       });
       if (ports.length > 0) {
+        const probeIssue = deps.enumerator.probeIssue();
         return {
-          status: 'ok',
+          status: probeIssue ? 'warn' : 'ok',
           summary: `${ports.length} likely board(s): ${ports
             .map((p) => `${p.path} (${p.chip ?? 'unknown chip'})`)
-            .join(', ')}`,
+            .join(
+              ', ',
+            )}${probeIssue ? '; OS USB probing is unavailable, so other boards may be missing.' : ''}`,
+          ...(probeIssue ? { detail: probeIssue } : {}),
         };
       }
 
@@ -277,6 +281,16 @@ async function coreChecks(
             .map((d) => `${d.description}: ${d.reason}${d.driver.url ? ` (${d.driver.url})` : ''}`)
             .join('\n'),
           remediation: unattached.flatMap((d) => d.remediation),
+        };
+      }
+
+      const probeIssue = deps.enumerator.probeIssue();
+      if (probeIssue) {
+        return {
+          status: 'warn',
+          summary: 'The OS USB probe is unavailable, so connected boards may be missing.',
+          detail: probeIssue,
+          remediation: ['Retry with refresh: true after checking OS device permissions.'],
         };
       }
 

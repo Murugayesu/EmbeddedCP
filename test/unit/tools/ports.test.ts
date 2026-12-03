@@ -18,7 +18,7 @@ import { registerPortTools } from '../../../src/tools/ports.js';
 import { createFakeServer } from '../../helpers/fake-mcp-server.js';
 
 interface Result {
-  structuredContent?: { data?: { ports: unknown[]; noSerialPort?: unknown[] } };
+  structuredContent?: { data?: { ports: unknown[]; noSerialPort?: unknown[]; hint?: string } };
   content?: Array<{ text?: string }>;
 }
 
@@ -33,7 +33,11 @@ const com13 = {
   source: ['serialport'],
 } as PortEntry;
 
-async function listPorts(ports: PortEntry[], usb: ProbedUsbDevice[]): Promise<Result> {
+async function listPorts(
+  ports: PortEntry[],
+  usb: ProbedUsbDevice[],
+  probeIssue?: string,
+): Promise<Result> {
   const fake = createFakeServer();
   const reg = createRegistrar({
     server: fake.server,
@@ -46,6 +50,7 @@ async function listPorts(ports: PortEntry[], usb: ProbedUsbDevice[]): Promise<Re
     usbDevices: async () => usb,
     devicesWithoutPorts: async () => [],
     emptyListHint: async () => undefined,
+    probeIssue: () => probeIssue,
   } as unknown as SerialPortEnumerator;
   registerPortTools(reg, { enumerator });
   const tool = fake.tools.get('port_list');
@@ -54,6 +59,19 @@ async function listPorts(ports: PortEntry[], usb: ProbedUsbDevice[]): Promise<Re
 }
 
 describe('port_list with hardware that has no serial port', () => {
+  it('explains when OS probing failed instead of claiming no board is connected', async () => {
+    const result = await listPorts([], [], 'PnP service unavailable');
+    expect(result.structuredContent?.data?.hint).toContain('PnP service unavailable');
+    expect(result.content?.[0]?.text).toContain('port list may be incomplete');
+  });
+
+  it('warns that additional boards may be missing when a known port still works', async () => {
+    const result = await listPorts([com13], [], 'PnP service unavailable');
+    expect(result.structuredContent?.data?.ports).toHaveLength(1);
+    expect(result.structuredContent?.data?.hint).toContain('PnP service unavailable');
+    expect(result.content?.[0]?.text).toContain('additional boards may be missing');
+  });
+
   it('reports a connected STM32 running a USB storage example', async () => {
     const result = await listPorts(
       [com13],

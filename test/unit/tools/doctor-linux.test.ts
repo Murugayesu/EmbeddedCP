@@ -185,6 +185,60 @@ describe('advice for a missing tool', () => {
 });
 
 describe('port probe caching in runDoctor', () => {
+  it('warns about incomplete USB diagnosis even when a native port is listed', async () => {
+    const logger = silentLogger();
+    const os = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });
+    const enumerator = {
+      backendStatus: async () => ({ native: 'available' }),
+      list: async () => [{ path: 'COM13', chip: 'CH340' }],
+      probeIssue: () => 'PnP service unavailable',
+    } as unknown as SerialPortEnumerator;
+    const data = await runDoctor(
+      {
+        os,
+        config: { projectRoots: [] } as unknown as Config,
+        locator: new ToolchainLocator({ os, runner: new FakeProcessRunner(), logger }),
+        enumerator,
+        version: '0.0.0',
+      },
+      false,
+    );
+
+    const ports = data.reports[0]?.checks.find((item) => item.id === 'ports');
+    expect(ports?.status).toBe('warn');
+    expect(ports?.summary).toContain('other boards may be missing');
+    expect(ports?.detail).toContain('PnP service unavailable');
+  });
+
+  it('reports an OS probe failure without claiming no board is connected', async () => {
+    const logger = silentLogger();
+    const os = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });
+    const enumerator = new SerialPortEnumerator(logger, {
+      os,
+      probe: {
+        kind: 'windows-pnp',
+        scan: async () => {
+          throw new Error('PnP service unavailable');
+        },
+      },
+    });
+    const data = await runDoctor(
+      {
+        os,
+        config: { projectRoots: [] } as unknown as Config,
+        locator: new ToolchainLocator({ os, runner: new FakeProcessRunner(), logger }),
+        enumerator,
+        version: '0.0.0',
+      },
+      false,
+    );
+
+    const ports = data.reports[0]?.checks.find((item) => item.id === 'ports');
+    expect(ports?.status).toBe('warn');
+    expect(ports?.summary).toContain('USB probe is unavailable');
+    expect(ports?.detail).toContain('PnP service unavailable');
+  });
+
   it('runs a live probe on first default call, reuses cached devices on repeat, and rescans when refresh is true', async () => {
     const logger = silentLogger();
     const os = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });

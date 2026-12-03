@@ -46,7 +46,10 @@ beforeAll(async () => {
   );
   const dir = path.join(root, 'build-c3');
   compiled = await fakeBuild(dir, sketch, { fqbn: FQBN });
-  await fs.writeFile(path.join(dir, 'Blink.ino.bin'), 'bin');
+  const binary = path.join(dir, 'Blink.ino.bin');
+  await fs.writeFile(binary, 'bin');
+  const builtAt = new Date(Date.now() + 1_000);
+  await fs.utimes(binary, builtAt, builtAt);
 });
 
 afterAll(async () => {

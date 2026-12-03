@@ -81,4 +81,22 @@ describe('running the doctor', () => {
     expect(seen.ARDUINO_DIRECTORIES_DATA).toBeUndefined();
     expect(seen.IDF_TOOLS_PATH).toBeUndefined();
   });
+
+  it('accepts exit 1 only when clean JSON reports an unusable setup', () => {
+    const entry = path.join(work, 'entry.mjs');
+    fs.writeFileSync(
+      entry,
+      'console.log(JSON.stringify({ reports: [{ status: "unusable" }] })); process.exitCode = 1;\n',
+    );
+    expect(runDoctor(entry, work)).toMatchObject({ reports: [{ status: 'unusable' }] });
+
+    fs.writeFileSync(
+      entry,
+      'console.log(JSON.stringify({ reports: [{ status: "ok" }] })); process.exitCode = 1;\n',
+    );
+    expect(() => runDoctor(entry, work)).toThrow('--doctor exited 1');
+
+    fs.writeFileSync(entry, 'console.log("not JSON"); process.exitCode = 1;\n');
+    expect(() => runDoctor(entry, work)).toThrow('--doctor did not print clean JSON');
+  });
 });

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 import type { InstallLayout } from './helpers.js';
-import { call, callsTo, idfFixture } from './helpers.js';
+import { call, callsTo, fakeEnumerator, idfFixture } from './helpers.js';
 import type { SetupOptions, ToolWorld } from './tool-harness.js';
 import { createWorld, destroyWorld, idfArgsFor, setupTools } from './tool-harness.js';
 
@@ -266,6 +266,40 @@ describe('esp_set_target', () => {
 });
 
 describe('esp_doctor', () => {
+  it('reuses a failed USB probe and reports incomplete board discovery', async () => {
+    const enumerator = fakeEnumerator([]);
+    let listRefresh: boolean | undefined;
+    let strandedRefresh: boolean | undefined;
+    enumerator.list = async (options) => {
+      listRefresh = options?.refresh;
+      return [];
+    };
+    enumerator.devicesWithoutPorts = async (options) => {
+      strandedRefresh = options?.refresh;
+      return [];
+    };
+    enumerator.probeIssue = () => 'PnP service unavailable';
+    const runner = new FakeProcessRunner();
+    const h = setup({ runner, enumerator });
+    runner
+      .on(python, [path.join(h.layout.idfPath, 'tools', 'idf.py'), '--version'])
+      .reply({ stdout: idfFixture('idf-version.stdout.txt') });
+
+    const { envelope } = await call(h, 'esp_doctor', { refresh: true });
+    const checks = envelope.data?.checks as Array<{
+      id: string;
+      status: string;
+      summary: string;
+      detail?: string;
+    }>;
+    const boards = checks.find((item) => item.id === 'esp-boards');
+    expect(listRefresh).toBe(true);
+    expect(strandedRefresh).toBeUndefined();
+    expect(boards?.status).toBe('warn');
+    expect(boards?.summary).toContain('probe is unavailable');
+    expect(boards?.detail).toContain('PnP service unavailable');
+  });
+
   it('walks from installation to a connected board, running idf.py for real', async () => {
     const runner = new FakeProcessRunner();
     const h = setup({ runner, env: { MSYSTEM: 'MINGW64' } });

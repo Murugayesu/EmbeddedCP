@@ -208,19 +208,29 @@ export async function espidfDoctor(
 
   checks.push(
     await timedCheck('esp-boards', 'Connected ESP boards', async () => {
-      const ports = (await ctx.enumerator.list({ refresh: true, includeAll: true })).filter(
-        isEspBridge,
-      );
+      const ports = (
+        await ctx.enumerator.list({ refresh: options.refresh ?? false, includeAll: true })
+      ).filter(isEspBridge);
       if (ports.length > 0) {
+        const probeIssue = ctx.enumerator.probeIssue?.();
         return {
-          status: 'ok',
-          summary: ports.map((p) => `${p.path} (${p.friendlyName})`).join(', '),
-          ...(ports.length > 1
-            ? { detail: 'More than one: device tools will need an explicit `port`.' }
+          status: probeIssue ? 'warn' : 'ok',
+          summary: `${ports.map((p) => `${p.path} (${p.friendlyName})`).join(', ')}${probeIssue ? '; OS USB probing is unavailable, so other boards may be missing.' : ''}`,
+          ...(ports.length > 1 || probeIssue
+            ? {
+                detail: [
+                  ...(ports.length > 1
+                    ? ['More than one: device tools will need an explicit `port`.']
+                    : []),
+                  ...(probeIssue ? [probeIssue] : []),
+                ].join('\n'),
+              }
             : {}),
         };
       }
-      const stranded = (await ctx.enumerator.devicesWithoutPorts({ refresh: true })).filter(
+      // list() already refreshed the probe when requested. Reuse its result (or
+      // short failure cache) rather than paying a second OS process timeout.
+      const stranded = (await ctx.enumerator.devicesWithoutPorts()).filter(
         (d) => d.vendorId !== undefined && d.vendorId.toLowerCase() in ESP_USB_VENDORS,
       );
       const first = stranded[0];
@@ -229,6 +239,17 @@ export async function espidfDoctor(
           status: 'fail',
           summary: `${first.description} is plugged in but has no serial port: ${first.reason}`,
           remediation: first.remediation,
+        };
+      }
+      const probeIssue = ctx.enumerator.probeIssue?.();
+      if (probeIssue) {
+        return {
+          status: 'warn',
+          summary: 'The OS USB probe is unavailable, so connected ESP boards may be missing.',
+          detail: probeIssue,
+          remediation: [
+            'Retry esp_doctor with refresh: true after checking OS device permissions.',
+          ],
         };
       }
       return {

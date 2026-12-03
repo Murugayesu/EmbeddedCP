@@ -21,9 +21,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 const distEntry = path.join(repoRoot, 'dist', 'index.js');
 
-const { doctorEnv } = (await import(
+const { doctorEnv, runDoctor: verifyDoctor } = (await import(
   pathToFileURL(path.join(repoRoot, 'scripts/lib/verify-install.mjs')).href
-)) as { doctorEnv(home: string): NodeJS.ProcessEnv };
+)) as {
+  doctorEnv(home: string): NodeJS.ProcessEnv;
+  runDoctor(
+    entry: string,
+    cwd: string,
+    env?: NodeJS.ProcessEnv,
+  ): {
+    server: { version: string };
+    reports: Array<{ status: string }>;
+    toolchains: Array<{ id: string; found: boolean }>;
+  };
+};
 
 async function readDist(): Promise<string> {
   return fs.readFile(distEntry, 'utf8');
@@ -72,6 +83,12 @@ describe('the built bundle', () => {
     const { stdout } = await run(process.execPath, [distEntry, '--doctor'], {
       cwd: home,
       env: doctorEnv(home),
+    }).catch((err: { code?: unknown; stdout?: string }) => {
+      // A diagnostic can legitimately report an unusable host and exit 1.
+      if (err.code === 1 && /: unusable/.test(err.stdout ?? '')) {
+        return { stdout: err.stdout ?? '' };
+      }
+      throw err;
     });
     expect(stdout).toContain('embedded-mcp');
   });
@@ -83,21 +100,12 @@ describe('the built bundle', () => {
     onTestFinished(() =>
       fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
     );
-    const { stdout } = await run(process.execPath, [distEntry, '--doctor', '--json'], {
-      cwd: home,
-      env: { ...doctorEnv(home), EMBEDDED_MCP_LOG_LEVEL: 'debug' },
-    }).catch((err: { code?: unknown; signal?: unknown; stdout?: string; stderr?: string }) => {
-      throw new Error(
-        `doctor exited code=${String(err.code)} signal=${String(err.signal)}\nstderr=${err.stderr}\nstdout=${err.stdout}`,
-      );
+    // The helper accepts exit 1 only with a valid JSON unusable report. Any
+    // stray log on stdout breaks its parse, as it would the protocol stream.
+    const parsed = verifyDoctor(distEntry, home, {
+      ...doctorEnv(home),
+      EMBEDDED_MCP_LOG_LEVEL: 'debug',
     });
-    // Any stray log line on stdout would break this parse, which is the same
-    // failure mode that would break the protocol stream.
-    const parsed = JSON.parse(stdout) as {
-      server: { version: string };
-      reports: unknown[];
-      toolchains: { id: string; found: boolean }[];
-    };
     expect(parsed.server.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(Array.isArray(parsed.reports)).toBe(true);
     expect(parsed.toolchains.filter((tool) => tool.found)).toEqual([]);
@@ -126,11 +134,7 @@ describe('the built bundle', () => {
     await fs.copyFile(path.join(repoRoot, 'package.json'), path.join(isolated, 'package.json'));
 
     const isolatedEntry = path.join(isolated, 'dist', 'index.js');
-    const { stdout } = await run(process.execPath, [isolatedEntry, '--doctor', '--json'], {
-      cwd: isolated,
-      env: doctorEnv(isolated),
-    });
-    const doctor = JSON.parse(stdout) as { server: { version: string }; toolchains: unknown[] };
+    const doctor = verifyDoctor(isolatedEntry, isolated);
     expect(doctor.server.version).toMatch(/^\d+\.\d+\.\d+/);
 
     const transport = new StdioClientTransport({

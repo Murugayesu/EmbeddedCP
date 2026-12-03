@@ -14,7 +14,11 @@ const LIMITS = { maxFiles: 10, maxBytes: 1024 };
 
 describe('local tree snapshot', () => {
   it.skipIf(process.platform === 'win32')('preserves executable modes for a deploy', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-tree-modes-'));
+    // The production callers pass the real path returned by resolveInsideRoots.
+    // macOS exposes its temporary directory through /var -> /private/var.
+    const root = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-tree-modes-')),
+    );
     try {
       const source = path.join(root, 'program');
       await fs.mkdir(source);
@@ -36,8 +40,12 @@ describe('local tree snapshot', () => {
   });
 
   it('refuses a directory replaced with an outside link after scanning', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-tree-root-'));
-    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-tree-outside-'));
+    const root = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-tree-root-')),
+    );
+    const outside = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-tree-outside-')),
+    );
     try {
       const child = path.join(root, 'safe');
       await fs.mkdir(child);

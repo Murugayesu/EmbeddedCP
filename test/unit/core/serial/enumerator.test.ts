@@ -11,7 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { isEmbeddedError } from '../../../../src/core/errors.js';
+import { EmbeddedError, isEmbeddedError } from '../../../../src/core/errors.js';
 import { silentLogger } from '../../../../src/core/logging.js';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
 import type {
@@ -376,6 +376,78 @@ describe('safety with real hardware attached', () => {
 });
 
 describe('turning a diagnosis into an error', () => {
+  it('returns an incomplete result after one failed OS probe and retries on refresh', async () => {
+    let scans = 0;
+    const enumerator = new SerialPortEnumerator(silentLogger(), {
+      os: windows,
+      probe: {
+        kind: 'windows-pnp',
+        scan: async () => {
+          scans += 1;
+          throw new Error('PnP service unavailable');
+        },
+      },
+    });
+
+    await expect(enumerator.list()).resolves.toEqual([]);
+    expect(enumerator.probeIssue()).toContain('PnP service unavailable');
+    await expect(enumerator.usbDevices()).resolves.toEqual([]);
+    await expect(enumerator.devicesWithoutPorts()).resolves.toEqual([]);
+    expect(scans).toBe(1);
+
+    await expect(enumerator.list({ refresh: true })).resolves.toEqual([]);
+    expect(scans).toBe(2);
+  });
+
+  it('retries a failed probe after the short failure cache expires', async () => {
+    let now = 1_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      let scans = 0;
+      const enumerator = new SerialPortEnumerator(silentLogger(), {
+        os: windows,
+        probe: {
+          kind: 'windows-pnp',
+          scan: async () => {
+            scans += 1;
+            throw new Error('PnP service unavailable');
+          },
+        },
+      });
+      await enumerator.list();
+      now += 2_999;
+      await enumerator.usbDevices();
+      expect(scans).toBe(1);
+      now += 1;
+      await enumerator.usbDevices();
+      expect(scans).toBe(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('never caches a cancelled probe as an OS failure', async () => {
+    let scans = 0;
+    const enumerator = new SerialPortEnumerator(silentLogger(), {
+      os: windows,
+      probe: {
+        kind: 'windows-pnp',
+        scan: async () => {
+          scans += 1;
+          throw new EmbeddedError('CANCELLED', 'Probe cancelled.');
+        },
+      },
+    });
+    await expect(enumerator.list()).rejects.toSatisfy((err: unknown) =>
+      isEmbeddedError(err, 'CANCELLED'),
+    );
+    expect(enumerator.probeIssue()).toBeUndefined();
+    await expect(enumerator.list()).rejects.toSatisfy((err: unknown) =>
+      isEmbeddedError(err, 'CANCELLED'),
+    );
+    expect(scans).toBe(2);
+  });
+
   it('produces a DRIVER_MISSING error that names the driver and links to it', async () => {
     const { enumerator } = await windowsEnumerator('pnp-ch340-no-driver.json');
     const [device] = await enumerator.devicesWithoutPorts();

@@ -73,7 +73,12 @@ function boardList(entries: Array<{ address: string; protocol?: string; fqbn?: s
 async function builtFor(fqbn: string): Promise<string> {
   const dir = path.join(root, `build-${fqbn.replace(/[:=,]/g, '_')}`);
   const envelope = await fakeBuild(dir, sketch, { fqbn });
-  for (const ext of ['.bin', '.uf2']) await fs.writeFile(path.join(dir, `Blink.ino${ext}`), ext);
+  const builtAt = new Date(Date.now() + 1_000);
+  for (const ext of ['.bin', '.uf2']) {
+    const binary = path.join(dir, `Blink.ino${ext}`);
+    await fs.writeFile(binary, ext);
+    await fs.utimes(binary, builtAt, builtAt);
+  }
   return envelope;
 }
 

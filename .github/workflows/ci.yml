@@ -119,9 +119,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # The doctor must run and exit cleanly even with no toolchain installed.
+      # Validate the JSON contract. Linux ARM runners expose inaccessible onboard
+      # ttyAMA ports, which correctly make the doctor exit 1; the verifier permits
+      # only that explicit host diagnostic, not a server or toolchain failure.
       - name: Doctor runs without a toolchain present
-        run: node dist/index.js --doctor --json
+        run: node scripts/verify-doctor-ci.mjs
       - name: MCP protocol smoke test
         run: npx vitest run --project mcp
 
@@ -229,7 +231,7 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install arduino:avr
       - name: Doctor finds arduino-cli
-        run: node dist/index.js --doctor --json
+        run: node scripts/verify-doctor-ci.mjs --require-arduino
       # Compiles Blink and CompileError for real and dry-runs an upload. Locally
       # the suite skips without a toolchain; here the toolchain was just
       # installed, so a skip would hide a broken install and is made a failure.

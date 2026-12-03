@@ -196,7 +196,11 @@ describe('the main .ino rule', () => {
   it('refuses a main file that differs from the folder name only by case', async () => {
     const { dir, name } = freshSketch('Case');
     const err = await errorOf(
-      planSketchWrite(dir, [{ name: `${name.toLowerCase()}.ino`, content: '' }], opts()),
+      planSketchWrite(
+        dir,
+        [{ name: `${name.toLowerCase()}.ino`, content: '' }],
+        opts({ caseInsensitive: true }),
+      ),
     );
     expect(err.message).toContain('only by case');
   });

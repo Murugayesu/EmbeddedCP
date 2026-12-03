@@ -121,23 +121,6 @@ function clearOwner(): void {
   write('.github/RELEASING.md', releasing);
 }
 
-beforeEach(() => {
-  tree = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-set-owner-'));
-  for (const item of COPIED) {
-    fs.cpSync(path.join(repoRoot, item), path.join(tree, item), { recursive: true });
-  }
-  clearOwner();
-  git('init', '-q');
-  git('add', '-A');
-  // Windows has no execute bit to copy, and preflight checks the recorded mode.
-  git('update-index', '--chmod=+x', 'bin/embedded-mcp.js');
-  git('commit', '-q', '--no-gpg-sign', '-m', 'fixture');
-});
-
-afterEach(() => {
-  fs.rmSync(tree, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
-});
-
 describe('which owners are accepted', () => {
   it.each(['a', 'acme', 'Acme-Tools', 'a1-b2-c3', 'x'.repeat(39)])('accepts %s', (owner) => {
     expect(ownerProblem(owner)).toBeUndefined();
@@ -211,6 +194,23 @@ describe('filling a document', () => {
 });
 
 describe('running it', () => {
+  beforeEach(() => {
+    tree = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-set-owner-'));
+    for (const item of COPIED) {
+      fs.cpSync(path.join(repoRoot, item), path.join(tree, item), { recursive: true });
+    }
+    clearOwner();
+    git('init', '-q');
+    git('add', '-A');
+    // Windows has no execute bit to copy, and preflight checks the recorded mode.
+    git('update-index', '--chmod=+x', 'bin/embedded-mcp.js');
+    git('commit', '-q', '--no-gpg-sign', '-m', 'fixture');
+  });
+
+  afterEach(() => {
+    fs.rmSync(tree, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+  });
+
   it('fills every field RELEASING.md lists, with the values it lists', () => {
     const result = setOwner('acme');
     expect(result.out).toContain('Set the owner to acme');
