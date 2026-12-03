@@ -84,7 +84,6 @@ export async function loadConfig(os: OsInfo, cli: CliOverrides = {}): Promise<Lo
   const envToolPaths: Record<string, string> = {};
   const toolPathEnv: Array<[string, string]> = [
     ['arduino-cli', 'ARDUINO_CLI_PATH'],
-    ['idf.py', 'IDF_PATH'],
     ['esptool', 'ESPTOOL_PATH'],
     ['openocd', 'OPENOCD_PATH'],
     ['stm32-programmer-cli', 'STM32_PROGRAMMER_CLI_PATH'],

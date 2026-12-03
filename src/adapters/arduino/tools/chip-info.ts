@@ -509,7 +509,14 @@ async function loadStockBootloader(
     return undefined;
   }
   try {
-    const text = await fs.readFile(file, 'utf8');
+    const [realDir, realFile] = await Promise.all([fs.realpath(dir), fs.realpath(file)]);
+    if (!isInside(realFile, realDir) || path.extname(realFile).toLowerCase() !== '.hex') {
+      notes.push(
+        `The stock bootloader ${plan.bootloaderFile} is not a .hex file under ${dir}; not compared.`,
+      );
+      return undefined;
+    }
+    const text = await fs.readFile(realFile, 'utf8');
     return { file: plan.bootloaderFile, hex: parseIntelHex(text, plan.bootloaderFile) };
   } catch (err) {
     notes.push(

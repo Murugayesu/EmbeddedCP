@@ -59,9 +59,8 @@ function runBinLink(project, cwd) {
   const link = path.join(project, 'node_modules', '.bin', 'embedded-mcp');
   const windows = process.platform === 'win32';
   const result = windows
-    ? // Explicit .\ because NoDefaultCurrentDirectoryInExePath stops cmd searching here.
-      spawnSync('cmd.exe', ['/d', '/c', '.\\embedded-mcp.cmd', '--version'], {
-        cwd: path.dirname(link),
+    ? spawnSync('cmd.exe', ['/d', '/c', `${link}.cmd`, '--version'], {
+        cwd,
         encoding: 'utf8',
         windowsHide: true,
       })
@@ -100,7 +99,13 @@ async function verify(project, elsewhere) {
 
 async function main() {
   const flag = process.argv.indexOf('--tarball');
-  const given = flag === -1 ? undefined : process.argv.slice(flag + 1);
+  const given = [];
+  if (flag !== -1) {
+    for (const arg of process.argv.slice(flag + 1)) {
+      if (arg.startsWith('--')) break;
+      given.push(arg);
+    }
+  }
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-mcp-smoke-'));
   const project = path.join(work, 'project');
   const elsewhere = path.join(work, 'elsewhere');
@@ -108,7 +113,7 @@ async function main() {
   fs.mkdirSync(elsewhere);
 
   try {
-    const tarball = given ? checkTarball(findTarball(given)) : pack(work);
+    const tarball = flag !== -1 ? checkTarball(findTarball(given)) : pack(work);
     fs.writeFileSync(
       path.join(project, 'package.json'),
       JSON.stringify({ name: 'smoke', version: '0.0.0', private: true }),

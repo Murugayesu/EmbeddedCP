@@ -259,6 +259,32 @@ describe('caching the captured environment', () => {
     expect(again.pathEntries).toContain('C:\\Espressif\\tools\\cmake\\3.30.2\\bin');
   });
 
+  it.each([
+    { sourceMtimeMs: 1_000, pathEntries: ['C:\\bin'], vars: null },
+    { sourceMtimeMs: 1_000, pathEntries: ['C:\\bin'], vars: ['not-an-object'] },
+    { sourceMtimeMs: 1_000, pathEntries: ['C:\\bin'], vars: { IDF_PATH: 123 } },
+  ])('ignores a disk cache entry with invalid vars (%o) and recaptures', async (corrupt) => {
+    const files = new MemoryFs(null);
+    const runner = new FakeProcessRunner()
+      .on('python.exe')
+      .reply({ stdout: idfFixture('idf-tools-export-eim-parent-root.stdout.txt') });
+    const options = {
+      os: win,
+      files,
+      install: install(files, false),
+      cacheDir: 'C:\\cache',
+      exporter: { runner, python: markResolved('C:\\py\\python.exe'), logger: silentLogger() },
+    };
+    await new EnvCache().capture(options);
+    const cacheFile = files.writes[0];
+    if (!cacheFile) throw new Error('expected disk cache write');
+    files.set(cacheFile, JSON.stringify(corrupt));
+
+    const recaptured = await new EnvCache().capture(options);
+    expect(runner.calls).toHaveLength(2);
+    expect(recaptured.vars.IDF_TOOLS_PATH).toBe('C:\\Espressif\\tools');
+  });
+
   it('reports a failed export with its stderr instead of an empty environment', async () => {
     const files = new MemoryFs(null);
     const runner = new FakeProcessRunner()

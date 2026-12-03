@@ -5,7 +5,7 @@
  * moment: mid-line, mid-character, and mid-session.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { silentLogger } from '../../../../src/core/logging.js';
 import { FakeSerialBackend } from '../../../../src/core/serial/backends/fake.js';
 import { SerialSession } from '../../../../src/core/serial/session.js';
@@ -197,6 +197,70 @@ describe('suspend and resume', () => {
 
     await expect(session.resume()).rejects.toMatchObject({ code: 'PORT_OPEN_FAILED' });
     expect(session.currentState).toBe('error');
+  });
+
+  it('aborts and keeps state closed when close() runs while resume() is sleeping', async () => {
+    const backend = new FakeSerialBackend();
+    let releaseSleep: (() => void) | undefined;
+    const session = new SerialSession({
+      id: 'session-1',
+      port: '/dev/cu.usbmodem1101',
+      options: { baud: 115_200 },
+      backend,
+      logger: silentLogger(),
+      sleep: () =>
+        new Promise<void>((resolve) => {
+          releaseSleep = resolve;
+        }),
+    });
+    await session.start();
+    await session.suspend();
+    backend.failOpens(1, 'ENOENT');
+
+    const resuming = session.resume();
+    await vi.waitFor(() => expect(releaseSleep).toBeDefined());
+    const attemptsBeforeClose = backend.attempts.length;
+
+    await session.close();
+    releaseSleep?.();
+    await resuming;
+
+    expect(session.currentState).toBe('closed');
+    expect(backend.attempts.length).toBe(attemptsBeforeClose);
+  });
+
+  it('closes the newly opened connection and keeps state closed when close() runs mid-connect', async () => {
+    const inner = new FakeSerialBackend();
+    let gateOpen: (() => void) | undefined;
+    const backend: typeof inner = Object.create(inner);
+    backend.open = async (port, options) => {
+      if (gateOpen === undefined && inner.attempts.length >= 1) {
+        await new Promise<void>((resolve) => {
+          gateOpen = resolve;
+        });
+      }
+      return inner.open(port, options);
+    };
+
+    const session = new SerialSession({
+      id: 'session-1',
+      port: '/dev/cu.usbmodem1101',
+      options: { baud: 115_200 },
+      backend,
+      logger: silentLogger(),
+    });
+    await session.start();
+    await session.suspend();
+
+    const resuming = session.resume();
+    await vi.waitFor(() => expect(gateOpen).toBeDefined());
+
+    await session.close();
+    gateOpen?.();
+    await resuming;
+
+    expect(session.currentState).toBe('closed');
+    expect(inner.latest().isOpen).toBe(false);
   });
 });
 

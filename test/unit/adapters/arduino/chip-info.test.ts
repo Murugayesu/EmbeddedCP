@@ -753,6 +753,45 @@ describe('arduino_chip_info', () => {
     expect(((envelope.data?.notes ?? []) as string[]).join('\n')).toMatch(/not a \.hex file under/);
   });
 
+  it('refuses a stock bootloader reached through a symlink outside bootloaders', async (ctx) => {
+    const raw = JSON.parse(boardDetailsFor(world, 'arduino-cli-board-details-uno.json')) as {
+      build_properties: string[];
+    };
+    const platformProp = raw.build_properties.find((e) => e.startsWith('runtime.platform.path='));
+    const platformPath = platformProp?.slice('runtime.platform.path='.length) ?? '';
+    const outside = path.join(world.root, 'outside-bootloaders');
+    await fs.mkdir(outside, { recursive: true });
+    const secret = path.join(outside, 'secret.hex');
+    await fs.writeFile(secret, ':00000001FF\n');
+    const link = path.join(platformPath, 'bootloaders', 'secret.hex');
+    await fs.mkdir(path.dirname(link), { recursive: true });
+    await fs.rm(link, { force: true });
+    try {
+      await fs.symlink(secret, link, 'file');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EPERM') {
+        ctx.skip('This host cannot create file symlinks without extra rights.');
+      }
+      throw err;
+    }
+    raw.build_properties = raw.build_properties.map((e) =>
+      e.startsWith('bootloader.file=') ? 'bootloader.file=secret.hex' : e,
+    );
+    try {
+      const h = createChipHarness(world, {
+        boardDetails: { stdout: JSON.stringify(raw) },
+        flashHex: toIntelHex(unoFlash()),
+      });
+      const { envelope } = await callChipInfo(h, { port: 'COM22' });
+      expect(envelope.data?.flash?.bootloader.status).toBe('not-compared');
+      expect(((envelope.data?.notes ?? []) as string[]).join('\n')).toMatch(
+        /not a \.hex file under/,
+      );
+    } finally {
+      await fs.rm(link, { force: true });
+    }
+  });
+
   it('reads an empty flash, which avrdude writes as a file with no data', async () => {
     const h = createChipHarness(world, { flashHex: ':00000001FF\n' });
     const { envelope, summary } = await callChipInfo(h, { port: 'COM22' });

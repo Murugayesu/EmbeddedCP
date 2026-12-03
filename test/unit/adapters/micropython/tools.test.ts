@@ -344,19 +344,22 @@ describe('mpy_put to a CircuitPython drive', () => {
     const copies: string[] = [];
     const h = createHarness({
       projectRoots: [root],
-      drive: driveOptions({
-        readFile: async (file) => {
-          if (file.startsWith(volume)) return fixture('boot_out-circuitpython.handwritten.txt');
-          throw new Error('missing');
+      drive: driveOptions(
+        {
+          readFile: async (file) => {
+            if (file.startsWith(volume)) return fixture('boot_out-circuitpython.handwritten.txt');
+            throw new Error('missing');
+          },
+          stat: async (file) => ({ isDirectory: () => file === volume }),
+          mkdir: async () => undefined,
+          copyFile: async (from, to) => {
+            await onCopy?.(from, to);
+            copies.push(to);
+          },
+          flush: async () => undefined,
         },
-        stat: async (file) => ({ isDirectory: () => file === volume }),
-        mkdir: async () => undefined,
-        copyFile: async (from, to) => {
-          await onCopy?.(from, to);
-          copies.push(to);
-        },
-        flush: async () => undefined,
-      }),
+        5_000,
+      ),
     });
     return { h, volume, copies };
   }
@@ -385,6 +388,7 @@ describe('mpy_put to a CircuitPython drive', () => {
       captured = await fs.readFile(from, 'utf8');
     });
     const { envelope } = await call(h, 'mpy_put', { source: original, drive: volume });
+    expect(envelope.ok).toBe(true);
     expect(envelope.data?.executed).toBe(true);
     expect(captured).toBe('before\n');
     await expect(fs.stat(staged)).rejects.toMatchObject({ code: 'ENOENT' });

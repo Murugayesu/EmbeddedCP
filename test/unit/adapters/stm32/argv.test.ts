@@ -190,10 +190,10 @@ describe('headlessBuildArgv', () => {
   it('escapes the project name, which the builder reads as a regular expression', () => {
     const argv = headlessBuildArgv({
       workspace: 'w',
-      projectName: 'app.v1+(test)',
+      projectName: 'app.v1+(test)/sub',
       configuration: 'Debug',
       clean: false,
     });
-    expect(argv.at(-1)).toBe('app\\.v1\\+\\(test\\)/Debug');
+    expect(argv.at(-1)).toBe('app\\.v1\\+\\(test\\)\\/sub/Debug');
   });
 });

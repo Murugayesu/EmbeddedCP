@@ -278,6 +278,32 @@ describe('esp_decode_backtrace', () => {
     expect(envelope.error?.code).toBe('ARTIFACT_INVALID');
   });
 
+  it('does not follow a symlinked ELF path out of the build directory', async (ctx) => {
+    const outside = path.join(world.root, 'outside-elf-dir');
+    await fs.mkdir(outside, { recursive: true });
+    const secret = path.join(outside, 'secret.elf');
+    await fs.writeFile(secret, elfBytes(94));
+    const link = path.join(world.build, 'secret.elf');
+    await fs.rm(link, { force: true });
+    try {
+      await fs.symlink(secret, link, 'file');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EPERM') {
+        ctx.skip('This host cannot create file symlinks without extra rights.');
+      }
+      throw err;
+    }
+    await fs.writeFile(
+      path.join(world.build, 'project_description.json'),
+      JSON.stringify({ app_elf: 'secret.elf' }),
+    );
+    const { envelope } = await call(harness(), 'esp_decode_backtrace', {
+      text: xtensaPanic,
+      project: world.project,
+    });
+    expect(envelope.error?.code).toBe('ARTIFACT_INVALID');
+  });
+
   it('needs exactly one of project and elf', async () => {
     const { envelope } = await call(harness(), 'esp_decode_backtrace', { text: xtensaPanic });
     expect(envelope.error?.code).toBe('INVALID_ARGUMENT');

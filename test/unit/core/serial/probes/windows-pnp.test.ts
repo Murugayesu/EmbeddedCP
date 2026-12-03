@@ -295,7 +295,10 @@ describe('invoking PowerShell', () => {
     // then reparses it. Single quotes throughout means neither can mangle it.
     expect(PNP_QUERY_SCRIPT).not.toContain('"');
     expect(PNP_QUERY_SCRIPT).toContain('Win32_PnPEntity');
-    expect(PNP_QUERY_SCRIPT).toContain("'USB\\VID_*'");
+    expect(PNP_QUERY_SCRIPT).toContain("-Filter 'DeviceID LIKE ''USB\\\\VID_%'''");
+    expect(PNP_QUERY_SCRIPT).toContain(
+      '-Property Name,DeviceID,PNPClass,Status,ConfigManagerErrorCode,Service,Manufacturer',
+    );
     expect(PNP_QUERY_SCRIPT).toContain('ConfigManagerErrorCode');
     expect(PNP_QUERY_SCRIPT).toContain('-Compress');
     expect(powershellArgs()[5]).toBe(PNP_QUERY_SCRIPT);
@@ -318,5 +321,57 @@ describe('invoking PowerShell', () => {
         isEmbeddedError(err, 'TOOL_FAILED') &&
         (err.remediation ?? []).some((line) => line.includes('Device Manager')),
     );
+  });
+
+  it('coalesces concurrent scans into one PowerShell run and aborts only when all callers cancel', async () => {
+    const stdout = await load('pnp-empty.json');
+    let calls = 0;
+    let runnerSignal: AbortSignal | undefined;
+    let resolveRun: ((value: { code: number; stdout: string; stderr: string }) => void) | undefined;
+    const runner = {
+      run: async (_cmd: unknown, _args: unknown, opts?: { signal?: AbortSignal }) => {
+        calls += 1;
+        runnerSignal = opts?.signal;
+        const result = await new Promise<{ code: number; stdout: string; stderr: string }>(
+          (resolve) => {
+            resolveRun = resolve;
+          },
+        );
+        return {
+          ...result,
+          signal: null,
+          truncated: false,
+          durationMs: 1,
+          timedOut: false,
+          cancelled: false,
+          command: 'powershell.exe',
+          args: [],
+          display: 'powershell.exe',
+        };
+      },
+    } as unknown as FakeProcessRunner;
+
+    const probe = new WindowsPnpProbe({ os: windows, runner, logger: silentLogger() });
+    const c1 = new AbortController();
+    const c2 = new AbortController();
+    const p1 = probe.scan({ signal: c1.signal });
+    const p2 = probe.scan({ signal: c2.signal });
+
+    expect(calls).toBe(1);
+    c1.abort();
+    await expect(p1).rejects.toSatisfy((err: unknown) => isEmbeddedError(err, 'CANCELLED'));
+    // One active caller remains, so the shared probe must not abort yet.
+    expect(runnerSignal?.aborted).toBe(false);
+
+    resolveRun?.({ code: 0, stdout, stderr: '' });
+    await expect(p2).resolves.toMatchObject({ kind: 'windows-pnp', devices: [], ports: [] });
+
+    // When the sole caller cancels, the underlying runner signal is aborted immediately.
+    const c3 = new AbortController();
+    const p3 = probe.scan({ refresh: true, signal: c3.signal });
+    expect(calls).toBe(2);
+    c3.abort();
+    expect(runnerSignal?.aborted).toBe(true);
+    await expect(p3).rejects.toSatisfy((err: unknown) => isEmbeddedError(err, 'CANCELLED'));
   });
 });

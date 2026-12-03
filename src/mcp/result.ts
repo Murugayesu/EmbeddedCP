@@ -77,24 +77,125 @@ function fitResult(
     ...(isError ? { isError: true } : {}),
   });
 
-  if (wireBytes(make('', true)) > maxChars) return undefined;
-  const full = make(summary, payload.truncated === true);
-  if (wireBytes(full) <= maxChars) return full;
+  const emptyBytes = wireBytes(make('', true));
+  if (emptyBytes > maxChars) return undefined;
+  if (summary.length <= maxChars) {
+    const full = make(summary, payload.truncated === true);
+    if (wireBytes(full) <= maxChars) return full;
+  }
 
   let low = 0;
   let high = Math.min(summary.length, maxChars);
-  let best = make('', true);
+  let bestText = '';
   while (low <= high) {
     const middle = Math.floor((low + high) / 2);
-    const candidate = make(capText(summary, middle).text, true);
-    if (wireBytes(candidate) <= maxChars) {
-      best = candidate;
+    const candidateText = capText(summary, middle).text;
+    // `make` places `text` as a JSON string in `content[0].text` and `truncated: true`
+    // is already included in `emptyBytes`, where `""` contributes 2 bytes.
+    const candidateBytes =
+      emptyBytes - 2 + Buffer.byteLength(JSON.stringify(candidateText), 'utf8');
+    if (candidateBytes <= maxChars) {
+      bestText = candidateText;
       low = middle + 1;
     } else {
       high = middle - 1;
     }
   }
-  return best;
+  return make(bestText, true);
+}
+
+const MAX_BOUND_DEPTH = 64;
+
+/**
+ * Fast lower-bound check for whether `data` alone exceeds `maxChars` UTF-8 bytes
+ * when serialized as JSON. Returns `false` conservatively on cycles, deep
+ * nesting, `toJSON` hooks, or non-plain objects so callers fall back to exact
+ * serialization.
+ */
+function exceedsWireBound(data: unknown, maxChars: number): boolean {
+  let acc = 0;
+  const seen = new WeakSet<object>();
+
+  const walk = (val: unknown, depth: number): boolean => {
+    if (val === null) {
+      acc += 4;
+      return acc > maxChars;
+    }
+    switch (typeof val) {
+      case 'string':
+        acc += val.length + 2;
+        return acc > maxChars;
+      case 'number':
+        acc += 1;
+        return acc > maxChars;
+      case 'boolean':
+        acc += 4;
+        return acc > maxChars;
+      case 'object':
+        break;
+      default:
+        return false;
+    }
+
+    if (depth >= MAX_BOUND_DEPTH || seen.has(val)) return false;
+    if (typeof (val as { toJSON?: unknown }).toJSON === 'function') return false;
+
+    if (Array.isArray(val)) {
+      acc += 2;
+      if (acc > maxChars) return true;
+      if (val.length === 0) return false;
+      seen.add(val);
+      for (let i = 0; i < val.length; i++) {
+        if (i > 0) acc += 1;
+        if (walk(val[i], depth + 1)) {
+          seen.delete(val);
+          return true;
+        }
+      }
+      seen.delete(val);
+      return acc > maxChars;
+    }
+
+    const proto = Object.getPrototypeOf(val);
+    if (proto !== Object.prototype && proto !== null) return false;
+
+    acc += 2;
+    if (acc > maxChars) return true;
+    seen.add(val);
+    const keys = Object.keys(val);
+    let emitted = 0;
+    const record = val as Record<string, unknown>;
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (key === undefined) continue;
+      const propVal = record[key];
+      const t = typeof propVal;
+      if (t === 'undefined' || t === 'function' || t === 'symbol') continue;
+      if (
+        t === 'object' &&
+        propVal !== null &&
+        typeof (propVal as { toJSON?: unknown }).toJSON === 'function'
+      ) {
+        seen.delete(val);
+        return false;
+      }
+      if (emitted > 0) acc += 1;
+      emitted++;
+      acc += key.length + 3;
+      if (acc > maxChars) {
+        seen.delete(val);
+        return true;
+      }
+      if (walk(propVal, depth + 1)) {
+        seen.delete(val);
+        return true;
+      }
+    }
+    seen.delete(val);
+    return acc > maxChars;
+  };
+
+  return walk(data, 0);
 }
 
 export function okResult<T>(
@@ -106,8 +207,10 @@ export function okResult<T>(
   if (options.warnings && options.warnings.length > 0) payload.warnings = options.warnings;
   if (options.logResource) payload.logResource = options.logResource;
 
-  const full = fitResult(summary, payload, options.maxChars, false);
-  if (full) return full;
+  if (!exceedsWireBound(data, options.maxChars)) {
+    const full = fitResult(summary, payload, options.maxChars, false);
+    if (full) return full;
+  }
 
   // Omitting an oversized data object is safer than returning a plausible but
   // incomplete object whose missing fields a client could mistake for absence.
@@ -128,8 +231,12 @@ function renderError(error: StructuredError): string {
 }
 
 export function errorResult(error: StructuredError, maxChars: number): CallToolResultShape {
-  const full = fitResult(renderError(error), { ok: false, error }, maxChars, true);
-  if (full) return full;
+  const minErrorBytes =
+    error.message.length + (error.stderrTail?.length ?? 0) + (error.hint?.length ?? 0);
+  if (minErrorBytes <= maxChars) {
+    const full = fitResult(renderError(error), { ok: false, error }, maxChars, true);
+    if (full) return full;
+  }
 
   const compact: StructuredError = {
     code: error.code,

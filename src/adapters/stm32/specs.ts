@@ -119,12 +119,18 @@ function programmerVersioned(os: OsInfo): VersionedLocation[] {
   }
   // [R] The app bundle has one `plugins` directory and no versioned parent. The
   // plugin names are inferred from the Windows and Linux pattern, not seen.
-  return ['macos64_', 'macosaarch64_'].map((tag) => ({
-    root: '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
-    prefix: `com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.${tag}`,
-    subdir: ['tools', 'bin'],
-    binaryNames: [CLI_NAME],
-  }));
+  const roots = [
+    '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+    os.path.join(os.homeDir, 'Applications', 'STM32CubeIDE.app', 'Contents', 'Eclipse', 'plugins'),
+  ];
+  return roots.flatMap((root) =>
+    ['macos64_', 'macosaarch64_'].map((tag) => ({
+      root,
+      prefix: `com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.${tag}`,
+      subdir: ['tools', 'bin'],
+      binaryNames: [CLI_NAME],
+    })),
+  );
 }
 
 export const STM32_PROGRAMMER_CLI: ToolSpec = {
@@ -150,7 +156,17 @@ export function parseProgrammerVersion(stdout: string, stderr = ''): string | un
 function cubeIdeCandidates(os: OsInfo): string[] {
   if (os.platform === 'darwin') {
     // [R] ST's headless-build instructions for macOS name this binary.
-    return ['/Applications/STM32CubeIDE.app/Contents/Eclipse/stm32cubeide'];
+    return [
+      '/Applications/STM32CubeIDE.app/Contents/Eclipse/stm32cubeide',
+      os.path.join(
+        os.homeDir,
+        'Applications',
+        'STM32CubeIDE.app',
+        'Contents',
+        'Eclipse',
+        'stm32cubeide',
+      ),
+    ];
   }
   return [];
 }

@@ -126,26 +126,31 @@ export class NativeSerialBackend implements SerialBackend {
     const opened = await new Promise<Error | null>((resolve) => native.open(resolve));
     if (opened) throw await this.describeOpenFailure(opened, port, os);
 
-    if (options.dtr !== undefined || options.rts !== undefined) {
-      // serialport fills a line left out of set() with "asserted", so both are always
-      // given here. dtr:false asks for no auto-reset, and on the two-transistor circuit
-      // of most ESP32 boards that needs RTS low too: DTR low with RTS high holds EN low,
-      // which kept the chip in reset for the whole session while the result said no
-      // reset was likely. A line the caller names is used as given.
-      // [R] Whether a POSIX tty open raises DTR before this runs, which would still
-      // reset an UNO, has not been checked on hardware.
-      await setSignals(native, {
-        dtr: options.dtr ?? true,
-        rts: options.rts ?? options.dtr !== false,
-      });
-    }
+    try {
+      if (options.dtr !== undefined || options.rts !== undefined) {
+        // serialport fills a line left out of set() with "asserted", so both are always
+        // given here. dtr:false asks for no auto-reset, and on the two-transistor circuit
+        // of most ESP32 boards that needs RTS low too: DTR low with RTS high holds EN low,
+        // which kept the chip in reset for the whole session while the result said no
+        // reset was likely. A line the caller names is used as given.
+        // [R] Whether a POSIX tty open raises DTR before this runs, which would still
+        // reset an UNO, has not been checked on hardware.
+        await setSignals(native, {
+          dtr: options.dtr ?? true,
+          rts: options.rts ?? options.dtr !== false,
+        });
+      }
 
-    // The OS keeps receiving while nobody reads, so a board that was printing
-    // before this open has its old output queued here, and opening usually
-    // resets the board too. Without this the session starts with stale lines,
-    // one of them spliced into the fresh boot banner, which a model reads as
-    // current data. A session therefore starts with what arrives after it.
-    await discardPending(native, port);
+      // The OS keeps receiving while nobody reads, so a board that was printing
+      // before this open has its old output queued here, and opening usually
+      // resets the board too. Without this the session starts with stale lines,
+      // one of them spliced into the fresh boot banner, which a model reads as
+      // current data. A session therefore starts with what arrives after it.
+      await discardPending(native, port);
+    } catch (err) {
+      await closeQuietly(native);
+      throw err;
+    }
 
     return new NativeConnection(port, native);
   }
@@ -223,6 +228,17 @@ class NativeConnection implements SerialConnection {
     await new Promise<void>((resolve, reject) => {
       this.native.close((err) => (err ? reject(err) : resolve()));
     });
+  }
+}
+
+async function closeQuietly(native: NativePort): Promise<void> {
+  if (!native.isOpen) return;
+  try {
+    await new Promise<void>((resolve) => {
+      native.close(() => resolve());
+    });
+  } catch {
+    // Best-effort cleanup so the original post-open setup error surfaces.
   }
 }
 

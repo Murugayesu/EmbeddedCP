@@ -26,7 +26,7 @@
 import fs from 'node:fs/promises';
 import { EmbeddedError } from '../../core/errors.js';
 import type { OsInfo } from '../../core/os/platform.js';
-import { assertPort } from './argv.js';
+import { assertBoardId, assertPort } from './argv.js';
 import type { PioEnvironment, ProjectConfig } from './config.js';
 import { coreDirs } from './specs.js';
 
@@ -74,7 +74,8 @@ export async function readBoardManifest(
   os: OsInfo,
   options: { project?: string; coreDir?: string; platform?: string; board: string },
 ): Promise<BoardManifest | undefined> {
-  const file = `${options.board}.json`;
+  const board = assertBoardId(options.board);
+  const file = `${board}.json`;
   const places: string[] = [];
   if (options.project) places.push(os.path.join(options.project, 'boards', file));
   const folder = options.platform ? platformFolder(options.platform) : undefined;

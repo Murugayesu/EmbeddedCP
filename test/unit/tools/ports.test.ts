@@ -107,4 +107,29 @@ describe('port_list with hardware that has no serial port', () => {
 
     expect(result.structuredContent?.data?.noSerialPort).toBeUndefined();
   });
+
+  it('reports OS probe fallback accurately when native backend is unavailable and no ports are found', async () => {
+    const fake = createFakeServer();
+    const reg = createRegistrar({
+      server: fake.server,
+      config: ConfigSchema.parse({}),
+      logger: silentLogger(),
+    });
+    const enumerator = {
+      list: async () => [],
+      backendStatus: async () => ({ native: 'unavailable', detail: 'missing prebuild' }),
+      usbDevices: async () => [],
+      devicesWithoutPorts: async () => [],
+      emptyListHint: async () => undefined,
+    } as unknown as SerialPortEnumerator;
+    registerPortTools(reg, { enumerator });
+    const tool = fake.tools.get('port_list');
+    if (!tool) throw new Error('port_list was not registered');
+    const result = (await tool.call({})) as Result & {
+      structuredContent?: { data?: { hint?: string } };
+    };
+    const hint = result.structuredContent?.data?.hint ?? '';
+    expect(hint).toContain('OS probe found no ports');
+    expect(hint).not.toContain('no ports can be listed');
+  });
 });

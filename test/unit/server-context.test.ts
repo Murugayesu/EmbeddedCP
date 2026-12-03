@@ -28,4 +28,25 @@ describe('createContext runner injection', () => {
       await ctx.shutdown();
     }
   });
+
+  it('passes the injected os to the serial enumerator', async () => {
+    const os = buildOsInfo('linux', { env: { WSL_DISTRO_NAME: 'Ubuntu' } });
+    const runner = Object.assign(new FakeProcessRunner(), {
+      spawnLongLived: () => {
+        throw new Error('No process should be started by this test.');
+      },
+    });
+    const ctx = createContext({
+      os,
+      config: ConfigSchema.parse({ adapters: [] }),
+      logger: silentLogger(),
+      version: 'test',
+      runner,
+    });
+    try {
+      expect(await ctx.enumerator.emptyListHint()).toContain('usbipd');
+    } finally {
+      await ctx.shutdown();
+    }
+  });
 });

@@ -163,8 +163,11 @@ function git(args) {
 
 function trackedDocuments() {
   const listed = git(['ls-files', '--', '*.md']);
+  if (listed.status !== 0) {
+    throw new Error(`git ls-files failed: ${listed.stderr || listed.error || listed.status}`);
+  }
   return listed.stdout
-    .split('\n')
+    .split(/\r?\n/)
     .filter((file) => file && !HISTORICAL_DOCS.has(file) && !file.startsWith('test/'));
 }
 
@@ -187,7 +190,7 @@ function leftoverLines(changes) {
   const found = [];
   for (const file of trackedDocuments()) {
     const text = written.get(file) ?? fs.readFileSync(path.join(root, file), 'utf8');
-    text.split('\n').forEach((line, index) => {
+    text.split(/\r?\n/).forEach((line, index) => {
       if (line.includes(OWNER_PLACEHOLDER)) found.push(`${file}:${index + 1}: ${line.trim()}`);
     });
   }

@@ -7,11 +7,12 @@ you already have, and it installs none of them itself.
 ## Verification status
 
 **Read this before you rely on anything below. Most of this project has never touched
-real hardware.**
+real hardware, and the current December 2026 release-candidate validation is software-only
+with no physical boards attached (see [docs/release-readiness-2026-12-02.md](docs/release-readiness-2026-12-02.md)).**
 
 | Level | What it covers |
 | --- | --- |
-| **Proven on real hardware** | Three boards. On Windows: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. On macOS: an Arduino UNO R3 through `arduino_upload` and `pio_upload`, and a Seeed XIAO ESP32-C3 through `arduino_upload`, `pio_upload`, `esp_flash`, `esp_erase_flash`, `esp_chip_info` and the `mpy_*` tools on MicroPython. Each was tested with serial read and write, and with an upload while a monitor was open; two boards were driven at once. Nothing else. |
+| **Historical hardware runs (Oct/Nov 2026)** | Three boards, prior to the December 2026 remediation (not re-run on the current candidate). On Windows: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. On macOS (1 Nov 2026): an Arduino UNO R3 through `arduino_upload` and `pio_upload`, and a Seeed XIAO ESP32-C3 through `arduino_upload`, `pio_upload`, `esp_flash`, `esp_erase_flash`, `esp_chip_info` and the `mpy_*` tools on MicroPython. Each was tested with serial read and write, and with an upload while a monitor was open; two boards were driven at once. Nothing else. |
 | **Compiled for real, nothing flashed** | A real toolchain built for named targets on Windows: AVR, megaAVR, Renesas, SAMD, ESP8266, ESP32 through ESP32-P4, STM32F1, STM32F4, RP2040, RP2350 and Teensy. This is the list in `src/core/boards/support.ts`, and it means those targets, not every board in the family. |
 | **Never run** | probe-rs and picotool. Any run of the current code on Linux. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. The GitHub workflows. |
 
@@ -411,7 +412,7 @@ npm ci
 npm run build
 npm run lint
 npm run typecheck
-npm test              # unit and packaging tests, no hardware or toolchain needed
+npm test              # unit and packaging tests (--maxWorkers=2), no hardware or toolchain needed
 npm run test:mcp      # starts the built server and speaks MCP to it
 ```
 
@@ -419,6 +420,8 @@ npm run test:mcp      # starts the built server and speaks MCP to it
 | --- | --- |
 | `npm run test:integration` | Real toolchain builds. Skips what is not installed |
 | `npm run test:hil` | Writes to a real board. Opt-in, see [CONTRIBUTING.md](CONTRIBUTING.md) |
+| `npm run audit` | Full-tree dependency audit (records the dev-only `mcpb`/Zod 3 exception) |
+| `npm run preflight` | Release preflight checks for leaks, manifest parity, and changelog |
 | `npm run smoke:tarball` | Packs the package, installs it into an empty folder and runs it |
 | `npm run build:mcpb` | Builds the MCPB bundle for desktop MCP hosts |
 

@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
 import type { ToolContext, ToolRegistrar } from '../../../mcp/registrar.js';
+import { assertFqbn } from '../chip/board.js';
 import type { InstalledLibrary, LibrarySearchHit } from '../wire.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { callOptions, truncationNote } from './deps.js';
@@ -118,12 +119,13 @@ export function registerLibraryTools(reg: ToolRegistrar, deps: ArduinoToolDeps):
     }),
     summarize: (data: LibListData) => summarizeList(data),
     handler: async (args, tool): Promise<LibListData> => {
+      const fqbn = args.fqbn ? assertFqbn(args.fqbn) : undefined;
       const { cli, directories } = await deps.runtime.require();
       const libraries = await cli.libList(
         {
           ...(args.all ? { all: true } : {}),
           ...(args.updatable ? { updatable: true } : {}),
-          ...(args.fqbn ? { fqbn: args.fqbn } : {}),
+          ...(fqbn ? { fqbn } : {}),
         },
         callOptions(tool, LIST_TIMEOUT_MS),
       );

@@ -107,16 +107,23 @@ export function registerDoctorTools(reg: ToolRegistrar, deps: DoctorDeps): void 
       refresh: z
         .boolean()
         .optional()
-        .describe('Re-probe the toolchains instead of using the cached discovery result.'),
+        .describe(
+          'Re-probe toolchains and connected ports instead of using recent cached results.',
+        ),
     }),
     summarize: (data: DoctorData) => renderDoctor(data),
-    handler: async (args): Promise<DoctorData> => runDoctor(deps, args.refresh ?? false),
+    handler: async (args, ctx): Promise<DoctorData> =>
+      runDoctor(deps, args.refresh ?? false, ctx.signal),
   });
 }
 
-export async function runDoctor(deps: DoctorDeps, refresh: boolean): Promise<DoctorData> {
+export async function runDoctor(
+  deps: DoctorDeps,
+  refresh: boolean,
+  signal?: AbortSignal,
+): Promise<DoctorData> {
   const [coreReport, toolchainResult] = await Promise.all([
-    coreChecks(deps),
+    coreChecks(deps, refresh, signal),
     toolchainChecks(deps, refresh),
   ]);
 
@@ -124,7 +131,7 @@ export async function runDoctor(deps: DoctorDeps, refresh: boolean): Promise<Doc
   const hostBoard = await detectHostBoard(deps.os, hostFs);
   const reports = [coreReport, toolchainResult.report];
   if (deps.os.platform === 'linux') {
-    reports.push(await linuxReport(deps, hostFs, hostBoard, toolchainResult.summary));
+    reports.push(await linuxReport(deps, hostFs, hostBoard, toolchainResult.summary, signal));
   }
 
   return {
@@ -145,20 +152,28 @@ async function linuxReport(
   hostFs: HostFs,
   board: HostBoard | undefined,
   tools: DoctorData['toolchains'],
+  signal?: AbortSignal,
 ): Promise<DoctorReport> {
-  const ports = await deps.enumerator.list({ includeAll: true });
+  const ports = await deps.enumerator.list({
+    includeAll: true,
+    ...(signal ? { signal } : {}),
+  });
   return linuxHostReport({
     os: deps.os,
     fs: hostFs,
     identity: deps.identity ?? currentIdentity(deps.os),
     board,
     ports: ports.map((p) => p.path),
-    devices: await deps.enumerator.usbDevices(),
+    devices: await deps.enumerator.usbDevices(signal ? { signal } : {}),
     programs: [process.execPath, ...tools.map((t) => t.path)],
   });
 }
 
-async function coreChecks(deps: DoctorDeps): Promise<DoctorReport> {
+async function coreChecks(
+  deps: DoctorDeps,
+  refresh: boolean,
+  signal?: AbortSignal,
+): Promise<DoctorReport> {
   const checks: DoctorCheck[] = [];
 
   checks.push(
@@ -182,7 +197,8 @@ async function coreChecks(deps: DoctorDeps): Promise<DoctorReport> {
       }
       return {
         status: 'warn',
-        summary: 'The native serial backend could not be loaded, so ports cannot be listed.',
+        summary:
+          'The native serial backend could not be loaded; OS port probing is used as a fallback, but serial monitor I/O and DTR/RTS control are unavailable.',
         detail: status.detail,
         remediation: [
           'Reinstall the server so the platform binary for serialport is fetched.',
@@ -229,7 +245,10 @@ async function coreChecks(deps: DoctorDeps): Promise<DoctorReport> {
 
   checks.push(
     await timedCheck('ports', 'Connected boards', async () => {
-      const ports = await deps.enumerator.list({ refresh: true });
+      const ports = await deps.enumerator.list({
+        refresh,
+        ...(signal ? { signal } : {}),
+      });
       if (ports.length > 0) {
         return {
           status: 'ok',
@@ -243,7 +262,9 @@ async function coreChecks(deps: DoctorDeps): Promise<DoctorReport> {
       // has no driver, and it is the answer that sends people looking at the
       // cable instead of Device Manager. Ask the operating system what USB
       // hardware it can see before concluding there is none.
-      const unattached = await deps.enumerator.devicesWithoutPorts({ refresh: true });
+      // `list({ refresh })` already populated or refreshed the probe cache when
+      // native returned nothing, so reusing it avoids a second PowerShell PnP run.
+      const unattached = await deps.enumerator.devicesWithoutPorts(signal ? { signal } : {});
       if (unattached.length > 0) {
         const first = unattached[0];
         return {

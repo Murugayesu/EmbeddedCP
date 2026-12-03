@@ -135,7 +135,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  fs.rmSync(tree, { recursive: true, force: true });
+  fs.rmSync(tree, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
 });
 
 describe('which owners are accepted', () => {
@@ -353,7 +353,12 @@ describe('running it', () => {
   });
 
   it('refuses outside a git repository', () => {
-    fs.rmSync(path.join(tree, '.git'), { recursive: true, force: true });
+    fs.rmSync(path.join(tree, '.git'), {
+      recursive: true,
+      force: true,
+      maxRetries: 40,
+      retryDelay: 250,
+    });
     const result = setOwner('acme');
     expect(result.code).toBe(1);
     expect(result.out).toContain('not a git repository');
@@ -373,7 +378,7 @@ describe('running it', () => {
     expect(run.stdout).toContain('files changed');
     expect(json('server.json').name).toBe('io.github.acme/embedded-mcp');
     expect(fs.readFileSync(path.join(elsewhere, '.git', 'config'), 'utf8')).toBe(before);
-    fs.rmSync(elsewhere, { recursive: true, force: true });
+    fs.rmSync(elsewhere, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
   });
 
   it('refuses a bad owner before touching anything', () => {

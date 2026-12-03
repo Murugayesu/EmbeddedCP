@@ -183,3 +183,70 @@ describe('advice for a missing tool', () => {
     expect(renderDoctor(data)).not.toContain('macOS has not blocked');
   });
 });
+
+describe('port probe caching in runDoctor', () => {
+  it('runs a live probe on first default call, reuses cached devices on repeat, and rescans when refresh is true', async () => {
+    const logger = silentLogger();
+    const os = buildOsInfo('win32', { env: { SystemRoot: 'C:\\Windows' } });
+    let scans = 0;
+    let cachedResult:
+      | {
+          kind: 'windows-pnp';
+          devices: Array<{
+            description: string;
+            vendorId: string;
+            productId: string;
+            problem: { code: string; explanation: string; driverMissing: boolean };
+          }>;
+          ports: [];
+        }
+      | undefined;
+
+    const enumerator = new SerialPortEnumerator(logger, {
+      os,
+      probe: {
+        kind: 'windows-pnp',
+        scan: async (opts) => {
+          if (!opts?.refresh && cachedResult) return cachedResult;
+          scans += 1;
+          cachedResult = {
+            kind: 'windows-pnp',
+            devices: [
+              {
+                description: 'USB-SERIAL CH340',
+                vendorId: '1a86',
+                productId: '7523',
+                problem: {
+                  code: 'CM_28',
+                  explanation: 'The driver for this device is not installed.',
+                  driverMissing: true,
+                },
+              },
+            ],
+            ports: [],
+          };
+          return cachedResult;
+        },
+      },
+    });
+
+    const deps = {
+      os,
+      config: { projectRoots: [] } as unknown as Config,
+      locator: new ToolchainLocator({ os, runner: new FakeProcessRunner(), logger }),
+      enumerator,
+      version: '0.0.0',
+    };
+
+    const first = await runDoctor(deps, false);
+    expect(scans).toBe(1);
+    expect(first.reports[0]?.checks.find((c) => c.id === 'ports')?.status).toBe('fail');
+
+    const second = await runDoctor(deps, false);
+    expect(scans).toBe(1);
+    expect(second.reports[0]?.checks.find((c) => c.id === 'ports')?.status).toBe('fail');
+
+    await runDoctor(deps, true);
+    expect(scans).toBe(2);
+  });
+});

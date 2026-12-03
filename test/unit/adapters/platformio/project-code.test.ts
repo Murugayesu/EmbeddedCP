@@ -419,6 +419,20 @@ describe('folders the project names must stay inside the roots', () => {
     );
   });
 
+  it.each(['../../outside', 'foo/bar', 'foo\\bar', '..'])(
+    'refuses board = %s as a path traversal or invalid board id',
+    async (board) => {
+      const stdout = configJson(envSection('uno', { platform: 'atmelavr', board }));
+      const config = parseProjectConfig(stdout);
+      await expect(
+        findProjectCode(osInfo(), { project, config }, config.environments, {
+          upload: false,
+          roots: [root],
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    },
+  );
+
   it('refuses a library directory linked outside the roots', async () => {
     const outside = await tempDir('embedded-mcp-pio-code-outside-');
     const link = path.join(project, 'linked-libraries');

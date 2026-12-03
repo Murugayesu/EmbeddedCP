@@ -73,7 +73,7 @@ export function createContext(deps: ServerDeps): ServerContext {
     logger: deps.logger,
     overrides: deps.config.toolPaths,
   });
-  const enumerator = new SerialPortEnumerator(deps.logger);
+  const enumerator = new SerialPortEnumerator(deps.logger, { os: deps.os, runner });
 
   const nativeSerial = new NativeSerialBackend(deps.logger);
   // The fallback needs arduino-cli, which many users of the other toolchains

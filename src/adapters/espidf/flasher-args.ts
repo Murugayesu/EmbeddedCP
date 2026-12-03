@@ -20,7 +20,7 @@ import { EmbeddedError } from '../../core/errors.js';
 import type { AfterReset, BeforeReset, FlashImage, FlashSettings } from './argv.js';
 import { assertNoEfuseBurning } from './efuse.js';
 import type { IdfFs } from './files.js';
-import { readIfPresent } from './files.js';
+import { isInsideDir, readIfPresent } from './files.js';
 
 export interface FlashPlan {
   chip?: string;
@@ -144,8 +144,7 @@ export async function loadFlashPlan(
       throw invalid(source, `the entry ${offsetText} is not an offset and a file`);
     }
     const file = pathApi.resolve(buildDir, relative);
-    const rel = pathApi.relative(buildDir, file);
-    if (rel === '..' || rel.startsWith(`..${pathApi.sep}`) || pathApi.isAbsolute(rel)) {
+    if (!isInsideDir(file, buildDir, pathApi)) {
       throw invalid(source, `${relative} points outside the build directory`);
     }
     const stat = await files.stat(file);
@@ -154,6 +153,11 @@ export async function loadFlashPlan(
         remediation: ['Rebuild with esp_build, then flash again.'],
         details: { source, file },
       });
+    }
+    const realBuildDir = (await files.realpath(buildDir)) ?? pathApi.resolve(buildDir);
+    const realFile = await files.realpath(file);
+    if (!realFile || !isInsideDir(realFile, realBuildDir, pathApi)) {
+      throw invalid(source, `${relative} points outside the build directory`);
     }
     images.push({ offset, file, bytes: stat.size });
   }

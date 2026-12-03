@@ -277,10 +277,14 @@ export async function listVolume(
 ): Promise<DriveEntry[]> {
   const dir = within(os, volume, remotePath);
   try {
+    const rel = os.path.relative(volume, dir);
+    const parts = rel === '' ? [] : rel.split(os.path.sep);
+    await refuseSymlinks(os, options.io, volume, parts, options.probeTimeoutMs, 'read');
     const entries = await withDeadline(options.io.readdir(dir), options.probeTimeoutMs, dir);
     return entries.map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
   } catch (err) {
     if (err instanceof DriveTimeout) throw deadError(volume, err);
+    if (err instanceof EmbeddedError) throw err;
     throw new EmbeddedError('TOOL_FAILED', `Could not list \`${dir}\`.`, {
       remediation: ['Check the path with mpy_ls on the drive root.'],
       details: { volume, remotePath },
@@ -327,22 +331,27 @@ async function refuseSymlinks(
   volume: string,
   parts: string[],
   ms: number,
+  verb: 'read' | 'write' = 'write',
 ): Promise<void> {
   let current = volume;
   for (const part of ['', ...parts]) {
     if (part !== '') current = os.path.join(current, part);
     if (await withDeadline(io.isSymlink(current), ms, current)) {
-      throw new EmbeddedError(
-        'PATH_NOT_ALLOWED',
-        `\`${current}\` is a symlink, so nothing was written.`,
-        {
-          hint: 'A link on a USB drive can point at a file on this computer; the copy would write through it.',
-          remediation: [
-            'Use a drive whose files are plain files, or remove the link with your file manager.',
-          ],
-          details: { volume, link: current },
-        },
-      );
+      const message =
+        verb === 'read'
+          ? `\`${current}\` is a symlink, so it was not listed.`
+          : `\`${current}\` is a symlink, so nothing was written.`;
+      const hint =
+        verb === 'read'
+          ? 'A link on a USB drive can point at a directory on this computer.'
+          : 'A link on a USB drive can point at a file on this computer; the copy would write through it.';
+      throw new EmbeddedError('PATH_NOT_ALLOWED', message, {
+        hint,
+        remediation: [
+          'Use a drive whose files are plain files, or remove the link with your file manager.',
+        ],
+        details: { volume, link: current },
+      });
     }
   }
 }

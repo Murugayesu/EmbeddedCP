@@ -299,6 +299,32 @@ describe('flash plans from flasher_args.json', () => {
     await fs.rm(dir, { recursive: true, force: true });
   });
 
+  it('refuses a flash image reached through a symlink outside buildDir', async (ctx) => {
+    const dir = await tempDir('espidf-sym-');
+    const outside = await tempDir('espidf-outside-');
+    const secret = path.join(outside, 'secret.bin');
+    await fs.writeFile(secret, 'secret');
+    await fs.mkdir(path.join(dir, 'config'));
+    await fs.writeFile(path.join(dir, 'config', 'sdkconfig.json'), '{"SECURE_BOOT": false}');
+    try {
+      await fs.symlink(secret, path.join(dir, 'secret.bin'), 'file');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EPERM') {
+        ctx.skip('This host cannot create file symlinks without extra rights.');
+      }
+      throw err;
+    }
+    await fs.writeFile(
+      path.join(dir, 'flasher_args.json'),
+      JSON.stringify({ flash_files: { '0x1000': 'secret.bin' } }),
+    );
+    await expect(loadFlashPlan(dir, realIdfFs, path)).rejects.toMatchObject({
+      code: 'ARTIFACT_INVALID',
+    });
+    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+  });
+
   it('says to build first when there is no flasher_args.json', async () => {
     await expect(loadFlashPlan(path.join(root, 'nope'), realIdfFs, path)).rejects.toMatchObject({
       code: 'ARTIFACT_INVALID',

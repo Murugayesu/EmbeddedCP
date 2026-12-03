@@ -26,28 +26,36 @@ const SDK_SCOPE = '@modelcontextprotocol/';
 const MARKER = 'node_modules/';
 
 /** The package a bundled source file came from, by its last node_modules/ segment. */
-function packageName(source) {
+function packageRef(source) {
   const normal = source.replaceAll('\\', '/');
   const index = normal.lastIndexOf(MARKER);
   if (index === -1) return undefined;
   const parts = normal.slice(index + MARKER.length).split('/');
-  return (parts[0]?.startsWith('@') ? parts.slice(0, 2) : parts.slice(0, 1)).join('/');
+  const nameParts = parts[0]?.startsWith('@') ? parts.slice(0, 2) : parts.slice(0, 1);
+  if (nameParts.length === 0 || !nameParts[0]) return undefined;
+  return {
+    name: nameParts.join('/'),
+    dir: path.resolve(dist, normal.slice(0, index + MARKER.length), ...nameParts),
+  };
 }
 
 function bundledPackages() {
-  const names = new Set();
+  const packages = new Map();
   for (const file of fs.readdirSync(dist).filter((name) => name.endsWith('.map'))) {
     const { sources } = JSON.parse(fs.readFileSync(path.join(dist, file), 'utf8'));
     for (const source of sources) {
-      const name = packageName(source);
-      if (name) names.add(name);
+      const ref = packageRef(source);
+      if (!ref) continue;
+      if (!packages.has(ref.name)) packages.set(ref.name, new Set());
+      packages.get(ref.name).add(ref.dir);
     }
   }
-  return [...names].sort();
+  return [...packages.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, dirs]) => ({ name, dirs: [...dirs] }));
 }
 
-function installed(name) {
-  const dir = path.join(root, 'node_modules', ...name.split('/'));
+function readPackageNotice(dir, name) {
   const manifest = path.join(dir, 'package.json');
   if (!fs.existsSync(manifest)) return undefined;
   const { version, license } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
@@ -59,8 +67,17 @@ function installed(name) {
   };
 }
 
-function section(name) {
-  const found = installed(name);
+function installed(name, candidateDirs) {
+  const hoisted = path.join(root, 'node_modules', ...name.split('/'));
+  for (const dir of [hoisted, ...candidateDirs]) {
+    const notice = readPackageNotice(dir, name);
+    if (notice) return notice;
+  }
+  return undefined;
+}
+
+function section(name, candidateDirs) {
+  const found = installed(name, candidateDirs);
   if (found) return `## ${found.heading}\n\n${found.text}\n`;
   // The SDK's internal workspace packages are published under its own licence.
   if (name.startsWith(SDK_SCOPE)) return undefined;
@@ -76,7 +93,7 @@ function section(name) {
 }
 
 const sections = bundledPackages()
-  .map((name) => ({ name, text: section(name) }))
+  .map(({ name, dirs }) => ({ name, text: section(name, dirs) }))
   .filter((entry) => entry.text !== undefined);
 if (sections.length === 0) throw new Error('No bundled packages found: are source maps on?');
 

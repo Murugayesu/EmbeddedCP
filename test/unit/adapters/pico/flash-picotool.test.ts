@@ -8,6 +8,7 @@
 
 import fs from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import type { FakeReply } from '../../../helpers/fake-runner.js';
 import { FakeProcessRunner } from '../../../helpers/fake-runner.js';
 import type { Harness, HarnessOptions } from './helpers.js';
@@ -253,6 +254,12 @@ describe('naming the target', () => {
     expect(states).toEqual(['suspended']);
     expect(h.sessions.list()[0]?.state).toBe('open');
     expect(envelope.data?.suspendedSessions).toEqual([
+      { sessionId: 'session-1', stateAfter: 'open' },
+    ]);
+    const schema = h.tools.get('pico_flash')?.config.outputSchema as z.ZodType<{
+      data?: { suspendedSessions?: Array<{ sessionId: string; stateAfter: string }> };
+    }>;
+    expect(schema.parse(envelope).data?.suspendedSessions).toEqual([
       { sessionId: 'session-1', stateAfter: 'open' },
     ]);
   });

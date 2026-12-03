@@ -106,6 +106,12 @@ describe('configuration precedence', () => {
     expect(config.toolPaths['arduino-cli']).toBe('/opt/custom/arduino-cli');
   });
 
+  it('does not map IDF_PATH (an SDK root) to toolPaths["idf.py"]', async () => {
+    const { config, sources } = await loadConfig(osFor({ IDF_PATH: '/opt/esp/esp-idf' }));
+    expect(config.toolPaths['idf.py']).toBeUndefined();
+    expect(sources.envKeys).not.toContain('IDF_PATH');
+  });
+
   it('ignores an unrecognised value rather than failing to start', async () => {
     const { config } = await loadConfig(osFor({ EMBEDDED_MCP_SERIAL_BACKEND: 'telepathy' }));
     expect(config.serial.backend).toBe('auto');

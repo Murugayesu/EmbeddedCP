@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { EmbeddedError } from '../../../core/errors.js';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { resolveInsideRoots } from '../../arduino/index.js';
-import { readIfPresent } from '../files.js';
+import { isInsideDir, readIfPresent } from '../files.js';
 import type { DecodedFrame, PanicReport } from '../parse-panic.js';
 import { parseAddr2line, parsePanic } from '../parse-panic.js';
 import type { ElfArch } from '../specs.js';
@@ -167,8 +167,10 @@ async function resolveElf(
     name = undefined;
   }
   const file = typeof name === 'string' ? api.resolve(buildDir, name) : undefined;
-  const rel = file ? api.relative(buildDir, file) : '..';
-  if (!file || rel === '..' || rel.startsWith(`..${api.sep}`) || api.isAbsolute(rel)) {
+  const realBuildDir = (await deps.files.realpath(buildDir)) ?? api.resolve(buildDir);
+  const realFile =
+    file && isInsideDir(file, buildDir, api) ? await deps.files.realpath(file) : undefined;
+  if (!file || !realFile || !isInsideDir(realFile, realBuildDir, api)) {
     throw new EmbeddedError('ARTIFACT_INVALID', `No usable ELF is named in ${description}.`, {
       remediation: ['Build the project with esp_build, or pass `elf` directly.'],
       details: { description },

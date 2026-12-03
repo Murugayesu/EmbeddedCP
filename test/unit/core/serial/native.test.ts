@@ -13,6 +13,7 @@ import { hostFs } from '../os/fake-host-fs.js';
 class FakePort {
   static last: FakePort | undefined;
   static openError: Error | undefined;
+  static setError: Error | undefined;
   static flushError: Error | undefined;
 
   readonly calls: string[] = [];
@@ -37,6 +38,10 @@ class FakePort {
   }
   set(options: { dtr?: boolean; rts?: boolean }, cb: (err: Error | null) => void): void {
     this.calls.push(`set:${JSON.stringify(options)}`);
+    if (FakePort.setError) {
+      cb(FakePort.setError);
+      return;
+    }
     cb(null);
   }
   flush(cb: (err: Error | null | undefined) => void): void {
@@ -80,6 +85,7 @@ class FakePort {
 function backend(host: NativeBackendHost = { os: buildOsInfo('win32') }): NativeSerialBackend {
   FakePort.last = undefined;
   FakePort.openError = undefined;
+  FakePort.setError = undefined;
   FakePort.flushError = undefined;
   return new NativeSerialBackend(silentLogger(), async () => ({ SerialPort: FakePort }), host);
 }
@@ -202,12 +208,22 @@ describe('NativeSerialBackend.open', () => {
     });
   });
 
-  it('fails the open with a retryable error when the buffer cannot be cleared', async () => {
+  it('fails the open with a retryable error and closes the handle when the buffer cannot be cleared', async () => {
     const b = backend();
     FakePort.flushError = new Error('The device does not recognize the command.');
     await expect(b.open('COM22', { baud: 115_200 })).rejects.toMatchObject({
       code: 'PORT_OPEN_FAILED',
       retryable: true,
     });
+    expect(port().isOpen).toBe(false);
+  });
+
+  it('closes the handle when setting control lines fails after open', async () => {
+    const b = backend();
+    FakePort.setError = new Error('SetCommState failed');
+    await expect(b.open('COM22', { baud: 115_200, dtr: false })).rejects.toMatchObject({
+      code: 'PORT_OPEN_FAILED',
+    });
+    expect(port().isOpen).toBe(false);
   });
 });

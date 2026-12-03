@@ -106,6 +106,37 @@ describe('other platforms', () => {
     ]);
   });
 
+  it('looks in both /Applications and ~/Applications for macOS STM32CubeIDE', () => {
+    const darwin = buildOsInfo('darwin', { homeDir: '/Users/alice' });
+    expect(STM32CUBEIDE_HEADLESS.candidates(darwin)).toEqual([
+      '/Applications/STM32CubeIDE.app/Contents/Eclipse/stm32cubeide',
+      '/Users/alice/Applications/STM32CubeIDE.app/Contents/Eclipse/stm32cubeide',
+    ]);
+  });
+
+  it('looks in both /Applications and ~/Applications for bundled macOS CubeProgrammer', () => {
+    const darwin = buildOsInfo('darwin', { homeDir: '/Users/alice' });
+    const locations = STM32_PROGRAMMER_CLI.versionedCandidates?.(darwin) ?? [];
+    expect(locations.map((loc) => [loc.root, loc.prefix])).toEqual([
+      [
+        '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+        'com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.macos64_',
+      ],
+      [
+        '/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+        'com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.macosaarch64_',
+      ],
+      [
+        '/Users/alice/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+        'com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.macos64_',
+      ],
+      [
+        '/Users/alice/Applications/STM32CubeIDE.app/Contents/Eclipse/plugins',
+        'com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.macosaarch64_',
+      ],
+    ]);
+  });
+
   it('covers a user install, a root install and distribution packaging on Linux', () => {
     const linux = buildOsInfo('linux', { homeDir: '/home/alice' });
     const found = STM32_PROGRAMMER_CLI.candidates(linux);

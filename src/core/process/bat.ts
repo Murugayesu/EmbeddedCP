@@ -13,6 +13,7 @@
  * escaping cmd.exe correctly is not reliably possible.
  */
 
+import path from 'node:path';
 import { EmbeddedError } from '../errors.js';
 
 /**
@@ -53,6 +54,26 @@ export interface BatchInvocation {
   windowsVerbatimArguments: true;
 }
 
+const WINDOWS_DRIVE_PATH = /^[A-Za-z]:\\/;
+const DEFAULT_WINDOWS_ROOT = 'C:\\Windows';
+
+/**
+ * Resolves a binary inside Windows' System32 directory without relying on `PATH`.
+ *
+ * Checks `SystemRoot` then `windir`, accepting only drive-qualified paths so a
+ * relative or poisoned env value cannot hijack the lookup, and falls back to
+ * `C:\Windows`.
+ */
+export function resolveSystem32Binary(
+  binary: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const candidates = [env.SystemRoot, env.SYSTEMROOT, env.windir, env.WINDIR];
+  const systemRoot =
+    candidates.find((v) => v !== undefined && WINDOWS_DRIVE_PATH.test(v)) ?? DEFAULT_WINDOWS_ROOT;
+  return path.win32.join(systemRoot, 'System32', binary);
+}
+
 /**
  * Builds the cmd.exe invocation for a batch file.
  *
@@ -65,11 +86,18 @@ export function buildBatchInvocation(
   file: string,
   args: readonly string[],
   comSpec?: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): BatchInvocation {
   assertSafeCmdArgs(file, args);
   const quoted = [file, ...args].map((a) => (a.includes(' ') ? `"${a}"` : a)).join(' ');
+  const envComSpec = env.ComSpec ?? env.COMSPEC;
+  const cmdExe =
+    comSpec ||
+    (envComSpec !== undefined && WINDOWS_DRIVE_PATH.test(envComSpec)
+      ? envComSpec
+      : resolveSystem32Binary('cmd.exe', env));
   return {
-    file: comSpec ?? 'cmd.exe',
+    file: cmdExe,
     args: ['/d', '/s', '/c', `"${quoted}"`],
     windowsVerbatimArguments: true,
   };

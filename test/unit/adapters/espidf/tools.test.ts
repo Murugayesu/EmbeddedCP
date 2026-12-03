@@ -112,6 +112,9 @@ describe('esp_build', () => {
     expect(buildCall?.options.env?.PATH?.split(h.ctx.os.delimiter)[0]).toBe(
       path.join(h.layout.toolsPath, 'cmake', '3.30.2', 'bin'),
     );
+    await expect(fs.stat(path.join(build, 'embedded-mcp-size.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
 
   it('returns a failed build as success: false with located diagnostics, not an error', async () => {
@@ -228,6 +231,37 @@ describe('esp_set_target', () => {
     });
     expect(envelope.ok).toBe(false);
     expect(h.runner.calls).toEqual([]);
+  });
+
+  it('refuses to back up a symlinked sdkconfig', async (ctx) => {
+    const h = setup();
+    const secret = path.join(root, 'secret-sdkconfig');
+    await fs.writeFile(secret, 'SECRET="1"\n');
+    const sdkconfig = path.join(project, 'sdkconfig');
+    await fs.rm(sdkconfig, { force: true });
+    try {
+      await fs.symlink(secret, sdkconfig, 'file');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EPERM') {
+        ctx.skip('This host cannot create file symlinks without extra rights.');
+      }
+      throw err;
+    }
+
+    const beforeBackups = (await fs.readdir(project)).filter((n) =>
+      n.startsWith('sdkconfig.embedded-mcp.bak'),
+    );
+    const { envelope } = await call(h, 'esp_set_target', {
+      project,
+      target: 'esp32s3',
+      confirm: true,
+    });
+    expect(envelope.error?.code).toBe('PATH_NOT_ALLOWED');
+    expect(h.runner.calls.some((c) => c.args.includes('set-target'))).toBe(false);
+    const afterBackups = (await fs.readdir(project)).filter((n) =>
+      n.startsWith('sdkconfig.embedded-mcp.bak'),
+    );
+    expect(afterBackups).toEqual(beforeBackups);
   });
 });
 

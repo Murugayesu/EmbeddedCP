@@ -129,14 +129,21 @@ const ERROR_SHAPE = z.object({
   retryable: z.boolean().optional(),
 });
 
+const OK_FIELD = z.boolean().describe('False when the tool failed; read `error` in that case.');
+const UNKNOWN_DATA_FIELD = z.unknown().optional();
+const WARNINGS_FIELD = z.array(z.string()).optional();
+const TRUNCATED_FIELD = z.boolean().optional();
+const LOG_RESOURCE_FIELD = z.string().optional();
+const ERROR_FIELD = ERROR_SHAPE.optional();
+
 function envelopeSchema(dataSchema?: z.ZodType): z.ZodObject {
   return z.object({
-    ok: z.boolean().describe('False when the tool failed; read `error` in that case.'),
-    data: (dataSchema ?? z.unknown()).optional(),
-    warnings: z.array(z.string()).optional(),
-    truncated: z.boolean().optional(),
-    logResource: z.string().optional(),
-    error: ERROR_SHAPE.optional(),
+    ok: OK_FIELD,
+    data: dataSchema ? dataSchema.optional() : UNKNOWN_DATA_FIELD,
+    warnings: WARNINGS_FIELD,
+    truncated: TRUNCATED_FIELD,
+    logResource: LOG_RESOURCE_FIELD,
+    error: ERROR_FIELD,
   });
 }
 
@@ -263,6 +270,25 @@ function assertName(name: string, allowedPrefixes?: readonly string[]): void {
   }
 }
 
+const DRY_RUN_FIELD = z
+  .boolean()
+  .optional()
+  .describe('Resolve and validate everything, report the exact command, but do not run it.');
+const CONFIRM_LOCAL_DEFAULT_FIELD = z
+  .boolean()
+  .optional()
+  .describe('Must be true to proceed. This changes installed software or project files.');
+const CONFIRM_NORMAL_FIELD = z
+  .boolean()
+  .optional()
+  .describe(
+    'Needed when the server runs with EMBEDDED_MCP_CONFIRM=always, or when the tool says so.',
+  );
+const CONFIRM_HIGH_FIELD = z
+  .boolean()
+  .optional()
+  .describe('Must be true to proceed. This operation erases or overwrites device memory.');
+
 /**
  * Adds the safety parameters a tier needs.
  *
@@ -277,56 +303,54 @@ function extendForTier<T extends z.ZodObject>(
   if (tier === 'none') return schema;
   if (tier === 'local') {
     return schema.extend({
-      confirm: z
-        .boolean()
-        .optional()
-        .describe(
-          `Must be true to proceed. ${confirmHint ?? 'This changes installed software or project files.'}`,
-        ),
+      confirm:
+        confirmHint === undefined
+          ? CONFIRM_LOCAL_DEFAULT_FIELD
+          : z.boolean().optional().describe(`Must be true to proceed. ${confirmHint}`),
     });
   }
-  const dryRun = z
-    .boolean()
-    .optional()
-    .describe('Resolve and validate everything, report the exact command, but do not run it.');
   if (tier === 'normal') {
     // Without this field the `always` policy could never be satisfied: the schema
     // would strip the flag and every device write would be refused for good.
     return schema.extend({
-      dryRun,
-      confirm: z
-        .boolean()
-        .optional()
-        .describe(
-          'Needed when the server runs with EMBEDDED_MCP_CONFIRM=always, or when the tool says so.',
-        ),
+      dryRun: DRY_RUN_FIELD,
+      confirm: CONFIRM_NORMAL_FIELD,
     });
   }
   return schema.extend({
-    dryRun,
-    confirm: z
-      .boolean()
-      .optional()
-      .describe('Must be true to proceed. This operation erases or overwrites device memory.'),
+    dryRun: DRY_RUN_FIELD,
+    confirm: CONFIRM_HIGH_FIELD,
   });
 }
+
+const BASE_ANNOTATIONS: Record<DestructiveTier, ToolAnnotationHints> = {
+  none: Object.freeze({ readOnlyHint: true, destructiveHint: false, openWorldHint: false }),
+  local: Object.freeze({
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  }),
+  normal: Object.freeze({
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  }),
+  high: Object.freeze({
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  }),
+};
 
 function annotationsFor(
   tier: DestructiveTier,
   overrides?: ToolAnnotationHints,
 ): ToolAnnotationHints {
-  const base: ToolAnnotationHints =
-    tier === 'none'
-      ? { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
-      : tier === 'local'
-        ? { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
-        : {
-            readOnlyHint: false,
-            destructiveHint: true,
-            idempotentHint: false,
-            openWorldHint: false,
-          };
-  return { ...base, ...overrides };
+  const base = BASE_ANNOTATIONS[tier];
+  return overrides ? { ...base, ...overrides } : base;
 }
 
 /**

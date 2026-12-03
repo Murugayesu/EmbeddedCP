@@ -224,8 +224,13 @@ export class SerialSession {
     const deadline = this.now() + RESUME_WINDOW_MS;
     let lastError: unknown;
     for (let attempt = 1; attempt <= RESUME_MAX_ATTEMPTS; attempt++) {
+      if (this.state !== 'suspended') return;
       try {
         await this.connect();
+        if (this.state !== 'suspended') {
+          await this.detach();
+          return;
+        }
         this.state = 'open';
         this.record('resumed', `reopened after ${attempt} attempt(s)`);
         this.wake();
@@ -233,10 +238,12 @@ export class SerialSession {
       } catch (err) {
         lastError = err;
       }
+      if (this.state !== 'suspended') return;
       if (this.now() >= deadline) break;
       await this.sleep(RESUME_RETRY_MS);
     }
 
+    if (this.state !== 'suspended') return;
     this.state = 'error';
     const detail = lastError instanceof Error ? lastError.message : String(lastError);
     this.record('error', `could not reopen ${this.port}: ${detail}`);

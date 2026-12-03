@@ -46,6 +46,25 @@ describe('openInBrowser', () => {
     expect(runner.calls[0]?.command).toBe('C:\\Windows\\System32\\cmd.exe');
   });
 
+  it('ignores empty or relative SystemRoot and windir values', async () => {
+    for (const env of [
+      { SystemRoot: '', windir: '' },
+      { SystemRoot: 'Windows', windir: '.\\Win' },
+    ]) {
+      const { runner, deps } = setup('win32', { env });
+      runner.default({ code: 0 });
+      await openInBrowser(URL_OK, deps);
+      expect(runner.calls[0]?.command).toBe('C:\\Windows\\System32\\cmd.exe');
+    }
+
+    const { runner, deps } = setup('win32', {
+      env: { SystemRoot: 'relative', windir: 'D:\\Win' },
+    });
+    runner.default({ code: 0 });
+    await openInBrowser(URL_OK, deps);
+    expect(runner.calls[0]?.command).toBe('D:\\Win\\System32\\cmd.exe');
+  });
+
   it('refuses a URL cmd.exe would reinterpret and runs nothing', async () => {
     const { runner, deps } = setup('win32');
     const result = await openInBrowser('http://127.0.0.1:1/x&calc', deps);

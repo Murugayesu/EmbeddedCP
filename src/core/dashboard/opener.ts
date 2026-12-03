@@ -44,7 +44,9 @@ export const XDG_OPEN_SPEC: ToolSpec = {
 };
 
 export function windowsCmdPath(os: OsInfo): string {
-  const root = os.env.SystemRoot ?? os.env.windir ?? 'C:\\Windows';
+  const root =
+    [os.env.SystemRoot, os.env.windir].find((dir) => dir && /^[A-Za-z]:\\/.test(dir)) ??
+    'C:\\Windows';
   return os.path.join(root, 'System32', 'cmd.exe');
 }
 

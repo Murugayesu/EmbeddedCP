@@ -12,6 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 const run = promisify(execFile);
@@ -50,13 +52,37 @@ describe('the built bundle', () => {
   it('reports its version and exits cleanly', async () => {
     const { stdout } = await run(process.execPath, [distEntry, '--version']);
     expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+/);
+    const { stdout: short } = await run(process.execPath, [distEntry, '-v']);
+    expect(short.trim()).toBe(stdout.trim());
+  });
+
+  it('prints help text for --help and -h and exits cleanly', async () => {
+    const { stdout: long } = await run(process.execPath, [distEntry, '--help']);
+    expect(long).toContain('embedded-mcp');
+    expect(long).toContain('--doctor');
+    const { stdout: short } = await run(process.execPath, [distEntry, '-h']);
+    expect(short).toBe(long);
+  });
+
+  it('runs the doctor in text mode without crashing', async () => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-doctor-text-'));
+    onTestFinished(() =>
+      fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+    );
+    const { stdout } = await run(process.execPath, [distEntry, '--doctor'], {
+      cwd: home,
+      env: doctorEnv(home),
+    });
+    expect(stdout).toContain('embedded-mcp');
   });
 
   it('runs the doctor and emits valid JSON on stdout, with logs on stderr', async () => {
     // Everyone runs this test, some with a board in use, so it must find no
     // toolchain to probe. What it proves is about stdout, not about what is installed.
     const home = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-doctor-'));
-    onTestFinished(() => fs.rm(home, { recursive: true, force: true }));
+    onTestFinished(() =>
+      fs.rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+    );
     const { stdout } = await run(process.execPath, [distEntry, '--doctor', '--json'], {
       cwd: home,
       env: { ...doctorEnv(home), EMBEDDED_MCP_LOG_LEVEL: 'debug' },
@@ -77,10 +103,50 @@ describe('the built bundle', () => {
     expect(parsed.toolchains.filter((tool) => tool.found)).toEqual([]);
   });
 
-  it('rejects an unknown flag rather than starting up', async () => {
+  it('rejects an unknown flag or invalid --log-level rather than starting up', async () => {
     await expect(run(process.execPath, [distEntry, '--nonsense'])).rejects.toMatchObject({
       code: 2,
     });
+    await expect(
+      run(process.execPath, [distEntry, '--log-level', 'verbose']),
+    ).rejects.toMatchObject({
+      code: 2,
+    });
+    await expect(run(process.execPath, [distEntry, '--allowed-root'])).rejects.toMatchObject({
+      code: 2,
+    });
+  });
+
+  it('starts and serves doctor/port_list in degraded mode when serialport is absent', async () => {
+    const isolated = await fs.mkdtemp(path.join(os.tmpdir(), 'embedded-mcp-no-serial-'));
+    onTestFinished(() =>
+      fs.rm(isolated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+    );
+    await fs.cp(path.join(repoRoot, 'dist'), path.join(isolated, 'dist'), { recursive: true });
+    await fs.copyFile(path.join(repoRoot, 'package.json'), path.join(isolated, 'package.json'));
+
+    const isolatedEntry = path.join(isolated, 'dist', 'index.js');
+    const { stdout } = await run(process.execPath, [isolatedEntry, '--doctor', '--json'], {
+      cwd: isolated,
+      env: doctorEnv(isolated),
+    });
+    const doctor = JSON.parse(stdout) as { server: { version: string }; toolchains: unknown[] };
+    expect(doctor.server.version).toMatch(/^\d+\.\d+\.\d+/);
+
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [isolatedEntry, '--allowed-root', isolated],
+      cwd: isolated,
+      env: { ...doctorEnv(isolated), EMBEDDED_MCP_LOG_LEVEL: 'error' },
+    });
+    const client = new Client({ name: 'degraded-mode-test', version: '0.0.0' });
+    await client.connect(transport);
+    try {
+      const result = await client.callTool({ name: 'port_list', arguments: {} });
+      expect(result.isError).not.toBe(true);
+    } finally {
+      await client.close();
+    }
   });
 });
 

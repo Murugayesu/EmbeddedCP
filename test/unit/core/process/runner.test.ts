@@ -1,7 +1,12 @@
+import type { ChildProcess } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EmbeddedError } from '../../../../src/core/errors.js';
+import { killTree } from '../../../../src/core/process/kill-tree.js';
 import {
   displayCommand,
   markResolved,
@@ -131,6 +136,48 @@ describe('RealProcessRunner', () => {
       'process.stdin.on("end",()=>process.stdout.write("eof"));process.stdin.resume()',
     ]);
     expect(result.stdout).toBe('eof');
+  });
+
+  it.runIf(process.platform === 'win32')(
+    'runs and stops .bat files even when PATH, ComSpec, and SystemRoot are stripped',
+    async () => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), 'emcp-bat-'));
+      try {
+        const batPath = path.join(dir, 'echo-arg.bat');
+        writeFileSync(batPath, '@echo off\r\necho %1\r\n', 'utf8');
+
+        const result = await runner.run(markResolved(batPath), ['hello'], {
+          env: { PATH: '' },
+        });
+        expect(result.code).toBe(0);
+        expect(result.stdout.trim()).toBe('hello');
+
+        const longLived = runner.spawnLongLived(markResolved(batPath), ['streamed'], {
+          env: { PATH: '' },
+        });
+        const exit = await new Promise<{ code: number | null }>((resolve) => {
+          longLived.onExit((e) => resolve(e));
+        });
+        expect(exit.code).toBe(0);
+        await longLived.stop();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('handles win32 killTree with stripped env without throwing', async () => {
+    const child = new EventEmitter() as EventEmitter & {
+      pid: number;
+      exitCode: number | null;
+      signalCode: NodeJS.Signals | null;
+    };
+    child.pid = 999_999;
+    child.exitCode = null;
+    child.signalCode = null;
+    await expect(
+      killTree(child as unknown as ChildProcess, { platform: 'win32', graceMs: 1, env: {} }),
+    ).resolves.toBeUndefined();
   });
 });
 

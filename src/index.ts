@@ -210,8 +210,17 @@ export async function main(argv: readonly string[]): Promise<number> {
 
   await new Promise<void>((resolve) => {
     let stopping: Promise<void> | undefined;
+    const onSigInt = () => shutdown('SIGINT');
+    const onSigTerm = () => shutdown('SIGTERM');
+    const onStdinEnd = () => shutdown('stdin-end');
+    const cleanupListeners = () => {
+      process.off('SIGINT', onSigInt);
+      process.off('SIGTERM', onSigTerm);
+      process.stdin.off('end', onStdinEnd);
+    };
     const shutdown = (signal: string) => {
       if (stopping) return;
+      cleanupListeners();
       logger.info('shutting down', { signal });
       // Ask the transport to stop and abort calls in flight before their
       // leases and sessions are released by shared shutdown.
@@ -224,29 +233,52 @@ export async function main(argv: readonly string[]): Promise<number> {
         })
         .then(resolve);
     };
-    process.once('SIGINT', () => shutdown('SIGINT'));
-    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', onSigInt);
+    process.once('SIGTERM', onSigTerm);
     // The host closing stdin is the normal end of a stdio session.
-    process.stdin.once('end', () => shutdown('stdin-end'));
+    process.stdin.once('end', onStdinEnd);
   });
 
   return 0;
 }
 
-/** Close serving before releasing shared ports and sessions. */
-export async function closeBeforeShutdown(
-  stopServing: () => Promise<void>,
-  shutdown: () => Promise<void>,
+/** Long enough to close sessions and release leases; a hung port must not keep a dead server alive. */
+const SHUTDOWN_DEADLINE_MS = 5_000;
+
+async function withDeadline(
+  step: () => Promise<void>,
+  deadlineMs: number,
+  label: string,
 ): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await stopServing();
+    await Promise.race([
+      step(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${label} timed out after ${deadlineMs} ms`)),
+          deadlineMs,
+        );
+        timer.unref();
+      }),
+    ]);
   } finally {
-    await shutdown();
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
-/** Long enough to close sessions and release leases; a hung port must not keep a dead server alive. */
-const SHUTDOWN_DEADLINE_MS = 5_000;
+/** Close serving before releasing shared ports and sessions, bounded so a hung transport or port cannot hang exit. */
+export async function closeBeforeShutdown(
+  stopServing: () => Promise<void>,
+  shutdown: () => Promise<void>,
+  deadlineMs: number = SHUTDOWN_DEADLINE_MS,
+): Promise<void> {
+  try {
+    await withDeadline(stopServing, deadlineMs, 'transport close');
+  } finally {
+    await withDeadline(shutdown, deadlineMs, 'shutdown');
+  }
+}
 
 /**
  * Keeps one stray failure from leaving hardware in a bad state.

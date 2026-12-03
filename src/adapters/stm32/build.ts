@@ -48,6 +48,15 @@ export async function readCubeIdeProject(
         remediation: ['Open the project once in STM32CubeIDE so it rewrites its metadata.'],
       });
     }
+    if (!isSingleSegmentName(name)) {
+      throw new EmbeddedError(
+        'UNSUPPORTED_PROJECT',
+        `\`${dir}/.project\` has an invalid project name \`${name}\`.`,
+        {
+          remediation: ['Open the project once in STM32CubeIDE so it rewrites its metadata.'],
+        },
+      );
+    }
     return { dir, name, configurations: parseConfigurations(cproject) };
   }
   throw new EmbeddedError('UNSUPPORTED_PROJECT', `\`${given}\` is not an STM32CubeIDE project.`, {
@@ -57,6 +66,18 @@ export async function readCubeIdeProject(
       'For a Makefile or CMake project, build it with make or cmake, then flash the .elf with stm32_flash.',
     ],
   });
+}
+
+function isSingleSegmentName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name !== '.' &&
+    name !== '..' &&
+    !name.includes('/') &&
+    !name.includes('\\') &&
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is intentional.
+    !/[\u0000-\u001f\u007f]/.test(name)
+  );
 }
 
 function notManaged(dir: string): EmbeddedError {

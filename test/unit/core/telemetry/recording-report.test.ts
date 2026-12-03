@@ -20,7 +20,12 @@ const META = { facts: { sessionId: 's', parser: 'csv' as const }, units: {}, dro
 const names = (count: number) => Array.from({ length: count }, (_, i) => `ch${i}`);
 
 function row(channels: readonly string[], value: number): Record<string, number> {
-  return Object.fromEntries(channels.map((name) => [name, value]));
+  const out: Record<string, number> = {};
+  for (let i = 0; i < channels.length; i++) {
+    const name = channels[i];
+    if (name !== undefined) out[name] = value;
+  }
+  return out;
 }
 
 /** Readings held in memory now: exact rows, or four numbers per channel per bucket. */
@@ -31,12 +36,15 @@ function heldCells(acc: ReportAccumulator, channels: number): number {
 
 describe('a run with the most channels', () => {
   const channels = names(64);
+  const ones = row(channels, 1);
 
   it('stays within the reading budget the whole way, however long it runs', () => {
     const acc = new ReportAccumulator();
+    const palette = Array.from({ length: 7 }, (_, v) => row(channels, v));
     let peak = 0;
     for (let i = 0; i < 120_000; i++) {
-      acc.addSample(i, row(channels, i % 7));
+      const sample = palette[i % 7];
+      if (sample) acc.addSample(i, sample);
       if (i % 500 === 0) peak = Math.max(peak, heldCells(acc, 64));
     }
     expect(peak).toBeLessThanOrEqual(REPORT_CELL_BUDGET);
@@ -45,7 +53,7 @@ describe('a run with the most channels', () => {
 
   it('reduces long before the row limit, and says so', () => {
     const acc = new ReportAccumulator();
-    for (let i = 0; i < 40_000; i++) acc.addSample(i, row(channels, 1));
+    for (let i = 0; i < 40_000; i++) acc.addSample(i, ones);
     const report = acc.build({ ...META, channels });
 
     expect(report.decimated).toBe(true);
@@ -55,8 +63,9 @@ describe('a run with the most channels', () => {
 
   it('still keeps a one-sample spike, and a summary over every sample', () => {
     const acc = new ReportAccumulator();
+    const spike = row(channels, 9999);
     for (let i = 0; i < 80_000; i++) {
-      acc.addSample(i, row(channels, i === 54_321 ? 9999 : 1));
+      acc.addSample(i, i === 54_321 ? spike : ones);
     }
     const report = acc.build({ ...META, channels });
 

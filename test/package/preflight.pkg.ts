@@ -383,7 +383,7 @@ describe('failing closed when a scan cannot run', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
   });
 
   it.each(everyFailureOfEveryCaller)(
@@ -434,7 +434,7 @@ describe('failing closed when a scan cannot run', () => {
       expect(listFiles(repo)).toContain('a.txt');
     } finally {
       vi.unstubAllEnvs();
-      fs.rmSync(other, { recursive: true, force: true });
+      fs.rmSync(other, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
     }
   });
 
@@ -599,7 +599,7 @@ describe('failing closed when a scan cannot run', () => {
     });
 
     afterEach(() => {
-      fs.rmSync(plain, { recursive: true, force: true });
+      fs.rmSync(plain, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
     });
 
     it('walks the directory, as it always has', () => {
@@ -718,6 +718,7 @@ describe('refusing to release', () => {
   const releasable = {
     name: 'embedded-mcp',
     version: '1.2.3',
+    license: 'MIT',
     repository: { type: 'git', url: `git+https://github.com/${owner}/embedded-mcp.git` },
     homepage: `https://github.com/${owner}/embedded-mcp#readme`,
     bugs: { url: `https://github.com/${owner}/embedded-mcp/issues` },
@@ -776,7 +777,7 @@ describe('refusing to release', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
   });
 
   it('passes a project with everything in place', () => {
@@ -892,6 +893,14 @@ describe('refusing to release', () => {
 
   it('matches the manifest placeholder in capitals only, exactly as it does in server.json', () => {
     const repository = { type: 'git', url: 'https://github.com/owner-tools/embedded-mcp.git' };
+    const mcpName = 'io.github.owner-tools/embedded-mcp';
+    write('package.json', { ...releasable, repository, mcpName });
+    write('server.json', {
+      name: mcpName,
+      description: 'A short description.',
+      version: '1.2.3',
+      packages: [{ identifier: 'embedded-mcp', version: '1.2.3' }],
+    });
     write(manifestFile, { ...manifest, repository });
     expect(preflight().status).toBe(0);
   });
@@ -931,6 +940,48 @@ describe('refusing to release', () => {
       packages: [{ identifier: 'embedded-mcp', version: '1.2.2' }],
     });
     expect(preflight().status).toBe(1);
+  });
+
+  it('refuses when server.json repository.url or package identifier disagrees with package.json', () => {
+    write('server.json', {
+      name: releasable.mcpName,
+      version: '1.2.3',
+      repository: { url: `https://github.com/${owner}/other-repo`, source: 'github' },
+      packages: [{ identifier: 'embedded-mcp', version: '1.2.3' }],
+    });
+    expect(preflight().output).toContain('does not match package.json');
+
+    write('server.json', {
+      name: releasable.mcpName,
+      version: '1.2.3',
+      packages: [{ identifier: 'other-pkg', version: '1.2.3' }],
+    });
+    expect(preflight().output).toContain('does not match package.json name');
+  });
+
+  it('refuses when packaging/mcpb/manifest.json disagrees with package.json metadata', () => {
+    write(manifestFile, { ...manifest, name: 'other-pkg' });
+    expect(preflight().output).toContain('REFUSED [manifest]');
+
+    write(manifestFile, { ...manifest, license: 'Apache-2.0' });
+    expect(preflight().output).toContain('REFUSED [manifest]');
+
+    write(manifestFile, {
+      ...manifest,
+      repository: { type: 'git', url: `https://github.com/${owner}/other-repo.git` },
+    });
+    expect(preflight().output).toContain('does not match package.json');
+  });
+
+  it('refuses when bin/embedded-mcp.js is untracked in a git repository', () => {
+    runGit(root, ['init', '-q']);
+    runGit(root, ['config', 'user.name', 'Test']);
+    runGit(root, ['config', 'user.email', 'test@users.noreply.github.com']);
+    runGit(root, ['add', 'package.json']);
+    runGit(root, ['commit', '-q', '--no-gpg-sign', '-m', 'init']);
+    const { status, output } = preflight();
+    expect(status).toBe(1);
+    expect(output).toContain('not executable in git');
   });
 
   it('refuses a tag that does not match the version', () => {

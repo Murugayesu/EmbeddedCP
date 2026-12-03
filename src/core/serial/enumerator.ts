@@ -114,7 +114,7 @@ export interface UsbProbeResult {
 
 export interface UsbDeviceProbe {
   readonly kind: ProbeKind;
-  scan(options?: { refresh?: boolean }): Promise<UsbProbeResult>;
+  scan(options?: { refresh?: boolean; signal?: AbortSignal }): Promise<UsbProbeResult>;
 }
 
 /** Development hardware that is plugged in but has no serial port to talk to. */
@@ -136,6 +136,7 @@ export interface EnumerateOptions {
   refresh?: boolean;
   /** Include Bluetooth and console pseudo-ports that are never dev boards. */
   includeAll?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface SerialBackendStatus {
@@ -191,12 +192,15 @@ export class SerialPortEnumerator {
   }
 
   async list(options: EnumerateOptions = {}): Promise<PortEntry[]> {
+    if (options.signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', 'Port listing was cancelled.');
+    }
     const now = Date.now();
     if (!options.refresh && this.cache && now - this.cache.at < CACHE_TTL_MS) {
       return this.filter(this.cache.ports, options);
     }
-    const ports = await this.collect();
-    this.cache = { at: now, ports };
+    const ports = await this.collect(options.refresh ?? false, options.signal);
+    this.cache = { at: Date.now(), ports };
     return this.filter(ports, options);
   }
 
@@ -210,10 +214,22 @@ export class SerialPortEnumerator {
    * Development hardware that is attached but has no serial port, with the
    * reason. This is the answer to "I plugged the board in and nothing happened".
    */
-  async devicesWithoutPorts(options: { refresh?: boolean } = {}): Promise<UnattachedDevice[]> {
+  async devicesWithoutPorts(
+    options: { refresh?: boolean; signal?: AbortSignal } = {},
+  ): Promise<UnattachedDevice[]> {
     if (!this.probe) return [];
-    const result = await this.probe.scan({ refresh: options.refresh ?? false });
-    const ports = await this.list({ includeAll: true, refresh: options.refresh ?? false });
+    if (options.signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', 'USB device probe was cancelled.');
+    }
+    const result = await this.probe.scan({
+      refresh: options.refresh ?? false,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    const ports = await this.list({
+      includeAll: true,
+      refresh: options.refresh ?? false,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
     const attached = attachmentIndex(ports, result.devices);
     // sysfs reports whole devices and their ttys together, so `portPath` is
     // already exact. The vid:pid fallback exists for Windows's split composites,
@@ -235,8 +251,10 @@ export class SerialPortEnumerator {
   }
 
   /** Everything the platform probe can see, for checks a serial port cannot answer. */
-  async usbDevices(options: { refresh?: boolean } = {}): Promise<ProbedUsbDevice[]> {
-    return (await this.probeQuietly(options.refresh ?? false))?.devices ?? [];
+  async usbDevices(
+    options: { refresh?: boolean; signal?: AbortSignal } = {},
+  ): Promise<ProbedUsbDevice[]> {
+    return (await this.probeQuietly(options.refresh ?? false, options.signal))?.devices ?? [];
   }
 
   /**
@@ -254,9 +272,9 @@ export class SerialPortEnumerator {
     return options.includeAll ? ports : ports.filter((p) => p.likelyBoard);
   }
 
-  private async collect(): Promise<PortEntry[]> {
+  private async collect(refresh: boolean, signal?: AbortSignal): Promise<PortEntry[]> {
     const uarts = await this.userUarts();
-    const entries = await this.collectBySource(uarts);
+    const entries = await this.collectBySource(uarts, refresh, signal);
     // Not every source lists a header UART: the probe only knows USB, and the
     // binding only knows what udevadm reports.
     for (const uart of uarts.values()) {
@@ -267,7 +285,11 @@ export class SerialPortEnumerator {
     return entries;
   }
 
-  private async collectBySource(uarts: Map<string, UserUart>): Promise<PortEntry[]> {
+  private async collectBySource(
+    uarts: Map<string, UserUart>,
+    refresh: boolean,
+    signal?: AbortSignal,
+  ): Promise<PortEntry[]> {
     const native = await this.listNative();
     if (native.length > 0) return native.map((p) => this.toEntry(p, ['serialport'], uarts));
     // Nothing from the native binding means either no hardware or no binding.
@@ -275,7 +297,7 @@ export class SerialPortEnumerator {
     // name the ports the operating system has. Its own short cache decides
     // whether that costs a subprocess, so `devicesWithoutPorts` pays for at
     // most one PowerShell start even though it reads both sources.
-    const probed = await this.probeQuietly();
+    const probed = await this.probeQuietly(refresh, signal);
     if (!probed) return [];
     return probed.ports.map((p) => this.toEntry(p, [probed.kind], uarts));
   }
@@ -351,11 +373,20 @@ export class SerialPortEnumerator {
     };
   }
 
-  private async probeQuietly(refresh = false): Promise<UsbProbeResult | undefined> {
+  private async probeQuietly(
+    refresh = false,
+    signal?: AbortSignal,
+  ): Promise<UsbProbeResult | undefined> {
     if (!this.probe) return undefined;
+    if (signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', 'USB device probe was cancelled.');
+    }
     try {
-      return await this.probe.scan({ refresh });
+      return await this.probe.scan({ refresh, ...(signal ? { signal } : {}) });
     } catch (err) {
+      if (signal?.aborted || (err instanceof EmbeddedError && err.code === 'CANCELLED')) {
+        throw err;
+      }
       this.logger.debug('usb device probe failed', {
         kind: this.probe.kind,
         error: err instanceof Error ? err.message : String(err),

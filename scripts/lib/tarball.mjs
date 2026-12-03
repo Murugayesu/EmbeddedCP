@@ -38,7 +38,9 @@ function fail(message) {
 /** Reads what `npm pack --json` printed, for one package. */
 export function parsePackOutput(out) {
   // The build's own output comes first, and its colour codes contain brackets.
-  const [info] = JSON.parse(out.slice(out.search(/^\[$/m)));
+  const start = out.search(/^\[\r?$/m);
+  if (start === -1) fail('npm pack --json produced no JSON array.');
+  const [info] = JSON.parse(out.slice(start));
   return info;
 }
 

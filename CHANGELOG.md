@@ -7,12 +7,16 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
+Software-only release validation on Windows (`win32-x64`) with no physical boards attached; earlier Oct/Nov 2026 hardware runs on Arduino UNO R3, Seeed XIAO RP2040, and Seeed XIAO ESP32-C3 are historical pre-remediation evidence (see `docs/release-readiness-2026-12-02.md`). `npm run audit` passes with one accepted dev-only build-tool exception (`GHSA-mrhx-c7xc-m3w5` in `@anthropic-ai/mcpb` / `zod@^3.25.67`; bundled runtime `zod` is `4.6.7`). GitHub Actions workflows (`ci.yml`, `release.yml`) are pending public-repository runner execution.
+
 ### Added
 
 - `recordTo` on `telemetry_start` and on `serial_open` with `telemetry: true`: keeps a whole run,
   streaming every record to a CSV as it arrives, and writes an HTML report beside it when the run
-  ends. Needs `confirm: true`. Run on a XIAO ESP32-C3 and an UNO for 40 seconds, and unattended on
-  the XIAO for 11 minutes, on macOS.
+  ends. Needs `confirm: true`. Historically run (pre-remediation) on a XIAO ESP32-C3 and an UNO
+  for 40 seconds, and unattended on the XIAO for 11 minutes, on macOS.
 - `telemetry_export` can write a self-contained `.html` report: chart, summary table, session
   details and non-numeric lines, with no external assets.
 - The dashboard shows units, and stacks channels in panels over one time axis when their sizes
@@ -20,20 +24,20 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telemetry_dashboard`: a live chart of a serial session, served to the browser from
   `127.0.0.1` behind a per-start token, with no external assets. The confirmation gate can now
   differ per call, so `start` needs `confirm: true` while `stop` and `status` do not. 58 tools.
-- Verified on hardware on macOS, 1 Nov 2026: `esp_flash`, `esp_erase_flash`, `esp_chip_info`,
-  `pio_upload`, `mpy_info`, `mpy_ls`, `mpy_run` and `mpy_put` on a Seeed XIAO ESP32-C3, and
-  `arduino_upload` and `pio_upload` on an Arduino UNO R3, with both boards attached at once.
-  Serial reads kept every byte at 921600 baud from the ESP32-C3 (110,920 lines in 10 s) and at
-  1,000,000 baud from the UNO.
+- Historical hardware run on macOS, 1 Nov 2026 (pre-remediation): `esp_flash`, `esp_erase_flash`,
+  `esp_chip_info`, `pio_upload`, `mpy_info`, `mpy_ls`, `mpy_run` and `mpy_put` on a Seeed XIAO
+  ESP32-C3, and `arduino_upload` and `pio_upload` on an Arduino UNO R3, with both boards attached
+  at once. Serial reads kept every byte at 921600 baud from the ESP32-C3 (110,920 lines in 10 s)
+  and at 1,000,000 baud from the UNO.
 - `scripts/set-owner.mjs` fills in the GitHub owner in one step, and
   `.github/FIRST-PUSH.md` lists the commands for putting the project on GitHub. `--repo <name>`
   points every address at a repository with another name, while the npm package and the MCP
   Registry name stay `embedded-mcp`.
 - Telemetry: `telemetry_start`, `telemetry_read`, `telemetry_stop` and `telemetry_export`
   turn numeric serial output (CSV, `label:value` and JSON lines) into channels, and
-  `serial_open` takes `telemetry: true` to start from the first line. Run on a XIAO ESP32-C3 and
-  an UNO with labelled output, on macOS. The other formats are tested only against the scripted
-  serial backend.
+  `serial_open` takes `telemetry: true` to start from the first line. Historically run
+  (pre-remediation) on a XIAO ESP32-C3 and an UNO with labelled output, on macOS. The other
+  formats are tested only against the scripted serial backend.
 - Telemetry reads trailing units such as `temp:21.5C`, `v=3.3V` and `12.5 ms`, and reports them
   per channel in `units`. Units come from a fixed list, so `12345 bytes` stays a log line.
 
@@ -319,18 +323,18 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `npm test` and the install checks ran `--doctor` against the real machine, which ran
   `esptool version` beside any attached board. They now run it with no toolchain to find.
 
-## [0.1.0] - 2026-10-31
+### Original 0.1.0 scope prepared 2026-10-31
 
+#### Added
 
-Only three boards have been flashed on real hardware: on Windows, an Arduino UNO R3
-through `arduino_upload` and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`;
-on macOS, a Seeed XIAO ESP32-C3 through `arduino_upload`. Everything else below is covered
-by tests, or by real builds for the targets in `docs/boards.md`. The current code has never
-run on Linux, and the GitHub workflows have never run.
-
-### Added
-
-- MCP server over stdio, serving both current and older protocol revisions. 53 tools.
+- MCP server over stdio, serving both current and older protocol revisions (59 tools in this candidate,
+  expanded from the initial 53-tool baseline).
+- Historical hardware baseline (Oct 2026): three boards were flashed on real hardware prior to
+  remediation—on Windows, an Arduino UNO R3 through `arduino_upload` and a Seeed XIAO RP2040
+  through `pico_flash` and `arduino_upload`; on macOS, a Seeed XIAO ESP32-C3 through
+  `arduino_upload`. Everything else below is covered by tests, or by real builds for the targets
+  in `docs/boards.md`. The current code has never run on Linux, and the GitHub workflows have
+  not yet run on GitHub runners.
 - Arduino adapter on `arduino-cli`: board and library discovery, compile, upload,
   and companion tools for the Arduino IDE.
 - ESP-IDF adapter: build, flash, whole-flash erase, chip identification, target
@@ -371,7 +375,7 @@ run on Linux, and the GitHub workflows have never run.
 - Documentation: setup guides for Windows, macOS, Linux and Raspberry Pi, a tool
   reference, a board matrix and a troubleshooting guide.
 
-### Changed
+#### Changed
 
 - `arduino_upload` needs an explicit `port`, or `noPort: true` for a board that has none.
   It no longer takes the one matching board. A dry run may suggest a port.
@@ -384,7 +388,7 @@ run on Linux, and the GitHub workflows have never run.
   Linux, ARM64 Windows and Intel macOS runners.
 - Recorded tool output moved from `fixtures/` to `test/fixtures/`.
 
-### Security
+#### Security
 
 - Tools that write to a device or open its port refuse to pick a target by themselves. The
   exceptions are listed in the README's Safety section.

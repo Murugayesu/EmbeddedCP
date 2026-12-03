@@ -130,8 +130,9 @@ export interface LockInspection {
 }
 
 export class PortLockFiles {
-  /** Directories to try, most shared first. Only the head is ever in use. */
-  private readonly dirs: string[];
+  /** Directories to try, most shared first. Only the one at dirIndex is in use. */
+  private readonly dirs: readonly string[];
+  private dirIndex = 0;
   /** Directories whose ownership and mode are verified: the ones this module picked itself. */
   private readonly managed = new Set<string>();
   private readonly lstat: (path: string) => Promise<DirStat>;
@@ -171,6 +172,10 @@ export class PortLockFiles {
   }
 
   pathFor(key: string): string {
+    return this.pathForIn(this.dirs[this.dirIndex] ?? '', key);
+  }
+
+  private pathForIn(dir: string, key: string): string {
     // A port key can carry a colon (`dev:usbmodem1`), which is not a legal
     // filename character on Windows. The prefix matters as much: `com7` is a
     // reserved device name there, and Windows before 11 keeps treating it as the
@@ -181,7 +186,7 @@ export class PortLockFiles {
       safe.length <= MAX_FILE_STEM
         ? safe
         : `${safe.slice(0, MAX_FILE_STEM - 17)}-${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
-    return this.options.os.path.join(this.dirs[0] ?? '', `${stem}.lock`);
+    return this.options.os.path.join(dir, `${stem}.lock`);
   }
 
   async acquire(key: string, purpose: PortPurpose): Promise<HeldPortLock> {
@@ -503,19 +508,22 @@ export class PortLockFiles {
    * volume where the directory already exists. Undefined means no directory is left.
    */
   private async breakerInUsableDir(key: string, canonical: string): Promise<Breaker | undefined> {
-    while (this.dirs.length > 0) {
-      const dir = this.dirs[0] ?? '';
+    while (this.dirIndex < this.dirs.length) {
+      const idx = this.dirIndex;
+      const dir = this.dirs[idx] ?? '';
       try {
         await this.prepareDir(dir);
-        return await this.takeBreaker(key, this.pathFor(canonical));
+        return await this.takeBreaker(key, this.pathForIn(dir, canonical));
       } catch (err) {
         if (err instanceof LockContended) throw err;
         this.options.logger.warn('port lock directory is not usable', {
           dir,
           error: err instanceof Error ? err.message : String(err),
         });
-        if (this.dirs.length === 1) return undefined;
-        this.dirs.shift();
+        if (this.dirIndex === idx) {
+          if (idx + 1 >= this.dirs.length) return undefined;
+          this.dirIndex = idx + 1;
+        }
       }
     }
     return undefined;
@@ -530,7 +538,7 @@ export class PortLockFiles {
       return (await createExclusive(this.pathFor(canonical), holder)) ? 'created' : 'exists';
     } catch (err) {
       this.options.logger.warn('port lock cannot be written', {
-        dir: this.dirs[0],
+        dir: this.dirs[this.dirIndex],
         error: err instanceof Error ? err.message : String(err),
       });
       return 'unwritable';

@@ -237,6 +237,24 @@ describe('listVolume', () => {
       listVolume(linux, '/media/ada/CIRCUITPY', '', driveOptions({ readdir: never }, 30)),
     ).rejects.toSatisfy((err) => isEmbeddedError(err, 'TIMEOUT') && err.retryable);
   });
+
+  it('refuses to list when the volume root or a path segment is a symlink', async () => {
+    const volume = '/media/ada/CIRCUITPY';
+    for (const link of [volume, `${volume}/lib`, `${volume}/lib/sub`]) {
+      let listed = false;
+      const io = {
+        isSymlink: async (file: string) => file === link,
+        readdir: async () => {
+          listed = true;
+          return [];
+        },
+      };
+      await expect(listVolume(linux, volume, 'lib/sub', driveOptions(io))).rejects.toSatisfy(
+        (err) => isEmbeddedError(err, 'PATH_NOT_ALLOWED'),
+      );
+      expect(listed).toBe(false);
+    }
+  });
 });
 
 describe('copyToVolume', () => {

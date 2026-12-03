@@ -388,4 +388,23 @@ describe('turning a diagnosis into an error', () => {
     expect(err.toDisplayString()).toContain('wch-ic.com');
     expect(err.retryable).toBe(true);
   });
+
+  it('doctor flow runs PowerShell once when list({ refresh: true }) is followed by devicesWithoutPorts()', async () => {
+    const { runner, enumerator } = await windowsEnumerator('pnp-ch340-no-driver.json');
+    const ports = await enumerator.list({ refresh: true });
+    expect(ports).toEqual([]);
+    const unattached = await enumerator.devicesWithoutPorts();
+    expect(unattached).toHaveLength(1);
+    expect(runner.calls).toHaveLength(1);
+  });
+
+  it('propagates AbortSignal cancellation from list() before probing', async () => {
+    const { runner, enumerator } = await windowsEnumerator('pnp-empty.json');
+    const controller = new AbortController();
+    controller.abort();
+    await expect(enumerator.list({ signal: controller.signal })).rejects.toSatisfy((err: unknown) =>
+      isEmbeddedError(err, 'CANCELLED'),
+    );
+    expect(runner.calls).toEqual([]);
+  });
 });

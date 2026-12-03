@@ -49,6 +49,9 @@ export function registerFlashTool(reg: ToolRegistrar, deps: PicoToolDeps): void 
       newPort: z.string().optional(),
       warnings: z.array(z.string()).optional(),
       output: z.string().optional(),
+      suspendedSessions: z
+        .array(z.object({ sessionId: z.string(), stateAfter: z.string() }))
+        .optional(),
     }),
     description:
       "Writes firmware and reports which path was used. A .uf2 is copied to the board's UF2 " +

@@ -7,6 +7,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { readBoardManifest } from '../../../../src/adapters/platformio/target.js';
 import { ConfigSchema } from '../../../../src/core/config/schema.js';
 import { silentLogger } from '../../../../src/core/logging.js';
 import { buildOsInfo } from '../../../../src/core/os/platform.js';
@@ -264,6 +265,22 @@ describe('pio_upload', () => {
     const stated = await call(h, 'pio_upload', { dir: project, probe: 'stlink' });
     expect(stated.envelope.ok).toBe(true);
     expect(uploadCalls(h)[0]).not.toContain('--upload-port');
+  });
+
+  it('refuses a board id with path separators or traversal in readBoardManifest and pio_upload', async () => {
+    const os = buildOsInfo('win32');
+    for (const bad of ['../../outside', 'foo/bar', 'foo\\bar', '..']) {
+      await expect(readBoardManifest(os, { project, board: bad })).rejects.toMatchObject({
+        code: 'INVALID_ARGUMENT',
+      });
+    }
+
+    const badConfig = configJson(
+      envSection('n', { platform: 'atmelavr', board: '../../outside', upload_protocol: 'arduino' }),
+    );
+    const h = harness(badConfig);
+    const { envelope } = await call(h, 'pio_upload', { dir: project, port: 'COM250' });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
   });
 
   describe('with a real coordinator and a monitor open', () => {

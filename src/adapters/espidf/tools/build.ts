@@ -11,6 +11,7 @@
  * `idf_component.yml`.
  */
 
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
@@ -261,6 +262,8 @@ async function memoryReport(
     return parseSizeJson2(await deps.files.readText(out));
   } catch {
     return undefined;
+  } finally {
+    await fs.unlink(out).catch(() => {});
   }
 }
 

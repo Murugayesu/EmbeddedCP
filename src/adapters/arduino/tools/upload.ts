@@ -233,6 +233,8 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       const host = deps.ctx.os;
       const sketch = await resolveForRecipe(args.sketch, roots, { label: 'sketch' }, host);
       const fqbn = assertFqbn(args.fqbn);
+      const programmer =
+        args.programmer !== undefined ? assertProgrammer(args.programmer) : undefined;
       assertTargetArgs(args);
       const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
       const compileFirst = args.compile !== false;
@@ -261,7 +263,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
 
       const profile = await readProfile(cli, fqbn, tool);
       assertNoErase(fqbn, profile);
-      const effects = uploadEffects(profile, args.programmer);
+      const effects = uploadEffects(profile, programmer);
       assertEffectsConfirmed(fqbn, effects, {
         confirmed: (args as { confirm?: boolean }).confirm === true,
         dryRun,
@@ -297,7 +299,7 @@ export function registerUploadTool(reg: ToolRegistrar, deps: ArduinoToolDeps): v
       // form a native open needs is not something to hand a CLI's flag parser.
       if (target.port) request.port = toCliPath(target.port);
       if (target.protocol) request.protocol = target.protocol;
-      if (args.programmer) request.programmer = args.programmer;
+      if (programmer) request.programmer = programmer;
       if (args.verify) request.verify = true;
 
       const plan: UploadData = {
@@ -588,4 +590,13 @@ async function followMovedPort(
     }
   }
   return followed;
+}
+
+function assertProgrammer(programmer: string): string {
+  const trimmed = programmer.trim();
+  if (/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(trimmed)) return trimmed;
+  throw new EmbeddedError('INVALID_ARGUMENT', `\`${programmer}\` is not a valid programmer id.`, {
+    remediation: ['Use a programmer id from arduino_board_details, e.g. atmel_ice or usbasp.'],
+    details: { programmer },
+  });
 }

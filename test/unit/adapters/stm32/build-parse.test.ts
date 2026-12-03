@@ -160,4 +160,22 @@ describe('CubeIDE project metadata', () => {
     const found = await findArtifacts(path.join(root, 'Blink', 'STM32CubeIDE', 'Debug'), path);
     expect(found.map((f) => path.basename(f))).toEqual(['Blink.elf', 'Blink.hex']);
   });
+
+  it.each(['../evil', 'a/b', 'a\\b', '..', '.'])(
+    'refuses a .project whose <name> is %s',
+    async (badName) => {
+      const dir = await tempDir('embedded-mcp-stm32-badname-');
+      try {
+        await fs.writeFile(
+          path.join(dir, '.project'),
+          `<projectDescription><name>${badName}</name></projectDescription>`,
+        );
+        await fs.writeFile(path.join(dir, '.cproject'), cproject);
+        const err = await readCubeIdeProject(dir, path).catch((e: unknown) => e);
+        expect(isEmbeddedError(err, 'UNSUPPORTED_PROJECT')).toBe(true);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

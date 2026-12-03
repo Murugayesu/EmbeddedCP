@@ -9,11 +9,13 @@
 
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
+import { resolveSystem32Binary } from './bat.js';
 
 export interface KillTreeOptions {
   /** Grace period between the polite signal and SIGKILL, in milliseconds. */
   graceMs?: number;
   platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
   /** Replaces `process.kill`, so POSIX signalling can be tested from any host. */
   signal?: (pid: number, signal: NodeJS.Signals) => unknown;
 }
@@ -42,7 +44,7 @@ export async function killTree(child: ChildProcess, options: KillTreeOptions = {
   const exited = child.exitCode !== null || child.signalCode !== null;
 
   if (platform === 'win32') {
-    if (!exited) await runTaskkill(pid);
+    if (!exited) await runTaskkill(pid, options.env);
     // A wrapper may exit while a descendant keeps its pipes open. taskkill cannot
     // find that tree by the exited parent's PID, so stop waiting on those pipes.
     if (!(await waitForExit(child, graceMs))) {
@@ -86,10 +88,11 @@ function signalGroup(
   }
 }
 
-function runTaskkill(pid: number): Promise<void> {
+function runTaskkill(pid: number, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   return new Promise((resolve) => {
     try {
-      const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
+      const taskkill = resolveSystem32Binary('taskkill.exe', env);
+      const killer = spawn(taskkill, ['/pid', String(pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,
       });

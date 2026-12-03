@@ -6,7 +6,10 @@ matters most, so read it before relying on a path.
 
 ## What has been proven
 
-Three boards have been flashed on real hardware: on Windows, **an Arduino UNO R3
+**Historical hardware evidence (Oct/Nov 2026, not re-run on the December 2026 candidate):**
+Three boards were flashed on real hardware prior to the December 2026 remediation (current
+candidate validation is software-only with no physical boards attached; see
+[release-readiness-2026-12-02.md](release-readiness-2026-12-02.md)): on Windows, **an Arduino UNO R3
 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and
 `arduino_upload`**; on macOS (1 Nov 2026), **a Seeed XIAO ESP32-C3** through `arduino_upload`
 (the full `test/hil` suite, steps 1 to 7), `esp_flash` with raw images, `esp_erase_flash`,

@@ -195,11 +195,21 @@ export class EnvCache {
     const text = await readIfPresent(options.files, file);
     if (text === undefined) return undefined;
     try {
-      const parsed = JSON.parse(text) as CapturedEnv;
-      if (typeof parsed.sourceMtimeMs !== 'number' || !Array.isArray(parsed.pathEntries)) {
+      const parsed = JSON.parse(text) as Partial<CapturedEnv> | null;
+      if (
+        typeof parsed !== 'object' ||
+        parsed === null ||
+        typeof parsed.sourceMtimeMs !== 'number' ||
+        !Array.isArray(parsed.pathEntries) ||
+        !parsed.pathEntries.every((entry) => typeof entry === 'string') ||
+        typeof parsed.vars !== 'object' ||
+        parsed.vars === null ||
+        Array.isArray(parsed.vars) ||
+        !Object.values(parsed.vars).every((value) => typeof value === 'string')
+      ) {
         return undefined;
       }
-      return parsed;
+      return parsed as CapturedEnv;
     } catch {
       return undefined;
     }

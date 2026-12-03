@@ -139,7 +139,19 @@ export function registerSetTargetTool(reg: ToolRegistrar, deps: EspToolDeps): vo
       let backedUp: string | undefined;
       let hasSdkconfig = true;
       try {
-        await fs.stat(sdkconfig);
+        const stat = await fs.lstat(sdkconfig);
+        if (stat.isSymbolicLink()) {
+          throw new EmbeddedError(
+            'PATH_NOT_ALLOWED',
+            `Refusing to back up \`${sdkconfig}\` because it is a symbolic link.`,
+            {
+              remediation: [
+                'Replace the symlink with a regular sdkconfig file, or remove it before running esp_set_target.',
+              ],
+              details: { sdkconfig },
+            },
+          );
+        }
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
         hasSdkconfig = false;

@@ -88,4 +88,78 @@ describe('MCP result budget', () => {
     });
     expect(result.structuredContent).not.toHaveProperty('error.details');
   });
+
+  it('matches exact UTF-8 wire bytes when summary.length > maxChars with escaping and emoji', () => {
+    const summary = `HEAD-${'🌡️\\"\n\t'.repeat(400)}-TAIL`;
+    expect(summary.length).toBeGreaterThan(LIMIT);
+    const result = okResult(summary, { value: 42 }, { maxChars: LIMIT });
+    const actualBytes = bytes(result);
+    expect(actualBytes).toBeLessThanOrEqual(LIMIT);
+    expect(result.structuredContent).toEqual({
+      ok: true,
+      data: { value: 42 },
+      truncated: true,
+    });
+    expect(result.content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('HEAD-'),
+    });
+    expect(result.content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('-TAIL'),
+    });
+    // Verify binary search did not leave large unused budget when more text could fit.
+    expect(actualBytes).toBeGreaterThan(LIMIT - 40);
+  });
+
+  it('caps 1 MiB okResult data payloads within the wire limit', () => {
+    const oneMib = 1024 * 1024;
+    const result = okResult(
+      'START and END',
+      { blob: 'a'.repeat(oneMib), items: Array.from({ length: 1000 }, (_, i) => `item-${i}`) },
+      { maxChars: LIMIT },
+    );
+    expect(bytes(result)).toBeLessThanOrEqual(LIMIT);
+    expect(result.structuredContent).toMatchObject({
+      ok: true,
+      truncated: true,
+      warnings: ['Structured data was omitted because it exceeded the result limit.'],
+    });
+    expect(result.structuredContent).not.toHaveProperty('data');
+  });
+
+  it('falls back conservatively when data has a toJSON hook', () => {
+    const data = {
+      big: 'x'.repeat(2000),
+      toJSON: () => ({ small: true }),
+    };
+    const result = okResult('ok', data, { maxChars: LIMIT });
+    expect(bytes(result)).toBeLessThanOrEqual(LIMIT);
+    expect(result.structuredContent).toEqual({
+      ok: true,
+      data,
+    });
+  });
+
+  it('caps 1 MiB errorResult payloads within the wire limit', () => {
+    const oneMib = 1024 * 1024;
+    const result = errorResult(
+      {
+        code: 'TIMEOUT',
+        message: `timeout ${'m'.repeat(oneMib / 2)}`,
+        hint: `hint ${'h'.repeat(1024)}`,
+        remediation: ['check cable', 'reset board'],
+        stderrTail: 'stderr '.repeat(Math.ceil(oneMib / 14)),
+        retryable: true,
+      },
+      LIMIT,
+    );
+    expect(bytes(result)).toBeLessThanOrEqual(LIMIT);
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      ok: false,
+      truncated: true,
+      error: { code: 'TIMEOUT' },
+    });
+  });
 });

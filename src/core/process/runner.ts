@@ -134,7 +134,7 @@ export class RealProcessRunner implements ProcessRunner {
     const wantsKillTree = options.killTree ?? true;
     const started = Date.now();
 
-    const invocation = resolveInvocation(cmd, args, platform);
+    const invocation = resolveInvocation(cmd, args, platform, options.env ?? process.env);
     const spawnOptions: SpawnOptions = {
       cwd: options.cwd,
       env: options.env,
@@ -188,7 +188,7 @@ export class RealProcessRunner implements ProcessRunner {
     let cancelled = false;
 
     const stop = async () => {
-      if (wantsKillTree) await killTree(child, { platform });
+      if (wantsKillTree) await killTree(child, { platform, env: options.env });
       else child.kill('SIGTERM');
     };
 
@@ -266,7 +266,7 @@ export class RealProcessRunner implements ProcessRunner {
     options: SpawnLongLivedOptions = {},
   ): LongLivedProcess {
     const platform = options.platform ?? process.platform;
-    const invocation = resolveInvocation(cmd, args, platform);
+    const invocation = resolveInvocation(cmd, args, platform, options.env ?? process.env);
     const spawnOptions: SpawnOptions = {
       cwd: options.cwd,
       env: options.env,
@@ -285,7 +285,7 @@ export class RealProcessRunner implements ProcessRunner {
     } catch (err) {
       throw spawnFailure(err, cmd, args);
     }
-    return new SupervisedChild(child, cmd, args, platform, options.killTree ?? true);
+    return new SupervisedChild(child, cmd, args, platform, options.killTree ?? true, options.env);
   }
 }
 
@@ -300,6 +300,7 @@ class SupervisedChild implements LongLivedProcess {
     args: readonly string[],
     private readonly platform: NodeJS.Platform,
     private readonly wantsKillTree: boolean,
+    private readonly env?: NodeJS.ProcessEnv,
   ) {
     this.display = displayCommand(cmd, args);
     // A write racing the child's exit raises EPIPE on the pipe itself, which
@@ -345,8 +346,11 @@ class SupervisedChild implements LongLivedProcess {
 
   async stop(): Promise<void> {
     if (this.exit) return;
-    if (this.wantsKillTree) await killTree(this.child, { platform: this.platform });
-    else this.child.kill('SIGTERM');
+    if (this.wantsKillTree) {
+      await killTree(this.child, { platform: this.platform, env: this.env });
+    } else {
+      this.child.kill('SIGTERM');
+    }
   }
 
   private finish(exit: LongLivedExit): void {
@@ -363,9 +367,10 @@ function resolveInvocation(
   cmd: string,
   args: readonly string[],
   platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv = process.env,
 ): { file: string; args: string[]; windowsVerbatimArguments?: true } {
   if (platform === 'win32' && isBatchScript(cmd)) {
-    return buildBatchInvocation(cmd, args);
+    return buildBatchInvocation(cmd, args, undefined, env);
   }
   return { file: cmd, args: [...args] };
 }

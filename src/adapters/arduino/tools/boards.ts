@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import type { ToolRegistrar } from '../../../mcp/registrar.js';
 import { assertAdditionalUrls } from '../board-manager.js';
+import { assertFqbn } from '../chip/board.js';
 import type { BoardDetails, BoardListing, DetectedPort } from '../wire.js';
 import type { ArduinoToolDeps } from './deps.js';
 import { additionalUrlsField, callOptions, truncationNote } from './deps.js';
@@ -85,10 +86,11 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
     }),
     summarize: (data: BoardListData) => summarizeBoardList(data),
     handler: async (args, tool): Promise<BoardListData> => {
+      const fqbn = args.fqbn ? assertFqbn(args.fqbn) : undefined;
       const { cli } = await deps.runtime.require();
       const ports = await cli.boardList(
         {
-          ...(args.fqbn ? { fqbn: args.fqbn } : {}),
+          ...(fqbn ? { fqbn } : {}),
           ...(args.discoverySeconds ? { discoveryTimeout: `${args.discoverySeconds}s` } : {}),
         },
         callOptions(tool, LIST_TIMEOUT_MS),
@@ -123,9 +125,10 @@ export function registerBoardTools(reg: ToolRegistrar, deps: ArduinoToolDeps): v
     }),
     summarize: (data: BoardDetails) => summarizeDetails(data),
     handler: async (args, tool): Promise<BoardDetails> => {
+      const fqbn = assertFqbn(args.fqbn);
       const explicit = assertAdditionalUrls(args.additionalUrls ?? []);
       const { cli, indexes } = await deps.runtime.require();
-      return cli.boardDetails(args.fqbn, {
+      return cli.boardDetails(fqbn, {
         ...callOptions(tool, DETAILS_TIMEOUT_MS),
         ...(args.full ? { full: true } : {}),
         additionalUrls: indexes.forCall({ explicit }),

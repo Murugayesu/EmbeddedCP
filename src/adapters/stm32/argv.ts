@@ -399,5 +399,5 @@ export function headlessBuildArgv(request: HeadlessBuildRequest): string[] {
 }
 
 export function escapeRegex(text: string): string {
-  return text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  return text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 }

@@ -192,6 +192,9 @@ async function buildOnce(
  * the import is skipped on a second build (verified present after an import).
  */
 async function isImported(deps: Stm32ToolDeps, workspace: string, name: string): Promise<boolean> {
+  if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) {
+    return false;
+  }
   const marker = deps.ctx.os.path.join(
     workspace,
     '.metadata',

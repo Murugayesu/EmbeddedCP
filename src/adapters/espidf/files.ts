@@ -7,6 +7,7 @@
  */
 
 import fs from 'node:fs/promises';
+import type path from 'node:path';
 
 export interface FileStat {
   mtimeMs: number;
@@ -21,6 +22,8 @@ export interface IdfFs {
   readBytes(file: string, limit?: number): Promise<Uint8Array>;
   /** Undefined when the path does not exist or cannot be read. */
   stat(file: string): Promise<FileStat | undefined>;
+  /** Canonical path with symlinks resolved; undefined when it does not exist. */
+  realpath(file: string): Promise<string | undefined>;
   /** Directory entry names; empty when the directory is missing. */
   list(dir: string): Promise<string[]>;
   writeText(file: string, text: string): Promise<void>;
@@ -47,6 +50,13 @@ export const realIdfFs: IdfFs = {
       return undefined;
     }
   },
+  async realpath(file) {
+    try {
+      return await fs.realpath(file);
+    } catch {
+      return undefined;
+    }
+  },
   async list(dir) {
     try {
       return await fs.readdir(dir);
@@ -68,4 +78,12 @@ export async function readIfPresent(files: IdfFs, file: string): Promise<string 
   } catch {
     return undefined;
   }
+}
+
+/** True when `candidate` sits inside `dir` (not `dir` itself and not outside it). */
+export function isInsideDir(candidate: string, dir: string, pathApi: path.PlatformPath): boolean {
+  const rel = pathApi.relative(dir, candidate);
+  return (
+    rel !== '' && rel !== '..' && !rel.startsWith(`..${pathApi.sep}`) && !pathApi.isAbsolute(rel)
+  );
 }

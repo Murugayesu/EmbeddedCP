@@ -225,4 +225,28 @@ describe('releasing', () => {
     await locks.releaseAll();
     expect(await fs.readdir(dir)).toEqual([]);
   });
+
+  it('falls back to the same usable directory for concurrent acquires when primary is unusable', async () => {
+    const root = await makeDir();
+    const primary = path.join(root, 'not-a-dir');
+    await fs.writeFile(primary, 'blocker', 'utf8');
+    const runtimeDir = path.join(root, 'runtime');
+    await fs.mkdir(runtimeDir, { recursive: true });
+
+    const locks = new PortLockFiles({
+      os: buildOsInfo('win32', { env: { XDG_RUNTIME_DIR: runtimeDir } }),
+      logger: silentLogger(),
+      dir: primary,
+    });
+
+    const [first, second] = await Promise.all([
+      locks.acquire('com7', 'monitor'),
+      locks.acquire('com8', 'flash'),
+    ]);
+
+    const expectedDir = path.join(runtimeDir, 'embedded-mcp', 'locks');
+    expect(path.dirname(first.path)).toBe(expectedDir);
+    expect(path.dirname(second.path)).toBe(expectedDir);
+    await locks.releaseAll();
+  });
 });

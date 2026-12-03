@@ -150,4 +150,18 @@ describe('stm32_build', () => {
     const { envelope } = await call(h, 'stm32_build', { project: projectDir });
     expect(envelope.error?.code).toBe('PATH_NOT_ALLOWED');
   });
+
+  it('refuses a .project with a non-single-segment name before invoking the IDE', async () => {
+    const badDir = path.join(root, 'BadProj');
+    await fs.mkdir(badDir, { recursive: true });
+    await fs.writeFile(
+      path.join(badDir, '.project'),
+      '<projectDescription><name>../../outside</name></projectDescription>',
+    );
+    await fs.writeFile(path.join(badDir, '.cproject'), CPROJECT);
+    const h = harness({ stdout: '' });
+    const { envelope } = await call(h, 'stm32_build', { project: badDir });
+    expect(envelope.error?.code).toBe('UNSUPPORTED_PROJECT');
+    expect(buildArgs(h)).toEqual([]);
+  });
 });

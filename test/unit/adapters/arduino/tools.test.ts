@@ -232,6 +232,16 @@ describe('board lookup tools', () => {
     expect(envelope.error?.code).toBe('TOOL_FAILED');
     expect(envelope.error?.message).toContain('Unknown FQBN');
   });
+
+  it('rejects a malformed FQBN before invoking arduino-cli on board_list and board_details', async () => {
+    const h = harness();
+    const listRes = await call(h, 'arduino_list_boards', { fqbn: '--help' });
+    expect(listRes.envelope.error?.code).toBe('INVALID_ARGUMENT');
+    const detailsRes = await call(h, 'arduino_board_details', { fqbn: 'not-an-fqbn' });
+    expect(detailsRes.envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(argsMatching(h, 'board', 'list')).toEqual([]);
+    expect(argsMatching(h, 'board', 'details')).toEqual([]);
+  });
 });
 
 describe('core tools', () => {
@@ -495,6 +505,13 @@ describe('library tools', () => {
     expect(envelope.data?.libraries as unknown[]).toHaveLength(74);
   });
 
+  it('rejects a malformed FQBN before invoking arduino-cli on lib_list', async () => {
+    const h = harness();
+    const { envelope } = await call(h, 'arduino_lib_list', { fqbn: '--all' });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(argsMatching(h, 'lib', 'list')).toEqual([]);
+  });
+
   it('builds `lib install` only after confirmation', async () => {
     const h = harness((r) => r.on('arduino-cli', ['lib', 'install']).reply({ stdout: '' }));
     const refused = await call(h, 'arduino_lib_install', { library: 'Servo' });
@@ -510,6 +527,20 @@ describe('library tools', () => {
       '--',
       'Servo@1.2.1',
     ]);
+  });
+});
+
+describe('arduino_upload validation', () => {
+  it('rejects a flag-like programmer id before invoking arduino-cli', async () => {
+    const h = harness();
+    const { envelope } = await call(h, 'arduino_upload', {
+      sketch,
+      fqbn: 'arduino:avr:uno',
+      port: 'COM3',
+      programmer: '--erase',
+    });
+    expect(envelope.error?.code).toBe('INVALID_ARGUMENT');
+    expect(argsMatching(h, 'upload')).toEqual([]);
   });
 });
 

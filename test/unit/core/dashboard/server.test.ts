@@ -745,7 +745,7 @@ describe('the single-use launch link', () => {
 
 describe('the stream cap', () => {
   it('refuses a seventeenth stream with 503 and leaves the idle stop working', async () => {
-    const { server, base } = await started({ idleStopMs: 150 });
+    const { server, base } = await started({ idleStopMs: 1_000 });
     const open = Array.from({ length: 16 }, () => stream(`${base}events`));
     // Sixteen connections on a loaded 2-CPU CI runner can take longer than the
     // default wait; the guarantee is the 503, not how fast the streams arrive.

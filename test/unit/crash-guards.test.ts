@@ -112,4 +112,20 @@ describe('normal shutdown', () => {
     ).rejects.toThrow('closed');
     expect(shutdown).toHaveBeenCalledOnce();
   });
+
+  it('bounds a hung transport close and still runs shutdown', async () => {
+    const shutdown = vi.fn(async () => undefined);
+    await expect(
+      closeBeforeShutdown(() => new Promise<void>(() => undefined), shutdown, 20),
+    ).rejects.toThrow(/transport close timed out/);
+    expect(shutdown).toHaveBeenCalledOnce();
+  });
+
+  it('bounds a hung shutdown so normal exit cannot hang forever', async () => {
+    const stopServing = vi.fn(async () => undefined);
+    await expect(
+      closeBeforeShutdown(stopServing, () => new Promise<void>(() => undefined), 20),
+    ).rejects.toThrow(/shutdown timed out/);
+    expect(stopServing).toHaveBeenCalledOnce();
+  });
 });

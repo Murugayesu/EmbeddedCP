@@ -436,20 +436,27 @@ export class MacosUsbProbe implements UsbDeviceProbe {
 
   constructor(private readonly deps: MacosUsbProbeDeps) {}
 
-  async scan(options: { refresh?: boolean } = {}): Promise<UsbProbeResult> {
+  async scan(options: { refresh?: boolean; signal?: AbortSignal } = {}): Promise<UsbProbeResult> {
+    if (options.signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', 'macOS USB device probe was cancelled.');
+    }
     const now = Date.now();
     if (!options.refresh && this.cache && now - this.cache.at < CACHE_TTL_MS) {
       return this.cache.result;
     }
     const [nodes, devices] = await Promise.all([
-      this.read(IOREG_PATH, IOREG_ARGS, IOREG_TIMEOUT_MS, parseIoregSerialNodes),
+      this.read(IOREG_PATH, IOREG_ARGS, IOREG_TIMEOUT_MS, parseIoregSerialNodes, options.signal),
       this.read(
         SYSTEM_PROFILER_PATH,
         SYSTEM_PROFILER_ARGS,
         PROFILER_TIMEOUT_MS,
         parseSystemProfilerUsb,
+        options.signal,
       ),
     ]);
+    if (options.signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', 'macOS USB device probe was cancelled.');
+    }
     if (nodes === undefined && devices === undefined) {
       throw new EmbeddedError(
         'TOOL_FAILED',
@@ -477,14 +484,17 @@ export class MacosUsbProbe implements UsbDeviceProbe {
     args: string[],
     timeoutMs: number,
     parse: (stdout: string) => T,
+    signal?: AbortSignal,
   ): Promise<T | undefined> {
     try {
       const run = await this.deps.runner.run(markResolved(exe), args, {
         timeoutMs,
         platform: 'darwin',
+        ...(signal ? { signal } : {}),
       });
       return run.code === 0 ? parse(run.stdout) : undefined;
     } catch (err) {
+      if (signal?.aborted) throw err;
       this.deps.logger.debug('macos usb probe source failed', {
         tool: exe,
         error: err instanceof Error ? err.message : String(err),

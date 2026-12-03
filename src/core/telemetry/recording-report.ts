@@ -74,7 +74,10 @@ class Bucket {
     const o = c * 4;
     if (this.seen[c] !== 2) {
       this.seen[c] = 2;
-      this.stats.set([value, value, at, at], o);
+      this.stats[o] = value;
+      this.stats[o + 1] = value;
+      this.stats[o + 2] = at;
+      this.stats[o + 3] = at;
       return;
     }
     if (value < (this.stats[o] ?? value)) {
@@ -159,11 +162,14 @@ export class ReportAccumulator {
   private readonly names: string[] = [];
 
   addSample(t: number, values: Record<string, number | null>): void {
-    this.summary.addValues(values);
     this.span(t);
     const ordinal = this.total++;
+    const keys = Object.keys(values);
+    for (const name of keys) {
+      this.summary.add(name, values[name]);
+    }
     if (this.exact) {
-      for (const name of Object.keys(values)) this.channelIndex(name);
+      for (const name of keys) this.channelIndex(name);
       this.exact.push({ t, values: { ...values } });
       const held = this.exact.length;
       if (held > REPORT_MAX_SAMPLES || held * this.names.length > REPORT_CELL_BUDGET) {
@@ -171,7 +177,7 @@ export class ReportAccumulator {
       }
       return;
     }
-    this.bucketAdd(ordinal, t, values);
+    this.bucketAdd(ordinal, t, values, keys);
   }
 
   get samples(): number {
@@ -229,11 +235,16 @@ export class ReportAccumulator {
     const kept = this.exact ?? [];
     this.exact = undefined;
     kept.forEach((sample, i) => {
-      this.bucketAdd(i, sample.t, sample.values);
+      this.bucketAdd(i, sample.t, sample.values, Object.keys(sample.values));
     });
   }
 
-  private bucketAdd(ordinal: number, t: number, values: Record<string, number | null>): void {
+  private bucketAdd(
+    ordinal: number,
+    t: number,
+    values: Record<string, number | null>,
+    keys: readonly string[],
+  ): void {
     let current = this.buckets[this.buckets.length - 1];
     if (!current || current.n >= this.size) {
       current = new Bucket(t);
@@ -241,9 +252,8 @@ export class ReportAccumulator {
     }
     current.n += 1;
     current.t1 = t;
-    for (const name of Object.keys(values)) {
-      const value = Object.hasOwn(values, name) ? values[name] : undefined;
-      current.note(this.channelIndex(name), value, ordinal);
+    for (const name of keys) {
+      current.note(this.channelIndex(name), values[name], ordinal);
     }
     // After the values, and a loop: a channel appearing late lowers the limit for
     // every bucket already held, and one compaction may not reach the new limit.

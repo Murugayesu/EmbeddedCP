@@ -98,6 +98,11 @@ export class MemoryFs implements IdfFs {
     return this.fallback?.stat(file);
   }
 
+  async realpath(file: string): Promise<string | undefined> {
+    if (this.files.has(file)) return file;
+    return this.fallback?.realpath(file);
+  }
+
   async list(dir: string): Promise<string[]> {
     return this.fallback ? this.fallback.list(dir) : [];
   }

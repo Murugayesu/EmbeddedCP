@@ -461,4 +461,52 @@ describe('per-call confirmation tiers', () => {
     const err = (result.structuredContent as { error: { hint?: string } }).error;
     expect(err.hint).toBe('This changes installed software or project files.');
   });
+
+  it('keeps confirmHint schema descriptions, output schemas, and annotations isolated across tools', () => {
+    const { fake, reg } = setup();
+    reg.tool({
+      name: 'test_local_custom',
+      title: 'T',
+      description: 'd',
+      input: z.object({ target: z.string() }),
+      output: z.object({ written: z.number() }),
+      destructive: 'local',
+      confirmHint: 'Overwrites the board config.',
+      annotations: { idempotentHint: false },
+      summarize: () => 's',
+      handler: async () => ({ written: 1 }),
+    });
+    reg.tool({
+      name: 'test_local_default',
+      title: 'T',
+      description: 'd',
+      input: z.object({ path: z.string() }),
+      destructive: 'local',
+      summarize: () => 's',
+      handler: async () => ({}),
+    });
+
+    const custom = fake.tools.get('test_local_custom');
+    const plain = fake.tools.get('test_local_default');
+    if (!custom || !plain) throw new Error('tools were not registered');
+
+    const customInput = custom.config.inputSchema as z.ZodObject;
+    const plainInput = plain.config.inputSchema as z.ZodObject;
+    expect(customInput.shape.confirm.description).toBe(
+      'Must be true to proceed. Overwrites the board config.',
+    );
+    expect(plainInput.shape.confirm.description).toBe(
+      'Must be true to proceed. This changes installed software or project files.',
+    );
+    expect(Object.keys(customInput.shape).sort()).toEqual(['confirm', 'target']);
+    expect(Object.keys(plainInput.shape).sort()).toEqual(['confirm', 'path']);
+
+    const customOutput = custom.config.outputSchema as z.ZodObject;
+    const plainOutput = plain.config.outputSchema as z.ZodObject;
+    expect(customOutput.safeParse({ ok: true, data: { written: 'bad' } }).success).toBe(false);
+    expect(plainOutput.safeParse({ ok: true, data: { written: 'bad' } }).success).toBe(true);
+
+    expect(custom.config.annotations?.idempotentHint).toBe(false);
+    expect(plain.config.annotations?.idempotentHint).toBe(true);
+  });
 });

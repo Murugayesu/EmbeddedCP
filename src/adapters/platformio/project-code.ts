@@ -48,6 +48,7 @@ import { EmbeddedError } from '../../core/errors.js';
 import type { OsInfo } from '../../core/os/platform.js';
 import { resolveInsideRoots } from '../../core/paths.js';
 import type { AdapterContext } from '../types.js';
+import { assertBoardId } from './argv.js';
 import type { PioEnvironment, ProjectConfig } from './config.js';
 import { multiValues } from './config.js';
 import { assertPioSafePath } from './paths.js';
@@ -324,10 +325,11 @@ async function boardFindings(
   roots: readonly string[] | undefined,
 ): Promise<Found[]> {
   if (!env.board) return [];
+  const board = assertBoardId(env.board);
   const p = os.path;
   const configured = config.platformio.boards_dir?.[0];
   const dir = await assertInsideRoots(os, project, 'boards_dir', configured ?? 'boards', roots);
-  const file = p.join(dir, `${env.board}.json`);
+  const file = p.join(dir, `${board}.json`);
   const flags = buildSection(await readManifest(file)).extra_flags;
   return shellValues(flags).map((value) => ({
     kind: 'shell-value',

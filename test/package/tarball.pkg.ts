@@ -142,7 +142,7 @@ describe('finding the tarball', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(folder, { recursive: true, force: true });
+    fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('takes a single name', () => {
@@ -227,7 +227,7 @@ describe('the module and the script around it', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(work, { recursive: true, force: true });
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('does nothing on import, unlike the script it came from', () => {

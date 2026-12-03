@@ -8,6 +8,20 @@ The first release needs one person to make some decisions, because they depend
 on who owns the project. `node scripts/preflight-release.mjs` refuses to release
 until they are made, so run it at any point to see what is left.
 
+## v0.1.0 release gate checklist
+
+The [release-readiness report](../docs/release-readiness-2026-12-02.md) records the current evidence and accepted limits. Complete these gates in order before creating a release tag:
+
+- [x] Clear the code and tool audit findings, run the local unit/package, MCP protocol, strict toolchain integration, lint, typecheck, build, preflight, dependency audit, npm tarball smoke and MCPB verification gates.
+- [x] Meet the fixed performance thresholds for 59-tool registration, startup, tool calls, synthetic serial and telemetry throughput, memory, large results, concurrent calls and shutdown under load in the source, npm tarball and MCPB forms.
+- [ ] Restore GitHub authentication and network access, push the candidate, and require passing Linux, macOS, Windows, ARM and Node 22/24/26 CI matrix results. The workflow skips private repositories.
+- [ ] Verify physical flash and serial paths on each board claimed as tested for this release, or retain only the clearly marked historical hardware evidence.
+- [ ] Confirm repository visibility, GitHub Actions, private vulnerability reporting, the `release` environment and reviewer, the `v*` tag ruleset, and Dependabot settings.
+- [ ] Confirm npm package ownership/availability, perform first-publish bootstrap if needed, and configure Trusted Publishing for `release.yml`.
+- [ ] Review the historical commit-identity preflight warning and final release notes, then tag the verified commit and monitor the release workflow, npm package, GitHub Release and MCP Registry listing.
+
+`origin/main` already exists. The first-push history instructions below are historical guidance; do not rewrite or force-push an existing shared branch as a routine release step.
+
 Steps marked `[R]` come from the npm, GitHub and MCP Registry documentation as
 read in October 2026. They have never been run for this project, because nothing
 has been published yet.
@@ -20,8 +34,8 @@ explains what they do.
 **Decide what to do about the git history.** A push publishes every commit, not
 just the latest files, and rewriting history after people have cloned it does
 not recall anything. Preflight scans the history, merge commits included, and that
-check passes: every author and committer is a noreply address, and no commit adds a
-home directory. A `[scan]` refusal means a scan could not run, which is never a pass.
+scan currently passes with one historical non-noreply identity warning. A `[scan]`
+refusal means a scan could not run, which is never a pass.
 
 It cannot see everything, because it only knows the names in git config and the
 account on this machine. Pass any others in `EMBEDDED_MCP_PREFLIGHT_DENY`, separated
@@ -29,10 +43,9 @@ by commas. A finding names its commit, and the last line lists every commit a re
 has to cover. The scan reads every ref, so it only passes in a clone that holds nothing
 but the branch being published.
 
-One known item remains: older commits hold two Bluetooth headset model names in an
-`arduino-cli` capture. They are product names, not a person's, and they are gone from the
-current tree. Step 0 of FIRST-PUSH.md rewrites them out, in a new clone, and that clone is
-what gets pushed from then on. The rewrite has to happen before the push.
+Older first-push notes describe removing two Bluetooth headset model names from an
+`arduino-cli` capture. The branch is already tracked by `origin/main`; review the
+existing history and coordinate any rewrite with its users before changing it.
 
 **The launcher's file mode** is already recorded as executable, and preflight refuses
 it if that is lost. Windows cannot set it, so if a commit from there drops it:
@@ -112,7 +125,7 @@ puts them in that order.
 **npm** `[R]`: a brand-new package cannot use trusted publishing, because the
 settings page that configures it belongs to a package that already exists. So:
 
-1. Check that `embedded-mcp` is still unclaimed. It was free on 2026-10-31.
+1. Check that `embedded-mcp` is still unclaimed on npmjs.com before publishing.
 2. Publish the first version by hand, after `npm login`, from a clean checkout of
    the release commit. `prepublishOnly` runs all the gates, including preflight:
 
@@ -155,6 +168,7 @@ subject, so the same login works.
 
    ```bash
    npm run lint && npm run typecheck && npm run build && npm test && npm run test:mcp
+   npm run audit && npm run smoke:tarball && npm run build:mcpb
    node scripts/preflight-release.mjs
    ```
 
@@ -243,5 +257,4 @@ because a release only happens after the repository is public.
 `server.json` lists the npm package only. The registry can also list the bundle,
 as a `registryType: "mcpb"` entry with the GitHub Release URL as `identifier` and
 a `fileSha256`. `scripts/build-mcpb.mjs` prints that hash and writes it to
-`SHA256SUMS`. It needs a URL that exists only once the owner is known, so it is not
-there yet.
+`SHA256SUMS`. Add that entry once the first GitHub Release URL exists.

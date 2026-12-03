@@ -36,6 +36,18 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  # Audits the full tree (including devDependencies, where bundled runtime deps live).
+  dependency-audit:
+    runs-on: ubuntu-latest
+    if: ${{ !github.event.repository.private }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm run audit
+
   # Needs no install: leaks and version drift should fail fast and cheaply.
   preflight:
     runs-on: ubuntu-latest
@@ -142,6 +154,24 @@ jobs:
       - name: Pack, install into an empty directory and run
         run: node scripts/smoke-tarball.mjs
 
+  mcpb-bundle:
+    runs-on: ubuntu-latest
+    if: ${{ !github.event.repository.private }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build, validate and smoke-test the MCPB bundle
+        run: node scripts/build-mcpb.mjs --skip-build
+      - name: Check the bundle against its checksum
+        working-directory: dist-mcpb
+        run: sha256sum --strict --check SHA256SUMS
+
   integration-arduino:
     name: integration-arduino (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
@@ -186,6 +216,7 @@ jobs:
         with:
           version: '1.x'
       - name: Cache Arduino cores
+        id: arduino-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/arduino15
@@ -193,6 +224,7 @@ jobs:
           # cache holds native compilers that only run on one of them.
           key: ${{ runner.os }}-${{ runner.arch }}-arduino15-avr-v2
       - name: Install the AVR core
+        if: steps.arduino-cache.outputs.cache-hit != 'true'
         run: |
           arduino-cli core update-index
           arduino-cli core install arduino:avr

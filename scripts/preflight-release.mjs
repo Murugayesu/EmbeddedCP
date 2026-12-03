@@ -51,7 +51,7 @@ const MANIFEST = 'packaging/mcpb/manifest.json';
 export const GITHUB_LOGIN = '[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}';
 /** The lookbehind stops `notgithub.com` and `x.github.com` passing for GitHub. */
 const GITHUB_URL = new RegExp(
-  `(?<![A-Za-z0-9.-])github\\.com[/:](${GITHUB_LOGIN})\\/[^/]+?(?:\\.git)?\\/?$`,
+  `(?<![A-Za-z0-9.-])github\\.com[/:](${GITHUB_LOGIN})\\/([^/]+?)(?:\\.git)?\\/?$`,
 );
 const REGISTRY_NAME = new RegExp(`^io\\.github\\.(${GITHUB_LOGIN})\\/[a-zA-Z0-9._-]+$`);
 const MAX_REGISTRY_DESCRIPTION = 100;
@@ -67,6 +67,11 @@ function readJson(root, file, report) {
 
 function githubOwner(url) {
   return GITHUB_URL.exec(url)?.[1];
+}
+
+function githubRepo(url) {
+  const match = GITHUB_URL.exec(url);
+  return match ? `${match[1]}/${match[2]}` : undefined;
 }
 
 function repositoryUrl(pkg) {
@@ -126,11 +131,36 @@ function checkRegistryName(pkg, server, report) {
     report.release('registry', 'package.json "mcpName" and server.json "name" must be equal.');
   }
   const namespace = REGISTRY_NAME.exec(pkg.mcpName)?.[1];
-  const owner = githubOwner(repositoryUrl(pkg) ?? '');
+  const pkgRepoUrl = repositoryUrl(pkg) ?? '';
+  const owner = githubOwner(pkgRepoUrl);
   if (!namespace) {
     report.release('registry', 'package.json "mcpName" must be io.github.<owner>/<name>.');
   } else if (owner && namespace.toLowerCase() !== owner.toLowerCase()) {
     report.release('registry', 'The "mcpName" namespace does not match the repository owner.');
+  }
+  const serverRepo = server.repository?.url;
+  if (typeof serverRepo === 'string' && !serverRepo.includes(OWNER_PLACEHOLDER)) {
+    const expectedRepo = githubRepo(pkgRepoUrl);
+    const actualRepo = githubRepo(serverRepo);
+    if (!actualRepo) {
+      report.release(
+        'registry',
+        `server.json "repository.url" is not a real GitHub URL: ${serverRepo}`,
+      );
+    } else if (expectedRepo && actualRepo.toLowerCase() !== expectedRepo.toLowerCase()) {
+      report.release(
+        'registry',
+        `server.json "repository.url" (${actualRepo}) does not match package.json (${expectedRepo}).`,
+      );
+    }
+  }
+  for (const entry of server.packages ?? []) {
+    if (pkg.name && entry.identifier && entry.identifier !== pkg.name) {
+      report.fail(
+        'registry',
+        `server.json packages[${entry.identifier}] does not match package.json name ${pkg.name}.`,
+      );
+    }
   }
 }
 
@@ -153,7 +183,7 @@ function manifestOwnerFields(manifest) {
   ];
 }
 
-function checkManifest(manifest, report) {
+function checkManifest(pkg, manifest, report) {
   if (!manifest) return;
   for (const [field, value] of manifestOwnerFields(manifest)) {
     if (typeof value === 'string' && value.includes(OWNER_PLACEHOLDER)) {
@@ -164,6 +194,18 @@ function checkManifest(manifest, report) {
       );
     }
   }
+  if (manifest.name !== undefined && pkg.name && manifest.name !== pkg.name) {
+    report.fail(
+      'manifest',
+      `${MANIFEST} "name" (${manifest.name}) does not match package.json (${pkg.name}).`,
+    );
+  }
+  if (manifest.license !== undefined && pkg.license && manifest.license !== pkg.license) {
+    report.fail(
+      'manifest',
+      `${MANIFEST} "license" (${manifest.license}) does not match package.json (${pkg.license}).`,
+    );
+  }
   const url = repositoryUrl(manifest);
   if (!url) {
     report.release(
@@ -171,8 +213,17 @@ function checkManifest(manifest, report) {
       `${MANIFEST} has no "repository", so the bundle would ship with no link to its source. ` +
         'Add it, with "support", once the GitHub owner is decided.',
     );
-  } else if (!githubOwner(url)) {
-    report.release('repository', `${MANIFEST} "repository" is not a real GitHub URL: ${url}`);
+  } else {
+    const actualRepo = githubRepo(url);
+    const expectedRepo = githubRepo(repositoryUrl(pkg) ?? '');
+    if (!actualRepo) {
+      report.release('repository', `${MANIFEST} "repository" is not a real GitHub URL: ${url}`);
+    } else if (expectedRepo && actualRepo.toLowerCase() !== expectedRepo.toLowerCase()) {
+      report.release(
+        'repository',
+        `${MANIFEST} "repository" (${actualRepo}) does not match package.json (${expectedRepo}).`,
+      );
+    }
   }
 }
 
@@ -257,7 +308,7 @@ function checkBin(root, report) {
     () => readGit(spawnGit, ['ls-files', '--stage', '--', BIN], root, `the mode of ${BIN}`),
     refuse,
   );
-  if (stage && !stage.startsWith('100755')) {
+  if (stage !== undefined && !stage.startsWith('100755')) {
     report.release(
       'bin',
       `${BIN} is not executable in git: run git update-index --chmod=+x ${BIN}`,
@@ -355,7 +406,7 @@ export function preflight(options) {
 
   checkRepository(pkg, report);
   checkRegistryName(pkg, server, report);
-  checkManifest(manifest, report);
+  checkManifest(pkg, manifest, report);
   checkVersions(pkg, server, manifest, report, tag);
   const notes = checkChangelog(root, pkg.version, report);
   checkBin(root, report);

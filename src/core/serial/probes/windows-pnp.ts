@@ -32,8 +32,8 @@ const CACHE_TTL_MS = 5_000;
  */
 export const PNP_QUERY_SCRIPT =
   "$ErrorActionPreference = 'Stop'; " +
-  '$devices = @(Get-CimInstance -ClassName Win32_PnPEntity | ' +
-  "Where-Object { $_.DeviceID -like 'USB\\VID_*' } | " +
+  "$devices = @(Get-CimInstance -ClassName Win32_PnPEntity -Filter 'DeviceID LIKE ''USB\\\\VID_%''' " +
+  '-Property Name,DeviceID,PNPClass,Status,ConfigManagerErrorCode,Service,Manufacturer | ' +
   'Select-Object Name, DeviceID, PNPClass, Status, ConfigManagerErrorCode, Service, Manufacturer); ' +
   'ConvertTo-Json -InputObject $devices -Compress -Depth 3';
 
@@ -311,16 +311,52 @@ export interface WindowsPnpProbeDeps {
 export class WindowsPnpProbe implements UsbDeviceProbe {
   readonly kind = 'windows-pnp' as const;
   private cache?: { at: number; result: UsbProbeResult };
+  private inFlight?: {
+    promise: Promise<UsbProbeResult>;
+    controller: AbortController;
+    waiters: number;
+  };
 
   constructor(private readonly deps: WindowsPnpProbeDeps) {}
 
-  async scan(options: { refresh?: boolean } = {}): Promise<UsbProbeResult> {
+  async scan(options: { refresh?: boolean; signal?: AbortSignal } = {}): Promise<UsbProbeResult> {
+    if (options.signal?.aborted) {
+      throw new EmbeddedError('CANCELLED', 'Windows USB device probe was cancelled.');
+    }
     const now = Date.now();
     if (!options.refresh && this.cache && now - this.cache.at < CACHE_TTL_MS) {
       return this.cache.result;
     }
-    const result = toProbeResult(parsePnpDevices(await this.query()));
-    this.cache = { at: now, result };
+
+    let entry = !options.refresh ? this.inFlight : undefined;
+    if (!entry) {
+      const controller = new AbortController();
+      const created: {
+        promise: Promise<UsbProbeResult>;
+        controller: AbortController;
+        waiters: number;
+      } = {
+        controller,
+        waiters: 0,
+        promise: undefined as unknown as Promise<UsbProbeResult>,
+      };
+      created.promise = this.runScan(controller.signal).finally(() => {
+        if (this.inFlight === created) this.inFlight = undefined;
+      });
+      // Prevent unhandledRejection when all waiters have already cancelled.
+      created.promise.catch(() => undefined);
+      entry = created;
+      this.inFlight = created;
+    }
+
+    return awaitJoin(entry, options.signal, () => {
+      if (this.inFlight === entry) this.inFlight = undefined;
+    });
+  }
+
+  private async runScan(signal: AbortSignal): Promise<UsbProbeResult> {
+    const result = toProbeResult(parsePnpDevices(await this.query(signal)));
+    this.cache = { at: Date.now(), result };
     this.deps.logger.debug('windows pnp probe complete', {
       devices: result.devices.length,
       ports: result.ports.length,
@@ -328,13 +364,14 @@ export class WindowsPnpProbe implements UsbDeviceProbe {
     return result;
   }
 
-  private async query(): Promise<string> {
+  private async query(signal?: AbortSignal): Promise<string> {
     // The interpreter path comes from SystemRoot, never from tool input, so
     // this is a legitimate place to mint a ResolvedExecutable.
     const exe = markResolved(powershellPath(this.deps.os));
     const run = await this.deps.runner.run(exe, powershellArgs(), {
       timeoutMs: PROBE_TIMEOUT_MS,
       platform: 'win32',
+      ...(signal ? { signal } : {}),
     });
     if (run.code !== 0) {
       throw new EmbeddedError(
@@ -353,4 +390,51 @@ export class WindowsPnpProbe implements UsbDeviceProbe {
     }
     return run.stdout;
   }
+}
+
+function awaitJoin<T>(
+  entry: { promise: Promise<T>; controller: AbortController; waiters: number },
+  signal: AbortSignal | undefined,
+  onClear: () => void,
+): Promise<T> {
+  entry.waiters += 1;
+  if (!signal) {
+    return entry.promise.finally(() => {
+      entry.waiters = Math.max(0, entry.waiters - 1);
+    });
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      entry.waiters = Math.max(0, entry.waiters - 1);
+      if (entry.waiters === 0) {
+        onClear();
+        entry.controller.abort();
+      }
+      reject(new EmbeddedError('CANCELLED', 'Windows USB device probe was cancelled.'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    entry.promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        entry.waiters = Math.max(0, entry.waiters - 1);
+        resolve(value);
+      },
+      (err: unknown) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        entry.waiters = Math.max(0, entry.waiters - 1);
+        reject(err);
+      },
+    );
+  });
 }

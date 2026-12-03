@@ -138,24 +138,25 @@ export function registerPortTools(reg: ToolRegistrar, deps: PortToolDeps): void 
       });
       return [`${data.ports.length} serial port(s):`, ...lines, ...portlessLines(data)].join('\n');
     },
-    handler: async (args): Promise<PortListData> => {
+    handler: async (args, ctx): Promise<PortListData> => {
       const ports = await deps.enumerator.list({
         includeAll: args.includeAll ?? false,
         refresh: args.refresh ?? false,
+        signal: ctx.signal,
       });
       const backend = await deps.enumerator.backendStatus();
 
       const data: PortListData = { ports, backend };
-      const noSerialPort = await boardsWithoutPorts(deps.enumerator, ports);
+      const noSerialPort = await boardsWithoutPorts(deps.enumerator, ports, ctx.signal);
       if (noSerialPort.length > 0) data.noSerialPort = noSerialPort;
       if (ports.length === 0) {
-        const unattached = await deps.enumerator.devicesWithoutPorts();
+        const unattached = await deps.enumerator.devicesWithoutPorts({ signal: ctx.signal });
         if (unattached.length > 0) data.unattached = unattached;
         data.hint =
           (await deps.enumerator.emptyListHint()) ??
           (backend.native === 'available'
             ? 'No board is connected, or its USB driver is missing. Run embedded_doctor for driver diagnosis.'
-            : 'The native serial backend could not be loaded, so no ports can be listed. Run embedded_doctor.');
+            : 'The native serial backend could not be loaded and the OS probe found no ports. Run embedded_doctor for diagnosis.');
       }
       return data;
     },
@@ -180,12 +181,13 @@ function portlessLines(data: PortListData): string[] {
 async function boardsWithoutPorts(
   enumerator: SerialPortEnumerator,
   ports: PortEntry[],
+  signal?: AbortSignal,
 ): Promise<PortlessBoard[]> {
   const withPort = new Set(
     ports.flatMap((p) => (p.vendorId && p.productId ? [`${p.vendorId}:${p.productId}`] : [])),
   );
   const found = new Map<string, PortlessBoard>();
-  for (const device of await enumerator.usbDevices()) {
+  for (const device of await enumerator.usbDevices(signal ? { signal } : {})) {
     if (device.portPath || device.problem || !device.vendorId || !device.productId) continue;
     if (!isKnownDevVendor(device.vendorId, device.productId)) continue;
     const vendorId = normalizeId(device.vendorId);
