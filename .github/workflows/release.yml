@@ -173,13 +173,43 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          if [ "$(npm view "embedded-mcp@$version" version 2>/dev/null || true)" = "$version" ]; then
-            echo "embedded-mcp@$version is already on npm, skipping."
+          tarballs=(./embedded-mcp-*.tgz)
+          if [ "${#tarballs[@]}" -ne 1 ] || [ ! -f "${tarballs[0]}" ]; then
+            echo "::error::Expected exactly one release tarball."
+            exit 1
+          fi
+          # The registry's dist.integrity is the SHA-512 of the published tgz.
+          # A re-run may skip publishing only when its downloaded artifact is
+          # byte-for-byte the same package. A 404 means this version is new;
+          # every other lookup error or digest mismatch stops the release.
+          if node --input-type=module - "${tarballs[0]}" "$version" <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+
+          const [tarball, version] = process.argv.slice(2);
+          const url = `https://registry.npmjs.org/embedded-mcp/${encodeURIComponent(version)}`;
+          const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+          if (response.status === 404) process.exit(2);
+          if (!response.ok) throw new Error(`npm registry returned HTTP ${response.status}`);
+          const published = await response.json();
+          if (published.name !== 'embedded-mcp' || published.version !== version) {
+            throw new Error('npm registry returned the wrong package or version');
+          }
+          const integrity = `sha512-${createHash('sha512').update(readFileSync(tarball)).digest('base64')}`;
+          if (published.dist?.integrity !== integrity) {
+            throw new Error(`embedded-mcp@${version} already exists with a different tarball`);
+          }
+          NODE
+          then
+            echo "embedded-mcp@$version is already on npm with the same tarball, skipping."
             exit 0
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
           fi
           dist_tag=latest
           if [ "$PRERELEASE" != false ]; then dist_tag=next; fi
-          npm publish ./embedded-mcp-*.tgz --provenance --access public --tag "$dist_tag"
+          npm publish "${tarballs[0]}" --provenance --access public --tag "$dist_tag"
 
   github-release:
     needs: [check-tag, publish-npm]
