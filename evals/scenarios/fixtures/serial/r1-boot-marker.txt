@@ -1,0 +1,4 @@
+[BOOT] rom:0x08000000
+[INIT] clock=16MHz
+[INIT] uart0=115200
+[READY] BOOT_OK_9F2A

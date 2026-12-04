@@ -200,7 +200,8 @@ export function registerTelemetryTools(reg: ToolRegistrar, deps: TelemetryToolDe
       'instead of polling, and downsampleTo to reduce a long window to a few points that keep ' +
       "each channel's extremes. A non-zero `dropped` count means that many records (samples " +
       'and lines) were overwritten before they were read. Results are sized to fit one tool ' +
-      'result, so a long window comes back in pages.',
+      'result, so a long window comes back in pages. Startup lines printed before telemetry ' +
+      'begins remain in serial_read, so use serial_read as well when boot logs matter.',
     input: z.object({
       sessionId: z.string().describe('From serial_open or serial_list.'),
       sinceSample: z

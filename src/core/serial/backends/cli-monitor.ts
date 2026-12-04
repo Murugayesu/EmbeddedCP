@@ -26,24 +26,32 @@ export interface CliMonitorDeps {
   runner: LongLivedRunner;
   /** The located `arduino-cli`, or undefined when it was not found. */
   arduinoCli?: ResolvedExecutable;
+  /** Lazily locates `arduino-cli` when not injected upfront. */
+  resolveArduinoCli?: () => Promise<ResolvedExecutable | undefined>;
   logger: Logger;
   env?: NodeJS.ProcessEnv;
 }
 
 /** How long a silent monitor is watched before it is assumed to have started. */
 const STARTUP_GRACE_MS = 1500;
+const MAX_EARLY_OUTPUT_BYTES = 64 * 1024;
 
 export class CliMonitorBackend implements SerialBackend {
   readonly id = 'cli-monitor' as const;
 
   constructor(private readonly deps: CliMonitorDeps) {}
 
+  private async resolveCli(): Promise<ResolvedExecutable | undefined> {
+    if (this.deps.arduinoCli !== undefined) return this.deps.arduinoCli;
+    return this.deps.resolveArduinoCli ? await this.deps.resolveArduinoCli() : undefined;
+  }
+
   async isAvailable(): Promise<boolean> {
-    return this.deps.arduinoCli !== undefined;
+    return (await this.resolveCli()) !== undefined;
   }
 
   async open(port: string, options: SerialOpenOptions): Promise<SerialConnection> {
-    const cli = this.deps.arduinoCli;
+    const cli = await this.resolveCli();
     if (!cli) {
       throw new EmbeddedError(
         'SERIAL_BACKEND_UNAVAILABLE',
@@ -81,13 +89,25 @@ class CliMonitorConnection implements SerialConnection {
   private exited?: { code: number | null };
   private started = false;
   private onStarted?: () => void;
+  private dataHandler?: (chunk: Buffer) => void;
+  private readonly earlyOutput: Buffer[] = [];
+  private earlyOutputBytes = 0;
 
   constructor(
     readonly port: string,
     private readonly child: LongLivedProcess,
     private readonly logger: Logger,
   ) {
-    child.onStdout(() => this.markStarted());
+    child.onStdout((chunk) => {
+      this.markStarted();
+      if (this.dataHandler) {
+        this.dataHandler(chunk);
+      } else if (this.earlyOutputBytes < MAX_EARLY_OUTPUT_BYTES) {
+        const retained = chunk.subarray(0, MAX_EARLY_OUTPUT_BYTES - this.earlyOutputBytes);
+        this.earlyOutput.push(retained);
+        this.earlyOutputBytes += retained.length;
+      }
+    });
     child.onStderr((chunk) => {
       // arduino-cli reports "port busy" and driver problems here, and that text
       // is the only diagnosis available when the monitor refuses to start.
@@ -102,7 +122,10 @@ class CliMonitorConnection implements SerialConnection {
   }
 
   onData(handler: (chunk: Buffer) => void): void {
-    this.child.onStdout(handler);
+    this.dataHandler = handler;
+    for (const chunk of this.earlyOutput) handler(chunk);
+    this.earlyOutput.length = 0;
+    this.earlyOutputBytes = 0;
   }
 
   onClose(handler: (reason?: Error) => void): void {

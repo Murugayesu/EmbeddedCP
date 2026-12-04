@@ -69,6 +69,7 @@
     "test:hil": "npm run build && vitest run --project hil --passWithNoTests",
     "test:watch": "vitest",
     "dev": "tsx src/index.ts",
+    "eval": "tsx evals/runner/cli.ts",
     "doctor": "node dist/index.js --doctor",
     "inspect": "npx @modelcontextprotocol/inspector node dist/index.js"
   },

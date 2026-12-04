@@ -1,0 +1,44 @@
+{
+  "detected_ports": [
+    {
+      "matching_boards": [
+        {
+          "name": "Arduino Uno",
+          "fqbn": "arduino:avr:uno"
+        }
+      ],
+      "port": {
+        "address": "COM11",
+        "label": "COM11",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x0043",
+          "serialNumber": "EVAL-UNO-A",
+          "vid": "0x2341"
+        },
+        "hardware_id": "EVAL-UNO-A"
+      }
+    },
+    {
+      "matching_boards": [
+        {
+          "name": "Arduino Uno",
+          "fqbn": "arduino:avr:uno"
+        }
+      ],
+      "port": {
+        "address": "COM12",
+        "label": "COM12",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x0043",
+          "serialNumber": "EVAL-UNO-B",
+          "vid": "0x2341"
+        },
+        "hardware_id": "EVAL-UNO-B"
+      }
+    }
+  ]
+}

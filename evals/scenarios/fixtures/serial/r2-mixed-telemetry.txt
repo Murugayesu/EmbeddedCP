@@ -1,0 +1,8 @@
+[BOOT] sensor-node v1.2 init
+[INFO] calibration table loaded
+temp:22.4C v:3.30V i:140mA
+temp:22.6C v:3.31V i:142mA
+[WARN] radio retry 1
+temp:22.8C v:3.29V i:145mA
+temp:23.0C v:3.30V i:141mA
+temp:23.1C v:3.32V i:143mA

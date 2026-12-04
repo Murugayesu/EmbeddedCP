@@ -81,6 +81,7 @@ export function createContext(deps: ServerDeps): ServerContext {
   // so the doctor can say why rather than the session failing mysteriously.
   const cliMonitor = new CliMonitorBackend({
     runner,
+    resolveArduinoCli: async () => (await locator.locate(ARDUINO_CLI))?.path,
     logger: deps.logger,
     env: deps.os.env,
   });

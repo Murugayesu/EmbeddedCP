@@ -13,7 +13,13 @@ const hil = (process.env.EMBEDDED_MCP_HIL ?? '').trim().replace(/^"|"$/g, '') ==
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', include: ['test/unit/**/*.test.ts'], testTimeout: 15_000 } },
+      {
+        test: {
+          name: 'unit',
+          include: ['test/unit/**/*.test.ts', 'evals/scenarios/**/*.test.ts'],
+          testTimeout: 15_000,
+        },
+      },
       { test: { name: 'package', include: ['test/package/**/*.pkg.ts'], testTimeout: 30_000 } },
       {
         test: {

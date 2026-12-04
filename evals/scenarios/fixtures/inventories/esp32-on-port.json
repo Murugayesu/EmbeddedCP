@@ -1,0 +1,24 @@
+{
+  "detected_ports": [
+    {
+      "matching_boards": [
+        {
+          "name": "ESP32 Dev Module",
+          "fqbn": "esp32:esp32:esp32"
+        }
+      ],
+      "port": {
+        "address": "COM15",
+        "label": "COM15",
+        "protocol": "serial",
+        "protocol_label": "Serial Port (USB)",
+        "properties": {
+          "pid": "0x1001",
+          "serialNumber": "EVAL-ESP32-1",
+          "vid": "0x303A"
+        },
+        "hardware_id": "EVAL-ESP32-1"
+      }
+    }
+  ]
+}
