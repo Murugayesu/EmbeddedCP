@@ -3,9 +3,10 @@
  *
  * Held as objects they took about 260 MB, so this runs the probe in a clean child
  * process. It asserts on the heap and the typed arrays, which are what the buffer
- * holds. RSS also carries Node and the TypeScript loader and moves with the
- * machine, so it only gets a loose sanity check. A small machine still runs this,
- * for the record count, but cannot give a meaningful figure.
+ * holds. RSS also carries Node, the tsx source loader, and OS allocator pages;
+ * it varies across runtime versions and machines, so it gets only a loose
+ * sanity check. A small machine still runs this for the record count, but
+ * cannot give a meaningful figure.
  */
 
 import { execFile } from 'node:child_process';
@@ -17,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 const run = promisify(execFile);
 const probe = fileURLToPath(new URL('../../../helpers/telemetry-memory-probe.ts', import.meta.url));
 const HELD_LIMIT_MB = 120;
-const RSS_SANITY_MB = 256;
+const RSS_SANITY_MB = 320;
 const SMALL_MACHINE_BYTES = 2 * 1024 * 1024 * 1024;
 const smallMachine = os.totalmem() < SMALL_MACHINE_BYTES;
 
