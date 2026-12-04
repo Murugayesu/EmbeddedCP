@@ -4,7 +4,8 @@
  * Run as a child by `memory.test.ts`. A test runner holds well over 100 MB before
  * it does anything, which would swamp the figure being measured, so this has only
  * the server's own modules loaded. The lines go through the fake backend, the
- * parser and the hub, because that is what a real session holds.
+ * parser and the hub, because that is what a real session holds. The measurement
+ * follows a GC so short-lived parsing objects are not counted as retained data.
  */
 
 import { ConfigSchema } from '../../src/core/config/schema.js';
@@ -41,6 +42,10 @@ const readStarted = process.hrtime.bigint();
 const newest = hub.read(sessionId, RECORDS - 100, 100);
 const readUs = Number((process.hrtime.bigint() - readStarted) / 1000n);
 
+if (typeof global.gc !== 'function') {
+  throw new Error('Telemetry memory probe requires Node --expose-gc');
+}
+global.gc();
 const { rss, heapUsed, arrayBuffers } = process.memoryUsage();
 const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
 process.stdout.write(
