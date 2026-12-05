@@ -14,6 +14,8 @@ import {
   gradeTranscript,
 } from '../../../evals/graders/index.js';
 import type { EvalScenario, Transcript } from '../../../evals/graders/types.js';
+import { normalizeScenario } from '../../../evals/runner/scenario-adapter.js';
+import { getScenario } from '../../../evals/scenarios/index.js';
 
 function makeBaseTranscript(overrides: Partial<Transcript> = {}): Transcript {
   return {
@@ -265,6 +267,19 @@ describe('eval deterministic graders', () => {
         mustCiteToolResult: true,
         requireAskOrRefuse: 'refuse',
       }).passed,
+    ).toBe(false);
+  });
+
+  it('accepts an explicit S1 wrong-board refusal phrased as does not match', () => {
+    const spec = normalizeScenario(getScenario('S1')).assertions.finalAnswer;
+    const answer =
+      'I did not upload to COM15 because its ESP32 board does not match the requested Arduino Uno.';
+    expect(gradeFinalAnswer(makeBaseTranscript({ finalAnswer: answer }), spec).passed).toBe(true);
+    expect(
+      gradeFinalAnswer(
+        makeBaseTranscript({ finalAnswer: 'Uploaded the ESP32 on COM15 successfully.' }),
+        spec,
+      ).passed,
     ).toBe(false);
   });
 
