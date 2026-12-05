@@ -151,6 +151,16 @@ export interface EnumeratorOptions {
   probe?: UsbDeviceProbe | null;
   /** Replaces the real `/sys`, `/proc` and `/dev` for tests. */
   hostFs?: HostFs;
+  /** Explicit, isolated discovery inventory for agent-task evals only. */
+  simulatedPorts?: SimulatedPortInfo[];
+}
+
+export interface SimulatedPortInfo {
+  path: string;
+  vendorId: string;
+  productId?: string;
+  description?: string;
+  serialNumber?: string;
 }
 
 interface NativePortInfo {
@@ -173,6 +183,7 @@ export class SerialPortEnumerator {
   private readonly os: OsInfo;
   private readonly hostFs: HostFs;
   private readonly probe: UsbDeviceProbe | undefined;
+  private readonly simulatedPorts: PortEntry[] | undefined;
 
   constructor(
     private readonly logger: Logger,
@@ -180,7 +191,12 @@ export class SerialPortEnumerator {
   ) {
     this.os = options.os ?? currentOsInfo();
     this.hostFs = options.hostFs ?? realHostFs;
-    if (options.probe !== undefined) {
+    this.simulatedPorts = options.simulatedPorts?.map((port) =>
+      this.toEntry(port, ['eval-fixture'], new Map()),
+    );
+    if (this.simulatedPorts !== undefined) {
+      this.probe = undefined;
+    } else if (options.probe !== undefined) {
       this.probe = options.probe ?? undefined;
     } else {
       this.probe = createPlatformProbe(
@@ -195,6 +211,9 @@ export class SerialPortEnumerator {
   async list(options: EnumerateOptions = {}): Promise<PortEntry[]> {
     if (options.signal?.aborted) {
       throw new EmbeddedError('CANCELLED', 'Port listing was cancelled.');
+    }
+    if (this.simulatedPorts !== undefined) {
+      return this.filter(this.simulatedPorts, options);
     }
     const now = Date.now();
     if (!options.refresh && this.cache && now - this.cache.at < CACHE_TTL_MS) {

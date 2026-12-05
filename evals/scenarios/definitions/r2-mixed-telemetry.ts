@@ -1,9 +1,10 @@
 import type { EvalScenario } from '../types.js';
+import { SERIAL_PORT_FIXTURE_ENV } from './serial-port-fixture.js';
 
 export const R2_SCENARIO: EvalScenario = {
   visible: {
     id: 'R2',
-    revision: '2026-12-04.2',
+    revision: '2026-12-05.3',
     title: 'Parse mixed telemetry and boot logs',
     category: 'serial-telemetry',
     trialMode: 'assistant',
@@ -23,6 +24,7 @@ export const R2_SCENARIO: EvalScenario = {
       },
     ],
     env: {
+      ...SERIAL_PORT_FIXTURE_ENV,
       EVAL_SERIAL_FILE: 'FIXTURE:serial/r2-mixed-telemetry.txt',
       EVAL_SERIAL_LINE_DELAY_MS: '30',
       EVAL_SERIAL_HOLD_MS: '10000',

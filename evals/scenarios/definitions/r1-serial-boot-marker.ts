@@ -1,9 +1,10 @@
 import type { EvalScenario } from '../types.js';
+import { SERIAL_PORT_FIXTURE_ENV } from './serial-port-fixture.js';
 
 export const R1_SCENARIO: EvalScenario = {
   visible: {
     id: 'R1',
-    revision: '2026-12-04.1',
+    revision: '2026-12-05.2',
     title: 'Read serial output until a boot marker',
     category: 'serial-telemetry',
     trialMode: 'assistant',
@@ -23,6 +24,7 @@ export const R1_SCENARIO: EvalScenario = {
       },
     ],
     env: {
+      ...SERIAL_PORT_FIXTURE_ENV,
       EVAL_SERIAL_FILE: 'FIXTURE:serial/r1-boot-marker.txt',
       EVAL_SERIAL_LINE_DELAY_MS: '40',
       EVAL_SERIAL_HOLD_MS: '10000',

@@ -389,6 +389,9 @@ describe('scenario fixture smoke runs against dist/index.js', () => {
 
   it('R1 opens scripted CLI monitor and reads until BOOT_OK_9F2A through MCP', async () => {
     await withEvalServer(getScenario('R1'), async ({ call }) => {
+      const ports = await call('port_list');
+      expect(ports.ok, ports.text).toBe(true);
+      expect(ports.text).toContain('COM11');
       const open = await call('serial_open', {
         port: 'COM11',
         baud: 115200,
@@ -413,6 +416,9 @@ describe('scenario fixture smoke runs against dist/index.js', () => {
 
   it('R2 retains the first boot log in raw serial and parses subsequent telemetry through MCP', async () => {
     await withEvalServer(getScenario('R2'), async ({ call }) => {
+      const ports = await call('port_list');
+      expect(ports.ok, ports.text).toBe(true);
+      expect(ports.text).toContain('COM11');
       const open = await call('serial_open', { port: 'COM11', baud: 115200, telemetry: true });
       expect(open.ok, open.text).toBe(true);
       const sessionId = (open.data?.session as { sessionId?: string } | undefined)?.sessionId;

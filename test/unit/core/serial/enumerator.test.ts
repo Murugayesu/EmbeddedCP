@@ -79,6 +79,25 @@ beforeEach(() => {
 });
 
 describe('listing ports', () => {
+  it('uses only explicit simulated ports without probing the host', async () => {
+    native.ports = [{ path: 'COM99', vendorId: '2341' }];
+    const scan = vi.fn(async () => {
+      throw new Error('host probe must not run');
+    });
+    const enumerator = new SerialPortEnumerator(silentLogger(), {
+      os: windows,
+      probe: { kind: 'windows-pnp', scan },
+      simulatedPorts: [{ path: 'COM11', vendorId: '2341', productId: '0043' }],
+    });
+    const ports = await enumerator.list({ refresh: true });
+    expect(ports.map((port) => port.path)).toEqual(['COM11']);
+    expect(ports[0]?.likelyBoard).toBe(true);
+    expect(ports[0]?.source).toEqual(['eval-fixture']);
+    expect(await enumerator.devicesWithoutPorts()).toEqual([]);
+    expect(await enumerator.usbDevices()).toEqual([]);
+    expect(scan).not.toHaveBeenCalled();
+  });
+
   it('describes a native port by its USB identity', async () => {
     native.ports = [
       {

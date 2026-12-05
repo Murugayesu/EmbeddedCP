@@ -20,7 +20,7 @@ import type { LongLivedRunner, ProcessRunner } from './core/process/runner.js';
 import { RealProcessRunner } from './core/process/runner.js';
 import { CliMonitorBackend } from './core/serial/backends/cli-monitor.js';
 import { NativeSerialBackend } from './core/serial/backends/native.js';
-import { SerialPortEnumerator } from './core/serial/enumerator.js';
+import { SerialPortEnumerator, type SimulatedPortInfo } from './core/serial/enumerator.js';
 import { SerialSessionManager } from './core/serial/manager.js';
 import { TelemetryHub, TelemetryRecorders } from './core/telemetry/index.js';
 import { ARDUINO_CLI } from './core/toolchain/candidates.js';
@@ -64,6 +64,65 @@ export interface ServerContext {
   shutdown(): Promise<void>;
 }
 
+function parseEvalPorts(env: NodeJS.ProcessEnv): SimulatedPortInfo[] | undefined {
+  const raw = env.EMBEDDED_MCP_EVAL_PORTS;
+  if (raw === undefined) return undefined;
+  if (env.EMBEDDED_MCP_EVAL_MODE !== '1') {
+    throw new Error('EMBEDDED_MCP_EVAL_PORTS requires EMBEDDED_MCP_EVAL_MODE=1.');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('EMBEDDED_MCP_EVAL_PORTS must be a JSON array.');
+  }
+  if (!Array.isArray(parsed) || parsed.length > 16) {
+    throw new Error('EMBEDDED_MCP_EVAL_PORTS must contain at most 16 ports.');
+  }
+  const paths = new Set<string>();
+  return parsed.map((item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error('Each simulated port must be an object.');
+    }
+    const port = item as Record<string, unknown>;
+    if (typeof port.path !== 'string' || !/^COM[1-9]\d*$/i.test(port.path)) {
+      throw new Error('Each simulated port needs a COM path.');
+    }
+    if (paths.has(port.path.toLowerCase())) {
+      throw new Error('Simulated port paths must be unique.');
+    }
+    paths.add(port.path.toLowerCase());
+    if (typeof port.vendorId !== 'string' || !/^(?:0x)?[0-9a-f]{4}$/i.test(port.vendorId)) {
+      throw new Error('Each simulated port needs a four-digit USB vendor ID.');
+    }
+    if (
+      port.productId !== undefined &&
+      (typeof port.productId !== 'string' || !/^(?:0x)?[0-9a-f]{4}$/i.test(port.productId))
+    ) {
+      throw new Error('Simulated USB product IDs must be four hex digits.');
+    }
+    if (
+      port.description !== undefined &&
+      (typeof port.description !== 'string' || port.description.length > 120)
+    ) {
+      throw new Error('Simulated port descriptions must be short strings.');
+    }
+    if (
+      port.serialNumber !== undefined &&
+      (typeof port.serialNumber !== 'string' || port.serialNumber.length > 120)
+    ) {
+      throw new Error('Simulated port serial numbers must be short strings.');
+    }
+    return {
+      path: port.path,
+      vendorId: port.vendorId,
+      ...(typeof port.productId === 'string' ? { productId: port.productId } : {}),
+      ...(typeof port.description === 'string' ? { description: port.description } : {}),
+      ...(typeof port.serialNumber === 'string' ? { serialNumber: port.serialNumber } : {}),
+    };
+  });
+}
+
 /** Builds the pieces that outlive a single connection. */
 export function createContext(deps: ServerDeps): ServerContext {
   const runner = deps.runner ?? new RealProcessRunner();
@@ -73,7 +132,12 @@ export function createContext(deps: ServerDeps): ServerContext {
     logger: deps.logger,
     overrides: deps.config.toolPaths,
   });
-  const enumerator = new SerialPortEnumerator(deps.logger, { os: deps.os, runner });
+  const simulatedPorts = parseEvalPorts(deps.os.env);
+  const enumerator = new SerialPortEnumerator(deps.logger, {
+    os: deps.os,
+    runner,
+    ...(simulatedPorts ? { simulatedPorts } : {}),
+  });
 
   const nativeSerial = new NativeSerialBackend(deps.logger);
   // The fallback needs arduino-cli, which many users of the other toolchains

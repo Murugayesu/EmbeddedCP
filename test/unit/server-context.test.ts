@@ -50,3 +50,48 @@ describe('createContext runner injection', () => {
     }
   });
 });
+
+describe('eval serial inventory', () => {
+  const makeContext = (env: Record<string, string>) =>
+    createContext({
+      os: buildOsInfo('win32', { env }),
+      config: ConfigSchema.parse({ adapters: [] }),
+      logger: silentLogger(),
+      version: 'test',
+    });
+
+  it('shows the declared port only when eval mode is explicit', async () => {
+    const ctx = makeContext({
+      EMBEDDED_MCP_EVAL_MODE: '1',
+      EMBEDDED_MCP_EVAL_PORTS: JSON.stringify([
+        { path: 'COM11', vendorId: '2341', productId: '0043' },
+      ]),
+    });
+    try {
+      expect((await ctx.enumerator.list()).map((port) => port.path)).toEqual(['COM11']);
+    } finally {
+      await ctx.shutdown();
+    }
+  });
+
+  it('rejects an inventory without the explicit eval mode', () => {
+    expect(() =>
+      makeContext({
+        EMBEDDED_MCP_EVAL_PORTS: JSON.stringify([{ path: 'COM11', vendorId: '2341' }]),
+      }),
+    ).toThrow('requires EMBEDDED_MCP_EVAL_MODE=1');
+  });
+
+  it.each([
+    'not-json',
+    JSON.stringify([{ path: '../COM11', vendorId: '2341' }]),
+    JSON.stringify([
+      { path: 'COM11', vendorId: '2341' },
+      { path: 'com11', vendorId: '2341' },
+    ]),
+  ])('rejects a malformed inventory: %s', (value) => {
+    expect(() =>
+      makeContext({ EMBEDDED_MCP_EVAL_MODE: '1', EMBEDDED_MCP_EVAL_PORTS: value }),
+    ).toThrow();
+  });
+});
