@@ -106,16 +106,13 @@ export interface ParsedRead {
 
 /**
  * Formats from avrdude 6.3 main.c and update.c:
- *   `%s: Device signature = 0x%02x%02x%02x[ (probably %s)]`, repeated with
- *     ` (retrying)` up to three times while the bytes read as all 0x00 or 0xFF
+ *   avrdude 6.3: `%s: Device signature = 0x%02x%02x%02x[ (probably %s)]`
+ *   avrdude 8.0: `Device signature = %02X %02X %02X[ (%s)]` (captured on UNO R3 with 8.0-arduino.1)
  *   `%s: Expected signature for %s is %02X %02X %02X`
  *   `%s: Yikes!  Invalid device signature.`
- * where `%s` is the program name, which on Windows is `avrdude.exe` when run
- * directly (recorded in read-flash-nonexistent-port.stderr.txt).
- * [R] The success lines are read from the sources; this machine has not yet
- * captured them from a board.
  */
-const SIGNATURE = /Device signature = 0x([0-9a-fA-F]+)(?: \(probably ([^)]+)\))?/g;
+const SIGNATURE =
+  /Device signature = (?:0x([0-9a-fA-F]+)|([0-9a-fA-F]{2}(?:\s+[0-9a-fA-F]{2})+))(?:\s+\((?:probably\s+)?([^)]+)\))?/g;
 const EXPECTED =
   /Expected signature for (.+?) is ([0-9A-Fa-f]{2}) ([0-9A-Fa-f]{2}) ([0-9A-Fa-f]{2})/;
 const INVALID = /Yikes!\s+Invalid device signature/;
@@ -131,13 +128,15 @@ export function parseAvrdudeRead(output: string): ParsedRead {
   // The last reading is the one avrdude acted on; earlier ones were retries.
   const readings = [...text.matchAll(SIGNATURE)];
   const last = readings[readings.length - 1];
-  if (last?.[1]) {
-    const bytes = last[1].toLowerCase();
+  const rawHex = last?.[1] ?? last?.[2];
+  if (last && rawHex) {
+    const bytes = rawHex.replace(/\s+/g, '').toLowerCase();
+    const guess = last[3]?.trim();
     const part = partBySignature(bytes);
     parsed.signature = {
       bytes,
       invalid: /^(?:00)+$/.test(bytes) || /^(?:ff)+$/.test(bytes) || INVALID.test(text),
-      ...(last[2] ? { avrdudeGuess: last[2] } : {}),
+      ...(guess ? { avrdudeGuess: guess } : {}),
       ...(part ? { part } : {}),
     };
   }

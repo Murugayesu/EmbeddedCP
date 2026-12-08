@@ -18,7 +18,7 @@
  * Not matched by the `hil` include, so it never runs as a test file itself.
  */
 
-import { readdirSync, statSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -31,6 +31,7 @@ import { copySketches, serverEnv, startServer } from '../integration/server-harn
 
 export const XIAO_FQBN = 'esp32:esp32:XIAO_ESP32C3';
 export const UNO_FQBN = 'arduino:avr:uno';
+export const UNO_Q_FQBN = 'arduino:zephyr:unoq';
 
 /** What must be on a port before a suite writes to it. An id is `vvvv` or `vvvv:pppp`. */
 export interface BoardIdentity {
@@ -59,12 +60,14 @@ export const UNO_BOARD: BoardIdentity = {
   usb: ['2341', '2a03', ...GENERIC_BRIDGE_VENDORS],
   bridgeVendors: GENERIC_BRIDGE_VENDORS,
 };
+export const UNO_Q_BOARD: BoardIdentity = { label: 'an Arduino UNO Q', usb: ['2341:0078'] };
 export const AVR_BOARD: BoardIdentity = { ...UNO_BOARD, label: 'an AVR Arduino or clone' };
 
 /** The identity a board must prove. Only boards the suites know how to check qualify. */
 export function identityForFqbn(fqbn: string): BoardIdentity | undefined {
   if (fqbn === XIAO_FQBN) return XIAO_BOARD;
   if (fqbn === UNO_FQBN) return UNO_BOARD;
+  if (fqbn === UNO_Q_FQBN) return UNO_Q_BOARD;
   return undefined;
 }
 
@@ -82,6 +85,9 @@ export interface HilEnv {
   fqbn2: string;
   mpyFirmware: string;
   bootApp0: string;
+  unoQWrite: boolean;
+  unoQRestore: string;
+  metricsFile: string;
 }
 
 /**
@@ -104,6 +110,9 @@ export function readHilEnv(env: NodeJS.ProcessEnv = process.env): HilEnv {
     fqbn2: setting(env.EMBEDDED_MCP_HIL_FQBN2),
     mpyFirmware: setting(env.EMBEDDED_MCP_HIL_MPY_FIRMWARE),
     bootApp0: setting(env.EMBEDDED_MCP_HIL_BOOT_APP0),
+    unoQWrite: setting(env.EMBEDDED_MCP_HIL_UNOQ_WRITE) === '1',
+    unoQRestore: setting(env.EMBEDDED_MCP_HIL_UNOQ_RESTORE),
+    metricsFile: setting(env.EMBEDDED_MCP_HIL_METRICS_FILE),
   };
 }
 
@@ -141,6 +150,51 @@ export function mpyFirmwareGate(env: HilEnv): string | undefined {
   return undefined;
 }
 
+/**
+ * Resolves the Arduino sketch folder name for `restoreDir` (`<name>/<name>.ino`),
+ * or throws if `restoreDir` has no `.ino` or multiple `.ino` files without a
+ * folder-matching entry.
+ */
+export function unoQRestoreSketchName(restoreDir: string): string {
+  const folder = path.basename(path.resolve(restoreDir));
+  const inoFiles = readdirSync(restoreDir).filter((name) => name.toLowerCase().endsWith('.ino'));
+  if (inoFiles.length === 0) {
+    throw new Error(`EMBEDDED_MCP_HIL_UNOQ_RESTORE (${restoreDir}) contains no .ino sketch file.`);
+  }
+  const exact = inoFiles.find((name) => name.slice(0, -4) === folder);
+  if (exact) return folder;
+  if (inoFiles.length === 1 && inoFiles[0]) {
+    return inoFiles[0].slice(0, -4);
+  }
+  throw new Error(
+    `EMBEDDED_MCP_HIL_UNOQ_RESTORE (${restoreDir}) has multiple .ino files and none matches folder ${folder}.`,
+  );
+}
+
+/**
+ * Why a real UNO Q upload must not run, or undefined when both explicit opt-in
+ * and a valid user-supplied restore sketch directory are present (no automatic fallback).
+ */
+export function unoQWriteGate(env: HilEnv): string | undefined {
+  if (!env.unoQWrite) {
+    return 'UNO Q real upload requires explicit opt-in: set EMBEDDED_MCP_HIL_UNOQ_WRITE=1.';
+  }
+  if (!env.unoQRestore) {
+    return 'UNO Q real upload requires EMBEDDED_MCP_HIL_UNOQ_RESTORE pointing to a user-supplied restore sketch directory.';
+  }
+  try {
+    if (!statSync(env.unoQRestore).isDirectory()) {
+      return `EMBEDDED_MCP_HIL_UNOQ_RESTORE must be a sketch directory, not ${env.unoQRestore}.`;
+    }
+    unoQRestoreSketchName(env.unoQRestore);
+  } catch (err) {
+    return err instanceof Error && err.message.includes('EMBEDDED_MCP_HIL_UNOQ_RESTORE')
+      ? err.message
+      : `EMBEDDED_MCP_HIL_UNOQ_RESTORE does not exist: ${env.unoQRestore}.`;
+  }
+  return undefined;
+}
+
 export interface PortRow {
   path: string;
   vendorId?: string;
@@ -163,8 +217,11 @@ export function identityProblem(
 ): string | undefined {
   const row = findPort(ports, port);
   if (!row) return `${port} is not in the port list: ${ports.map((p) => p.path).join(', ')}.`;
-  const id = `${row.vendorId ?? '?'}:${row.productId ?? '?'}`;
-  const matches = expected.usb.some((want) => id === want || id.startsWith(`${want}:`));
+  const id = `${row.vendorId ?? '?'}:${row.productId ?? '?'}`.toLowerCase();
+  const matches = expected.usb.some((want) => {
+    const lower = want.toLowerCase();
+    return id === lower || id.startsWith(`${lower}:`);
+  });
   if (matches) return undefined;
   return `${port} is ${id}, which is not ${expected.label}. Nothing was written.`;
 }
@@ -177,7 +234,11 @@ export interface DetectedBoard {
 
 /** Whether this port's vendor is one that proves nothing without arduino-cli's word. */
 export function reliesOnBridge(row: PortRow | undefined, expected: BoardIdentity): boolean {
-  return row?.vendorId !== undefined && (expected.bridgeVendors ?? []).includes(row.vendorId);
+  const vendor = row?.vendorId?.toLowerCase();
+  return (
+    vendor !== undefined &&
+    (expected.bridgeVendors ?? []).some((bridge) => bridge.toLowerCase() === vendor)
+  );
 }
 
 /** What is wrong with a bridge port, or undefined when arduino-cli names an AVR board on it. */
@@ -190,6 +251,47 @@ export function bridgeProblem(boards: readonly DetectedBoard[], port: string): s
     `${port} is a generic USB bridge, and arduino-cli names ${named.join(', ') || 'no board'} ` +
     'on it rather than an AVR board, so it could be anything. Nothing was written.'
   );
+}
+
+/** What is wrong when `arduino_list_boards` does not confirm `arduino:zephyr:unoq` on `port`. */
+export function unoQBoardListProblem(
+  boards: readonly DetectedBoard[],
+  port: string,
+): string | undefined {
+  const wanted = portKey(port);
+  const rows = boards.filter((b) => portKey(b.port) === wanted);
+  if (rows.some((b) => b.fqbn === UNO_Q_FQBN)) return undefined;
+  const named = rows.flatMap((b) => (b.fqbn ? [b.fqbn] : []));
+  return (
+    `${port} is not reported as ${UNO_Q_FQBN} by arduino_list_boards ` +
+    `(saw: ${named.join(', ') || 'nothing'}). Nothing was written.`
+  );
+}
+
+/**
+ * Throws before any UNO Q physical action unless `port_list` confirms `2341:0078`
+ * AND `arduino_list_boards` confirms `arduino:zephyr:unoq` on that port.
+ */
+export async function requireUnoQBoard(server: ServerHarness, port: string): Promise<void> {
+  await requireBoard(server, port, UNO_Q_BOARD);
+  const listed = await server.callOk<{ boards: DetectedBoard[] }>('arduino_list_boards');
+  const problem = unoQBoardListProblem(listed.boards, port);
+  if (problem) throw new Error(problem);
+}
+
+/**
+ * Resolves the UNO Q port for restore after an upload: prefers `portAfter ?? initialPort`,
+ * verifies exact `2341:0078` + `arduino:zephyr:unoq` identity, and fails closed if missing
+ * or mismatched.
+ */
+export async function requireUnoQRestorePort(
+  server: ServerHarness,
+  initialPort: string,
+  portAfter?: string,
+): Promise<string> {
+  const targetPort = portAfter ?? initialPort;
+  await requireUnoQBoard(server, targetPort);
+  return targetPort;
 }
 
 /** Throws before any write if the port does not hold the board this suite is for. */
@@ -494,10 +596,29 @@ export function firehoseChecksum(seq: number): number {
   return sum & 0xff;
 }
 
+export const MAX_GARBLED_SAMPLES = 10;
+export const MAX_GARBLED_SAMPLE_CHARS = 120;
+
+export interface GarbledSample {
+  phase: 'pre' | 'mid';
+  seqBefore: number;
+  text: string;
+}
+
+export interface ReversalSample {
+  prevSeq: number;
+  nextSeq: number;
+}
+
 export interface FirehoseStats {
   received: number;
   intact: number;
   garbled: number;
+  garbledPre: number;
+  garbledMid: number;
+  garbledSamples: GarbledSample[];
+  reversals: number;
+  reversalSamples: ReversalSample[];
   dropped: number;
   bytes: number;
   first: number;
@@ -505,7 +626,40 @@ export interface FirehoseStats {
 }
 
 export function emptyFirehoseStats(): FirehoseStats {
-  return { received: 0, intact: 0, garbled: 0, dropped: 0, bytes: 0, first: -1, last: -1 };
+  return {
+    received: 0,
+    intact: 0,
+    garbled: 0,
+    garbledPre: 0,
+    garbledMid: 0,
+    garbledSamples: [],
+    reversals: 0,
+    reversalSamples: [],
+    dropped: 0,
+    bytes: 0,
+    first: -1,
+    last: -1,
+  };
+}
+
+function formatGarbledSample(line: string): string {
+  let escaped = '';
+  for (const ch of line) {
+    const code = ch.charCodeAt(0);
+    if (ch === '\\') {
+      escaped += '\\\\';
+    } else if (code >= 0x20 && code < 0x7f) {
+      escaped += ch;
+    } else if (code <= 0xff) {
+      escaped += `\\x${code.toString(16).padStart(2, '0')}`;
+    } else {
+      escaped += `\\u${code.toString(16).padStart(4, '0')}`;
+    }
+    if (escaped.length >= MAX_GARBLED_SAMPLE_CHARS) {
+      return `${escaped.slice(0, MAX_GARBLED_SAMPLE_CHARS)}...`;
+    }
+  }
+  return escaped;
 }
 
 export function tallyFirehose(stats: FirehoseStats, lines: readonly string[]): void {
@@ -514,20 +668,101 @@ export function tallyFirehose(stats: FirehoseStats, lines: readonly string[]): v
     const match = FIREHOSE_LINE.exec(line);
     if (!match) {
       // An empty line is the honest fragment of a line lost right up to its CR.
-      if (line.length > 0) stats.garbled++;
+      if (line.length > 0) {
+        stats.garbled++;
+        const phase: 'pre' | 'mid' = stats.first < 0 ? 'pre' : 'mid';
+        if (phase === 'pre') stats.garbledPre++;
+        else stats.garbledMid++;
+        if (stats.garbledSamples.length < MAX_GARBLED_SAMPLES) {
+          stats.garbledSamples.push({
+            phase,
+            seqBefore: stats.last,
+            text: formatGarbledSample(line),
+          });
+        }
+      }
       continue;
     }
     stats.received++;
     const seq = Number(match[1]);
     if (firehoseChecksum(seq) === Number(match[2])) stats.intact++;
-    if (stats.first < 0) stats.first = seq;
+    if (stats.first < 0) {
+      stats.first = seq;
+    } else if (seq <= stats.last) {
+      stats.reversals++;
+      if (stats.reversalSamples.length < MAX_GARBLED_SAMPLES) {
+        stats.reversalSamples.push({ prevSeq: stats.last, nextSeq: seq });
+      }
+    }
     stats.last = seq;
   }
 }
 
-/** Sequence numbers in the seen span that never arrived. */
-export function firehoseMissing(stats: FirehoseStats): number {
-  return stats.first < 0 ? 0 : stats.last - stats.first + 1 - stats.received;
+/** Sequence numbers in the seen span that never arrived, or null if a reversal occurred. */
+export function firehoseMissing(stats: FirehoseStats): number | null {
+  if (stats.reversals > 0) return null;
+  if (stats.first < 0) return 0;
+  return Math.max(0, stats.last - stats.first + 1 - stats.received);
+}
+
+export interface FirehoseMetricRecord {
+  timestamp: string;
+  board: string;
+  baud: number;
+  durationMs: number;
+  received: number;
+  intact: number;
+  garbled: number;
+  garbledPre: number;
+  garbledMid: number;
+  reversals: number;
+  missing: number | null;
+  dropped: number;
+  linesPerSecond: number;
+  garbledSamples: GarbledSample[];
+  reversalSamples: ReversalSample[];
+}
+
+export function buildFirehoseMetricRecord(
+  board: string,
+  baud: number,
+  durationMs: number,
+  stats: FirehoseStats,
+): FirehoseMetricRecord {
+  const seconds = Math.max(0.001, durationMs / 1000);
+  return {
+    timestamp: new Date().toISOString(),
+    board,
+    baud,
+    durationMs,
+    received: stats.received,
+    intact: stats.intact,
+    garbled: stats.garbled,
+    garbledPre: stats.garbledPre,
+    garbledMid: stats.garbledMid,
+    reversals: stats.reversals,
+    missing: firehoseMissing(stats),
+    dropped: stats.dropped,
+    linesPerSecond: Number((stats.received / seconds).toFixed(2)),
+    garbledSamples: stats.garbledSamples.slice(0, MAX_GARBLED_SAMPLES),
+    reversalSamples: stats.reversalSamples.slice(0, MAX_GARBLED_SAMPLES),
+  };
+}
+
+export function appendHilMetric(metricsFile: string, record: FirehoseMetricRecord): void {
+  if (!metricsFile) return;
+  mkdirSync(path.dirname(metricsFile), { recursive: true });
+  appendFileSync(metricsFile, `${JSON.stringify(record)}\n`, 'utf8');
+}
+
+export function appendHilCue(cueFile: string, message: string): void {
+  if (!cueFile) return;
+  mkdirSync(path.dirname(cueFile), { recursive: true });
+  appendFileSync(
+    cueFile,
+    `${JSON.stringify({ timestamp: new Date().toISOString(), message })}\n`,
+    'utf8',
+  );
 }
 
 /** Polls a Firehose stream for `durationMs`, starting from what has already arrived. */

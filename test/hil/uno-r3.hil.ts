@@ -50,13 +50,18 @@
  *     npm run test:hil -- test/hil/uno-r3.hil.ts
  */
 
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { portKey } from '../../src/core/os/ports.js';
 import type { ServerHarness } from '../integration/server-harness.js';
 import type { Bench, PortRow, ReadData, SessionOpen } from './support.js';
 import {
+  appendHilMetric,
   boardGate,
+  buildFirehoseMetricRecord,
   findPort,
   firehoseMissing,
   head,
@@ -105,6 +110,10 @@ const PIO_PROGRAM =
 
 /** Why a dry run or a refusal is still an acceptable answer to an upload with no port. */
 const NO_PORT_CODES = ['INVALID_ARGUMENT', 'PORT_NOT_FOUND', 'PORT_AMBIGUOUS'];
+const HOLDER_SCRIPT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../helpers/serial-port-holder.mjs',
+);
 
 interface DetectedBoard {
   port: string;
@@ -135,6 +144,58 @@ interface Diagnostic {
 interface CompileData {
   success: boolean;
   diagnostics: Diagnostic[];
+}
+
+interface BoardDetailsData {
+  fqbn?: string;
+  programmers: Array<{ id?: string; name?: string }>;
+}
+
+interface ChipInfoData {
+  executed: boolean;
+  fqbn: string;
+  port: string;
+  readFlash: boolean;
+  signature?: {
+    bytes: string;
+    invalid: boolean;
+    bootloaderMatchesFqbn?: boolean;
+  };
+  flash?: {
+    flashBytes: number;
+    bootloader: {
+      status: string;
+      sha256: string;
+    };
+    application: {
+      bytes: number;
+      empty: boolean;
+    };
+  };
+  fuses: {
+    readable: boolean;
+  };
+}
+
+interface SerialListData {
+  sessions: Array<{
+    sessionId: string;
+    port: string;
+    baud: number;
+    state: string;
+  }>;
+}
+
+interface TelemetryStatusData {
+  sessionId: string;
+  running: boolean;
+  released?: boolean;
+  channels: string[];
+}
+
+interface TelemetryReadData {
+  channels: string[];
+  samples: Array<{ t: number; values: Record<string, number | null> }>;
 }
 
 interface LibSearchData {
@@ -244,6 +305,69 @@ describe.skipIf(gate)(
     );
 
     it(
+      '2b. arduino_board_details returns the UNO platform and programmers',
+      async ({ skip }) => {
+        if (arduinoGap) skip(arduinoGap);
+        const { server } = benchOf();
+        const details = await server.callOk<BoardDetailsData>(
+          'arduino_board_details',
+          { fqbn: UNO_FQBN },
+          { timeoutMs: QUICK_TIMEOUT_MS },
+        );
+        expect(details.fqbn).toBe(UNO_FQBN);
+        expect(details.programmers.length).toBeGreaterThan(0);
+      },
+      QUICK_TIMEOUT_MS,
+    );
+
+    it(
+      '2c. arduino_chip_info reads the UNO bootloader signature without writing',
+      async ({ skip }) => {
+        if (arduinoGap) skip(arduinoGap);
+        const { server } = benchOf();
+        const info = await server.callOk<ChipInfoData>(
+          'arduino_chip_info',
+          { port: env.port, fqbn: UNO_FQBN, readFlash: false },
+          { timeoutMs: QUICK_TIMEOUT_MS },
+        );
+        expect(info.executed).toBe(true);
+        expect(info.readFlash).toBe(false);
+        expect(info.fqbn).toBe(UNO_FQBN);
+        expect(portKey(info.port)).toBe(portKey(env.port));
+        expect(info.signature?.bytes).toBe('1e950f');
+        expect(info.signature?.invalid).toBe(false);
+        expect(info.signature?.bootloaderMatchesFqbn).toBe(true);
+        expect(info.fuses.readable).toBe(false);
+      },
+      QUICK_TIMEOUT_MS,
+    );
+
+    it(
+      '2d. arduino_chip_info reads full 32 KiB flash without writing or claiming fuses readable',
+      async ({ skip }) => {
+        if (arduinoGap) skip(arduinoGap);
+        const { server } = benchOf();
+        const info = await server.callOk<ChipInfoData>(
+          'arduino_chip_info',
+          { port: env.port, fqbn: UNO_FQBN, readFlash: true },
+          { timeoutMs: QUICK_TIMEOUT_MS },
+        );
+        expect(info.executed).toBe(true);
+        expect(info.readFlash).toBe(true);
+        expect(info.fqbn).toBe(UNO_FQBN);
+        expect(portKey(info.port)).toBe(portKey(env.port));
+        expect(info.signature?.bytes).toBe('1e950f');
+        expect(info.signature?.invalid).toBe(false);
+        expect(info.signature?.bootloaderMatchesFqbn).toBe(true);
+        expect(info.flash).toBeDefined();
+        expect(info.flash?.flashBytes).toBe(32_768);
+        expect(info.flash?.bootloader.sha256).toHaveLength(64);
+        expect(info.fuses.readable).toBe(false);
+      },
+      QUICK_TIMEOUT_MS,
+    );
+
+    it(
       '3. arduino_upload with no port is refused even with one matching board',
       async ({ skip }) => {
         if (arduinoGap) skip(arduinoGap);
@@ -318,6 +442,80 @@ describe.skipIf(gate)(
         }
       },
       COMPILE_TIMEOUT_MS + QUICK_TIMEOUT_MS + 60_000,
+    );
+
+    it(
+      '4b. probing while an external process holds the UNO port fails fast with PORT_BUSY_EXTERNAL',
+      async ({ skip }) => {
+        if (arduinoGap) skip(arduinoGap);
+        const { server } = benchOf();
+        await requireBoard(server, env.port, UNO_BOARD);
+
+        const holder = spawn(
+          process.execPath,
+          [HOLDER_SCRIPT, '--port', env.port, '--baud', String(BAUD), '--max-hold-ms', '90000'],
+          { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true },
+        );
+
+        let stderr = '';
+        holder.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+
+        try {
+          await new Promise<void>((resolve, reject) => {
+            let buf = '';
+            const timer = setTimeout(
+              () =>
+                reject(new Error(`External port holder timed out opening ${env.port}: ${stderr}`)),
+              15_000,
+            );
+            holder.once('exit', (code) => {
+              clearTimeout(timer);
+              reject(new Error(`External port holder exited early (${code}): ${stderr}`));
+            });
+            holder.stdout.on('data', (chunk: Buffer) => {
+              buf += chunk.toString('utf8');
+              if (buf.includes('"event":"open"')) {
+                clearTimeout(timer);
+                resolve();
+              }
+            });
+          });
+
+          // Uses read-only arduino_chip_info rather than arduino_upload so even if
+          // the holder exits mid-call, nothing can write firmware to the board.
+          const started = Date.now();
+          const result = await server.call<ChipInfoData>(
+            'arduino_chip_info',
+            { port: env.port, fqbn: UNO_FQBN, readFlash: false },
+            { timeoutMs: QUICK_TIMEOUT_MS },
+          );
+          const elapsed = Date.now() - started;
+
+          console.error(
+            `[hil] external contention (${elapsed}ms): ${result.error?.code}: ${head(result.text)}`,
+          );
+          expect(elapsed).toBeLessThan(QUICK_TIMEOUT_MS);
+          expect(result.ok, result.text).toBe(false);
+          expect(result.error?.code, result.text).toBe('PORT_BUSY_EXTERNAL');
+        } finally {
+          if (holder.exitCode === null && holder.signalCode === null) {
+            holder.stdin.end();
+            await new Promise<void>((resolve) => {
+              const killTimer = setTimeout(() => {
+                if (holder.exitCode === null) holder.kill('SIGKILL');
+                resolve();
+              }, 3_000);
+              holder.once('exit', () => {
+                clearTimeout(killTimer);
+                resolve();
+              });
+            });
+          }
+        }
+      },
+      QUICK_TIMEOUT_MS + 30_000,
     );
 
     it(
@@ -442,6 +640,71 @@ describe.skipIf(gate)(
         unoOnTelemetry = true;
       },
       UPLOAD_TIMEOUT_MS + 60_000,
+    );
+
+    it(
+      '10b. serial_list, telemetry_start, and telemetry_stop work on a fresh non-telemetry session',
+      async ({ skip }) => {
+        if (!unoOnTelemetry) skip('step 10 did not flash AnalogTelemetry to the UNO.');
+        const { server } = benchOf();
+        await pause(1_500);
+
+        let openedId = '';
+        await withSession(server, { port: env.port, baud: BAUD }, async (sessionId) => {
+          openedId = sessionId;
+          const listed = await server.callOk<SerialListData>('serial_list', {});
+          const entry = listed.sessions.find((s) => s.sessionId === sessionId);
+          expect(entry, `session ${sessionId} missing from serial_list`).toBeDefined();
+          expect(portKey(entry?.port ?? '')).toBe(portKey(env.port));
+          expect(entry?.baud).toBe(BAUD);
+          expect(entry?.state).toBe('open');
+
+          const started = await server.callOk<TelemetryStatusData>('telemetry_start', {
+            sessionId,
+          });
+          expect(started.sessionId).toBe(sessionId);
+          expect(started.running).toBe(true);
+
+          const deadline = Date.now() + 8_000;
+          let read: TelemetryReadData = { channels: [], samples: [] };
+          while (Date.now() < deadline) {
+            read = await server.callOk<TelemetryReadData>('telemetry_read', {
+              sessionId,
+              maxSamples: 50,
+            });
+            if (read.samples.length >= 2) break;
+            await pause(200);
+          }
+          expect(read.samples.length).toBeGreaterThanOrEqual(2);
+          expect(read.channels).toEqual(expect.arrayContaining(['a0', 'a1', 'up']));
+
+          const stopped = await server.callOk<TelemetryStatusData>('telemetry_stop', {
+            sessionId,
+            release: false,
+          });
+          expect(stopped.running).toBe(false);
+          expect(stopped.released).toBe(false);
+          expect(stopped.channels).toEqual(expect.arrayContaining(['a0', 'a1', 'up']));
+
+          const released = await server.callOk<TelemetryStatusData>('telemetry_stop', {
+            sessionId,
+            release: true,
+          });
+          expect(released.running).toBe(false);
+          expect(released.released).toBe(true);
+          expect(released.channels).toEqual([]);
+        });
+
+        const afterClose = await server.callOk<SerialListData>('serial_list', {});
+        const closedEntry = afterClose.sessions.find((s) => s.sessionId === openedId);
+        expect(closedEntry?.state).toBe('closed');
+        expect(
+          afterClose.sessions.some(
+            (s) => portKey(s.port) === portKey(env.port) && s.state !== 'closed',
+          ),
+        ).toBe(false);
+      },
+      QUICK_TIMEOUT_MS,
     );
 
     it(
@@ -598,14 +861,31 @@ describe.skipIf(gate)(
         );
         console.error(
           `[hil] ${baud} baud: received=${stats.received} intact=${stats.intact} ` +
-            `garbled=${stats.garbled} missing=${firehoseMissing(stats)} dropped=${stats.dropped} ` +
+            `garbled=${stats.garbled} (pre=${stats.garbledPre} mid=${stats.garbledMid}) ` +
+            `reversals=${stats.reversals} missing=${firehoseMissing(stats)} dropped=${stats.dropped} ` +
             `lines/s=${(stats.received / (FIREHOSE_MS / 1000)).toFixed(0)}`,
+        );
+        for (const sample of stats.garbledSamples) {
+          console.error(
+            `[hil] ${baud} baud garbled[${sample.phase} seqBefore=${sample.seqBefore}]: ${sample.text}`,
+          );
+        }
+        for (const rev of stats.reversalSamples) {
+          console.error(
+            `[hil] ${baud} baud reversal: prevSeq=${rev.prevSeq} nextSeq=${rev.nextSeq}`,
+          );
+        }
+        appendHilMetric(
+          env.metricsFile,
+          buildFirehoseMetricRecord(UNO_FQBN, baud, FIREHOSE_MS, stats),
         );
 
         expect(stats.received).toBeGreaterThan(0);
         expect(stats.intact).toBe(stats.received);
-        // One fragment is the line cut by opening the port mid-stream.
-        expect(stats.garbled).toBeLessThanOrEqual(1);
+        expect(stats.garbledMid).toBe(0);
+        expect(stats.reversals).toBe(0);
+        expect(firehoseMissing(stats)).toBe(0);
+        expect(stats.dropped).toBe(0);
       },
     );
 

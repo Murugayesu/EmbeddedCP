@@ -190,6 +190,43 @@ describe('avrdude output', () => {
   it('reads the version from the recorded usage banner', () => {
     expect(parseAvrdudeVersion('', avrdudeFixture('usage.stderr.txt'))).toBe('6.3-20190619');
   });
+
+  it('reads avrdude 8.0 space-separated signature and parenthetical part list', () => {
+    const v8Output = [
+      'Avrdude version 8.0-arduino.1',
+      'AVR device initialized and ready to accept instructions',
+      'Device signature = 1E 95 0F (ATmega328P, ATA6614Q, LGT8F328P)',
+      'Avrdude done.  Thank you.',
+    ].join('\n');
+    const parsed = parseAvrdudeRead(v8Output);
+    expect(parsed.signature).toMatchObject({
+      bytes: '1e950f',
+      avrdudeGuess: 'ATmega328P, ATA6614Q, LGT8F328P',
+      invalid: false,
+    });
+    expect(parsed.signature?.part?.name).toBe('ATmega328P');
+    expect(parsed.mismatch).toBeUndefined();
+  });
+
+  it('marks avrdude 8.0 all-FF / all-00 space-separated signatures invalid and parses mismatch', () => {
+    const ffOutput = [
+      'Device signature = 00 00 00 (retrying)',
+      'Device signature = FF FF FF',
+      'Yikes!  Invalid device signature.',
+    ].join('\n');
+    const ffParsed = parseAvrdudeRead(ffOutput);
+    expect(ffParsed.signature).toMatchObject({ bytes: 'ffffff', invalid: true });
+    expect(ffParsed.signature?.part).toBeUndefined();
+
+    const mismatchOutput = [
+      'Device signature = 1E 95 14 (ATmega328)',
+      'Expected signature for ATmega328P is 1E 95 0F',
+    ].join('\n');
+    const mismatchParsed = parseAvrdudeRead(mismatchOutput);
+    expect(mismatchParsed.signature?.bytes).toBe('1e9514');
+    expect(mismatchParsed.signature?.part?.name).toBe('ATmega328 (non-P)');
+    expect(mismatchParsed.mismatch).toEqual({ expectedFor: 'ATmega328P', expected: '1e950f' });
+  });
 });
 
 describe('AVR parts', () => {

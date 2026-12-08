@@ -50,11 +50,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { samePort } from '../../src/core/os/ports.js';
 import type { ServerHarness } from '../integration/server-harness.js';
 import { copySketches, serverEnv, startServer } from '../integration/server-harness.js';
-import { echoBoardIdentity, requireBoard } from './support.js';
+import { appendHilCue, echoBoardIdentity, requireBoard } from './support.js';
 
 const PORT = process.env.EMBEDDED_MCP_HIL_PORT ?? '';
 const FQBN = process.env.EMBEDDED_MCP_HIL_FQBN ?? '';
 const INTERACTIVE = process.env.EMBEDDED_MCP_HIL_INTERACTIVE === '1';
+const CUE_FILE = (process.env.EMBEDDED_MCP_HIL_CUE_FILE ?? '')
+  .trim()
+  .replace(/^"(.*)"$/, '$1')
+  .trim();
 const NOT_INTERACTIVE = 'Needs a person at the desk; set EMBEDDED_MCP_HIL_INTERACTIVE=1 to run it.';
 
 const BAUD = 115_200;
@@ -64,7 +68,7 @@ const FRESH_BOOT_MAX_UPTIME_S = 5;
 const COMPILE_CALL_TIMEOUT_MS = 330_000;
 /** The server's own upload timeout is 180 s; this must outlast it to see its error. */
 const UPLOAD_CALL_TIMEOUT_MS = 200_000;
-const HUMAN_TIMEOUT_MS = 120_000;
+const HUMAN_TIMEOUT_MS = 300_000;
 const POLL_INTERVAL_MS = 2_000;
 /** Two waits for a person plus an upload outlast the project's 300 s default. */
 const INTERACTIVE_STEP_TIMEOUT_MS = 2 * HUMAN_TIMEOUT_MS + UPLOAD_CALL_TIMEOUT_MS + 60_000;
@@ -135,6 +139,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function tellHuman(message: string): void {
   console.error(`\n[hil] >>> ${message}\n`);
+  appendHilCue(CUE_FILE, message);
 }
 
 /**

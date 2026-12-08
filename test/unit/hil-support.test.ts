@@ -14,8 +14,11 @@ import { buildOsInfo, currentOsInfo } from '../../src/core/os/platform.js';
 import type { HilEnv } from '../hil/support.js';
 import {
   AVR_BOARD,
+  appendHilCue,
+  appendHilMetric,
   boardGate,
   bridgeProblem,
+  buildFirehoseMetricRecord,
   chooseProbe,
   echoBoardIdentity,
   emptyFirehoseStats,
@@ -25,15 +28,23 @@ import {
   firehoseMissing,
   identityForFqbn,
   identityProblem,
+  MAX_GARBLED_SAMPLE_CHARS,
+  MAX_GARBLED_SAMPLES,
   mpyFirmwareGate,
   probeSerial,
   readHilEnv,
   recordingSampleRows,
   reliesOnBridge,
+  requireUnoQRestorePort,
   secondBoardGate,
   tallyFirehose,
   UNO_BOARD,
   UNO_FQBN,
+  UNO_Q_BOARD,
+  UNO_Q_FQBN,
+  unoQBoardListProblem,
+  unoQRestoreSketchName,
+  unoQWriteGate,
   XIAO_BOARD,
   XIAO_FQBN,
 } from '../hil/support.js';
@@ -276,6 +287,148 @@ describe('the Firehose tally', () => {
   it('reports nothing missing when nothing arrived', () => {
     expect(firehoseMissing(emptyFirehoseStats())).toBe(0);
   });
+
+  it('splits garbled into pre-first-valid and mid-stream counts with bounded escaped samples', () => {
+    const stats = emptyFirehoseStats();
+    const binaryNoise = '\x00\x1b[31m\xffboot';
+    const longFragment = 'x'.repeat(MAX_GARBLED_SAMPLE_CHARS + 50);
+
+    tallyFirehose(stats, [
+      binaryNoise,
+      'noise-pre-2',
+      line(10),
+      'mid-frag-1',
+      longFragment,
+      line(11),
+      ...Array.from({ length: 15 }, (_, i) => `extra-${i}`),
+    ]);
+
+    expect(stats.garbled).toBe(19);
+    expect(stats.garbledPre).toBe(2);
+    expect(stats.garbledMid).toBe(17);
+    expect(stats.garbledPre + stats.garbledMid).toBe(stats.garbled);
+
+    expect(stats.garbledSamples).toHaveLength(MAX_GARBLED_SAMPLES);
+    expect(stats.garbledSamples[0]).toEqual({
+      phase: 'pre',
+      seqBefore: -1,
+      text: '\\x00\\x1b[31m\\xffboot',
+    });
+    expect(stats.garbledSamples[1]).toEqual({
+      phase: 'pre',
+      seqBefore: -1,
+      text: 'noise-pre-2',
+    });
+    expect(stats.garbledSamples[2]).toEqual({
+      phase: 'mid',
+      seqBefore: 10,
+      text: 'mid-frag-1',
+    });
+    expect(stats.garbledSamples[3]?.phase).toBe('mid');
+    expect(stats.garbledSamples[3]?.seqBefore).toBe(10);
+    expect(stats.garbledSamples[3]?.text.length).toBeLessThanOrEqual(MAX_GARBLED_SAMPLE_CHARS + 3);
+    expect(stats.garbledSamples[3]?.text.endsWith('...')).toBe(true);
+  });
+
+  it('builds and appends bounded JSONL firehose metrics when EMBEDDED_MCP_HIL_METRICS_FILE is set', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'hil-metrics-'));
+    try {
+      const stats = emptyFirehoseStats();
+      tallyFirehose(stats, ['pre-noise', line(0), line(1), line(2), line(3)]);
+      const record = buildFirehoseMetricRecord(UNO_FQBN, 250_000, 2000, stats);
+
+      expect(record.board).toBe(UNO_FQBN);
+      expect(record.baud).toBe(250_000);
+      expect(record.received).toBe(4);
+      expect(record.intact).toBe(4);
+      expect(record.garbled).toBe(1);
+      expect(record.garbledPre).toBe(1);
+      expect(record.garbledMid).toBe(0);
+      expect(record.missing).toBe(0);
+      expect(record.dropped).toBe(0);
+      expect(record.linesPerSecond).toBe(2);
+      expect(record.garbledSamples).toHaveLength(1);
+
+      // Empty path is a safe no-op.
+      appendHilMetric('', record);
+
+      const outPath = path.join(tmp, 'nested', 'metrics.jsonl');
+      appendHilMetric(outPath, record);
+      appendHilMetric(outPath, { ...record, baud: 500_000 });
+      const lines = readFileSync(outPath, 'utf8').trim().split(/\r?\n/);
+      expect(lines).toHaveLength(2);
+      expect((JSON.parse(lines[0] ?? '{}') as { baud?: number }).baud).toBe(250_000);
+      expect((JSON.parse(lines[1] ?? '{}') as { baud?: number }).baud).toBe(500_000);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('passes pre-stream reset noise when mid-stream is clean, and catches a 1-byte mid-stream drop', () => {
+    const cleanWithPre = emptyFirehoseStats();
+    tallyFirehose(cleanWithPre, ['\x00boot', 'seq=99', line(0), line(1), line(2)]);
+    expect(cleanWithPre.garbledPre).toBe(2);
+    expect(cleanWithPre.garbledMid).toBe(0);
+    expect(cleanWithPre.intact).toBe(cleanWithPre.received);
+    expect(firehoseMissing(cleanWithPre)).toBe(0);
+
+    const midByteDrop = emptyFirehoseStats();
+    tallyFirehose(midByteDrop, [
+      'pre-noise',
+      line(4742),
+      `eq=4743 sum=${firehoseChecksum(4743)} payload=0123456789abcdef0123456789abcdef`,
+      line(4744),
+    ]);
+    expect(midByteDrop.garbledPre).toBe(1);
+    expect(midByteDrop.garbledMid).toBe(1);
+    expect(firehoseMissing(midByteDrop)).toBe(1);
+    expect(midByteDrop.garbledSamples[1]).toMatchObject({
+      phase: 'mid',
+      seqBefore: 4742,
+    });
+  });
+
+  it('detects sequence reversals and duplicates with bounded samples and never returns negative missing', () => {
+    const resetStats = emptyFirehoseStats();
+    tallyFirehose(resetStats, [line(7235), line(0), line(1), line(1)]);
+    expect(resetStats.reversals).toBe(2);
+    expect(resetStats.reversalSamples).toEqual([
+      { prevSeq: 7235, nextSeq: 0 },
+      { prevSeq: 1, nextSeq: 1 },
+    ]);
+    expect(firehoseMissing(resetStats)).toBeNull();
+
+    const record = buildFirehoseMetricRecord(UNO_FQBN, 1_000_000, 8000, resetStats);
+    expect(record.reversals).toBe(2);
+    expect(record.missing).toBeNull();
+    expect(record.reversalSamples).toHaveLength(2);
+
+    const manyReversals = emptyFirehoseStats();
+    const seqs = Array.from({ length: 20 }, (_, i) => line(20 - i));
+    tallyFirehose(manyReversals, seqs);
+    expect(manyReversals.reversals).toBe(19);
+    expect(manyReversals.reversalSamples).toHaveLength(MAX_GARBLED_SAMPLES);
+  });
+
+  it('appends synchronous JSONL human cues when EMBEDDED_MCP_HIL_CUE_FILE is set', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'hil-cue-'));
+    try {
+      appendHilCue('', 'ignored');
+      const cuePath = path.join(tmp, 'nested', 'cues.jsonl');
+      appendHilCue(cuePath, 'Unplug the board on COM4 from USB now.');
+      appendHilCue(cuePath, 'Plug the board back in so that it returns as COM4.');
+      const lines = readFileSync(cuePath, 'utf8').trim().split(/\r?\n/);
+      expect(lines).toHaveLength(2);
+      expect((JSON.parse(lines[0] ?? '{}') as { message?: string }).message).toBe(
+        'Unplug the board on COM4 from USB now.',
+      );
+      expect((JSON.parse(lines[1] ?? '{}') as { message?: string }).message).toBe(
+        'Plug the board back in so that it returns as COM4.',
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('findBootApp0', () => {
@@ -323,9 +476,10 @@ describe('the suites themselves', () => {
     (name) => name.endsWith('.hil.ts') && name !== 'arduino-serial-echo.hil.ts',
   );
 
-  it('finds the four campaign suites', () => {
+  it('finds the campaign suites', () => {
     expect(suites.sort()).toEqual([
       'telemetry.hil.ts',
+      'uno-q.hil.ts',
       'uno-r3.hil.ts',
       'xiao-c3-adapters.hil.ts',
       'xiao-c3.hil.ts',
@@ -411,8 +565,153 @@ describe('the suites themselves', () => {
     // start inside the gated describe, and the identity check must precede steps.
     expect(source).toMatch(/describe\.skipIf\(gate\)/);
     expect(source).toMatch(/boardGate\(/);
-    expect(source).toMatch(/requireBoard\(/);
+    expect(source).toMatch(/require(?:UnoQ)?Board\(/);
     expect(source).not.toMatch(/^beforeAll\(/m);
     expect(source).not.toMatch(/^afterAll\(/m);
+  });
+});
+
+describe('UNO Q gates and identity checks', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    while (dirs.length > 0) {
+      const dir = dirs.pop();
+      if (dir) rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('registers UNO_Q_FQBN in identityForFqbn with USB 2341:0078', () => {
+    expect(identityForFqbn(UNO_Q_FQBN)).toBe(UNO_Q_BOARD);
+    expect(UNO_Q_BOARD.usb).toEqual(['2341:0078']);
+    expect(boardGate(env({ port: 'COM3', fqbn: UNO_Q_FQBN }), UNO_Q_FQBN)).toBeUndefined();
+    expect(boardGate(env({ port: 'COM3', fqbn: UNO_FQBN }), UNO_Q_FQBN)).toContain(UNO_Q_FQBN);
+  });
+
+  it('requires both 2341:0078 and arduino_list_boards arduino:zephyr:unoq (case-insensitive USB IDs)', () => {
+    expect(
+      identityProblem([{ path: 'COM3', vendorId: '2341', productId: '0078' }], 'COM3', UNO_Q_BOARD),
+    ).toBeUndefined();
+    expect(
+      identityProblem([{ path: 'COM3', vendorId: '303A', productId: '1001' }], 'COM3', XIAO_BOARD),
+    ).toBeUndefined();
+    expect(reliesOnBridge({ path: 'COM7', vendorId: '1A86' }, UNO_BOARD)).toBe(true);
+    expect(
+      identityProblem([{ path: 'COM3', vendorId: '2341', productId: '0043' }], 'COM3', UNO_Q_BOARD),
+    ).toContain('2341:0043');
+
+    expect(unoQBoardListProblem([{ port: 'COM3', fqbn: UNO_Q_FQBN }], 'COM3')).toBeUndefined();
+    expect(unoQBoardListProblem([{ port: 'COM3', fqbn: UNO_FQBN }], 'COM3')).toContain(UNO_Q_FQBN);
+    expect(unoQBoardListProblem([], 'COM3')).toContain('nothing');
+  });
+
+  it('prefers portAfter for restore and fails closed on identity mismatch', async () => {
+    const fakeServer = (
+      ports: Array<{ path: string; vendorId: string; productId: string }>,
+      boards: Array<{ port: string; fqbn: string }>,
+    ) =>
+      ({
+        callOk: async (tool: string) => {
+          if (tool === 'port_list') return { ports };
+          if (tool === 'arduino_list_boards') return { boards };
+          throw new Error(`unexpected tool ${tool}`);
+        },
+      }) as unknown as Parameters<typeof requireUnoQRestorePort>[0];
+
+    await expect(
+      requireUnoQRestorePort(
+        fakeServer(
+          [{ path: 'COM9', vendorId: '2341', productId: '0078' }],
+          [{ port: 'COM9', fqbn: UNO_Q_FQBN }],
+        ),
+        'COM3',
+        'COM9',
+      ),
+    ).resolves.toBe('COM9');
+
+    await expect(
+      requireUnoQRestorePort(
+        fakeServer(
+          [{ path: 'COM9', vendorId: '2341', productId: '0043' }],
+          [{ port: 'COM9', fqbn: UNO_Q_FQBN }],
+        ),
+        'COM3',
+        'COM9',
+      ),
+    ).rejects.toThrow(/2341:0043/);
+
+    await expect(
+      requireUnoQRestorePort(
+        fakeServer(
+          [{ path: 'COM3', vendorId: '2341', productId: '0078' }],
+          [{ port: 'COM3', fqbn: UNO_FQBN }],
+        ),
+        'COM3',
+      ),
+    ).rejects.toThrow(/arduino:zephyr:unoq/);
+  });
+
+  it('blocks real UNO Q upload unless explicit write opt-in and valid restore sketch are provided', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'unoq-gate-'));
+    dirs.push(tmp);
+
+    expect(unoQWriteGate(env({ port: 'COM3', fqbn: UNO_Q_FQBN }))).toContain(
+      'EMBEDDED_MCP_HIL_UNOQ_WRITE=1',
+    );
+    expect(unoQWriteGate(env({ unoQWrite: true }))).toContain('EMBEDDED_MCP_HIL_UNOQ_RESTORE');
+    expect(
+      unoQWriteGate(env({ unoQWrite: true, unoQRestore: path.join(tmp, 'missing') })),
+    ).toContain('does not exist');
+
+    const emptyDir = path.join(tmp, 'empty');
+    mkdirSync(emptyDir);
+    expect(unoQWriteGate(env({ unoQWrite: true, unoQRestore: emptyDir }))).toContain('no .ino');
+
+    const filePath = path.join(tmp, 'not-a-dir.bin');
+    writeFileSync(filePath, 'bin');
+    expect(unoQWriteGate(env({ unoQWrite: true, unoQRestore: filePath }))).toContain(
+      'sketch directory',
+    );
+
+    const validDir = path.join(tmp, 'RestoreSketch');
+    mkdirSync(validDir);
+    writeFileSync(path.join(validDir, 'RestoreSketch.ino'), 'void setup() {} void loop() {}');
+    expect(unoQWriteGate(env({ unoQWrite: true, unoQRestore: validDir }))).toBeUndefined();
+    expect(unoQRestoreSketchName(validDir)).toBe('RestoreSketch');
+
+    const renamedDir = path.join(tmp, 'backup-2026-12-07');
+    mkdirSync(renamedDir);
+    writeFileSync(path.join(renamedDir, 'OriginalApp.ino'), 'void setup() {} void loop() {}');
+    expect(unoQWriteGate(env({ unoQWrite: true, unoQRestore: renamedDir }))).toBeUndefined();
+    expect(unoQRestoreSketchName(renamedDir)).toBe('OriginalApp');
+
+    const multiDir = path.join(tmp, 'ambiguous');
+    mkdirSync(multiDir);
+    writeFileSync(path.join(multiDir, 'A.ino'), '');
+    writeFileSync(path.join(multiDir, 'B.ino'), '');
+    expect(unoQWriteGate(env({ unoQWrite: true, unoQRestore: multiDir }))).toContain(
+      'multiple .ino',
+    );
+  });
+
+  it('enforces UNO Q identity, writeGate, pre-upload restore compile, dry-run race guard, portAfter, and bounded telemetry gates in uno-q.hil.ts', () => {
+    const source = readFileSync(path.join(hilDir, 'uno-q.hil.ts'), 'utf8');
+    expect(source).toContain('const gate = boardGate(env, UNO_Q_FQBN);');
+    expect(source).toContain('const writeGate = unoQWriteGate(env);');
+    expect(source).toContain('await requireUnoQBoard(bench.server, env.port);');
+    expect(source).toContain('unoQRestoreSketchName(env.unoQRestore)');
+    expect(source).toContain('it.skipIf(writeGate)');
+    expect(source).toContain('if (uploaded && bench && restoreSketchDir)');
+    expect(source).toContain('async function safeUnoQUpload(');
+    expect(source).not.toMatch(/confirm\s*:\s*true/);
+    expect(source).toContain('requireUnoQRestorePort(bench.server, env.port, restorePort)');
+    expect(source).toContain('restorePort = res.portAfter ?? env.port;');
+    expect(source.indexOf('const restoreCompile =')).toBeLessThan(
+      source.indexOf('uploaded = true;'),
+    );
+    expect(source).toContain('MIN_TELEMETRY_SAMPLES');
+    expect(source).toContain('MIN_TELEMETRY_SAMPLES_PER_SEC');
+    expect(source).toContain('MAX_SERIAL_OPEN_MS');
+    expect(source).toContain('MAX_TELEMETRY_READ_MS');
+    expect(source).toContain('MAX_SERIAL_CLOSE_MS');
   });
 });
