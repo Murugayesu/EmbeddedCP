@@ -176,6 +176,19 @@ describe('failure classification', () => {
     expect(mac.remediation?.join(' ')).toContain('macOS');
   });
 
+  it('identifies the ESP32 USB-JTAG WinUSB interface without advising a COM driver replacement', () => {
+    const error = probeFailureError('no-permission', {
+      ...ctx,
+      platform: 'win32',
+      args: ['info', '--probe', '303a:1001:58:8C:81:AD:64:6C'],
+      stderr: 'Could not find DeviceInterfaceGUIDs in registry.',
+    });
+    expect(error.code).toBe('DRIVER_MISSING');
+    expect(error.remediation?.[0]).toContain('MI_02');
+    expect(error.remediation?.[0]).toContain('MI_00');
+    expect(error.remediation?.[0]).toContain('idf-env.exe driver install --espressif');
+  });
+
   it('tells ST users which interface to use instead', () => {
     expect(probeFailureError('st-recursion', ctx).remediation?.join(' ')).toContain('stlink-dap');
   });

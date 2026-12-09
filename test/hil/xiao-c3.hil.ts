@@ -41,8 +41,10 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Bench, FlashImage, PortRow, ReadData, SessionOpen } from './support.js';
 import {
+  appendHilMetric,
   boardGate,
   buildEspImages,
+  buildFirehoseMetricRecord,
   findBootApp0,
   findPort,
   firehoseMissing,
@@ -72,6 +74,8 @@ const RESET_MAX_UPTIME_S = 15;
 /** Ten seconds at ten lines a second is 100; leave room for the first partial second. */
 const TELEMETRY_MIN_LINES = 80;
 const SAMPLE_MS = 10_000;
+/** A sustained rate far below the 921600 baud line limit, but above a trickle. */
+const FIREHOSE_MIN_KIB_PER_S = 20;
 
 /** The server's own flash timeout is 300 s; the call must outlast it to see its error. */
 const FLASH_CALL_TIMEOUT_MS = 330_000;
@@ -515,11 +519,23 @@ describe.skipIf(gate)(
       );
       log(
         `step 20: received=${stats.received} intact=${stats.intact} garbled=${stats.garbled} ` +
+          `(pre=${stats.garbledPre} mid=${stats.garbledMid}) reversals=${stats.reversals} ` +
           `seqSpan=${stats.last - stats.first + 1} missing=${firehoseMissing(stats)} ` +
           `droppedBytes=${stats.dropped} kB/s=${(stats.bytes / (SAMPLE_MS / 1000) / 1024).toFixed(1)} stopped=${stopped}`,
       );
+      appendHilMetric(
+        env.metricsFile,
+        buildFirehoseMetricRecord(XIAO_FQBN, FIREHOSE_BAUD, SAMPLE_MS, stats),
+      );
       expect(stats.received).toBeGreaterThan(0);
       expect(stats.intact).toBe(stats.received);
+      expect(stats.garbledMid).toBe(0);
+      expect(stats.reversals).toBe(0);
+      expect(firehoseMissing(stats)).toBe(0);
+      expect(stats.dropped).toBe(0);
+      expect(stats.bytes / (SAMPLE_MS / 1000) / 1024).toBeGreaterThanOrEqual(
+        FIREHOSE_MIN_KIB_PER_S,
+      );
     }, 120_000);
 
     // ---- leave the board on AnalogTelemetry ---------------------------------

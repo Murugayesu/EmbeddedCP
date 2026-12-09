@@ -144,16 +144,27 @@ export function probeFailureError(kind: ProbeFailure, ctx: ProbeFailureContext):
         ],
         retryable: true,
       });
-    case 'no-permission':
+    case 'no-permission': {
+      const remediation = driverSteps(ctx.platform);
+      if (
+        ctx.platform === 'win32' &&
+        /303a:1001/i.test(ctx.args.join(' ')) &&
+        /DeviceInterfaceGUIDs/i.test(tail)
+      ) {
+        remediation.unshift(
+          'ESP32 USB-JTAG: Windows is missing DeviceInterfaceGUIDs for the JTAG interface (MI_02). Install the Espressif WinUSB JTAG driver with `idf-env.exe driver install --espressif` in an Administrator terminal, or bind WinUSB to MI_02 only with Zadig. Keep the serial interface (MI_00) and the composite parent unchanged so the COM port remains available.',
+        );
+      }
       return new EmbeddedError(
         'DRIVER_MISSING',
         'The probe is there, but it could not be opened.',
         {
           ...base,
-          remediation: driverSteps(ctx.platform),
+          remediation,
           retryable: true,
         },
       );
+    }
     case 'probe-busy':
       return new EmbeddedError('PORT_BUSY_EXTERNAL', 'Another program is using the debug probe.', {
         ...base,

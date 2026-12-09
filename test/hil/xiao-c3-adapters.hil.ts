@@ -5,10 +5,9 @@
  * the Arduino telemetry sketch through esp_flash.
  *
  * Written from `campaign-xiao-c3-phase2.ts`, the exploratory script that drove
- * these steps by hand. Run on a XIAO ESP32-C3 on macOS on 2026-11-01: the first
- * restore failed, because a whole-chip erase is refused once MicroPython runs. The
- * restore below was rewritten from what then brought that board back by hand, and
- * with it all 24 steps passed.
+ * these steps by hand. On a XIAO ESP32-C3 on macOS on 2026-11-01, an erase after
+ * MicroPython failed; on Windows on 2026-12-08, it succeeded. The restore uses
+ * the ROM loader in either case, and every destructive run needs a full backup.
  *
  * Opt-in. The `hil` project includes nothing unless `EMBEDDED_MCP_HIL=1`.
  *
@@ -26,10 +25,10 @@
  * board's original flash must be backed up or expendable: the suite ends by
  * putting the Arduino AnalogTelemetry sketch back, not whatever ran before.
  *
- * WHY THE RESTORE DOES NOT ERASE. Once MicroPython runs, the flasher stub gets no
- * serial data on this native-USB port, and the ROM loader has no erase command, so
- * the erase is impossible. The restore overwrites the four regions through the ROM
- * loader instead, which leaves the rest of the flash as MicroPython left it.
+ * WHY THE RESTORE DOES NOT ERASE. Erase after MicroPython depends on the host and
+ * firmware state. The restore overwrites the four Arduino regions through the ROM
+ * loader, which avoids depending on the flasher stub. It does not restore the
+ * original NVS or filesystem; an outer full-flash backup is needed for that.
  *
  * WHY IT BUILDS ITS OWN RESTORE IMAGES. The exploratory script took prebuilt
  * images from a directory. This suite builds AnalogTelemetry itself at the start
@@ -384,7 +383,7 @@ describe.skipIf(gate)(
         const outcome = await benchOf().server.call<ExecData>(
           'esp_erase_flash',
           { port: env.port, confirm: true },
-          { timeoutMs: 300_000 },
+          { timeoutMs: 330_000 },
         );
         expect(outcome.ok, outcome.text).toBe(true);
         expect(outcome.data?.executed, outcome.text).toBe(true);
@@ -529,23 +528,24 @@ describe.skipIf(gate)(
     });
 
     describe('restore', () => {
-      // Its own step, so that a surprise here cannot stop the restore that follows
-      // and leave the board with no firmware.
-      it('22. esp_erase_flash is refused once MicroPython runs, and erases nothing', async ({
-        skip,
-      }) => {
+      // A confirmed erase may succeed or fail after MicroPython, depending on
+      // whether the native-USB flasher stub can communicate with this board.
+      // Either result must leave the following ROM-loader restore runnable.
+      it('22. esp_erase_flash after MicroPython reports whether it erased', async ({ skip }) => {
         if (esptoolGap) skip(esptoolGap);
-        // Only MicroPython silences the stub. Any other firmware really would erase.
-        if (!mpyFlashed) skip('MicroPython is not on the board, so an erase would really run.');
-        const outcome = await benchOf().server.call(
+        if (!mpyFlashed) skip('MicroPython was not flashed.');
+        const outcome = await benchOf().server.call<ExecData>(
           'esp_erase_flash',
           { port: env.port, confirm: true },
-          { timeoutMs: 300_000 },
+          { timeoutMs: 330_000 },
         );
-        expect(outcome.ok, outcome.text).toBe(false);
-        expect(outcome.error?.code, outcome.text).toBe('TOOL_FAILED');
-        expect(outcome.text).toMatch(/Nothing was erased/);
-      }, 330_000);
+        if (outcome.ok) {
+          expect(outcome.data?.executed, outcome.text).toBe(true);
+        } else {
+          expect(outcome.error?.code, outcome.text).toBe('TOOL_FAILED');
+          expect(outcome.text).toMatch(/Nothing was erased/);
+        }
+      }, 360_000);
 
       it('23. esp_flash through the ROM loader puts the Arduino telemetry images back', async ({
         skip,
