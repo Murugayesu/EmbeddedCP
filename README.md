@@ -6,15 +6,16 @@ you already have, and it installs none of them itself.
 
 ## Verification status
 
-**Read this before you rely on anything below. Most of this project has never touched
-real hardware, and the current December 2026 release-candidate validation is software-only
-with no physical boards attached (see [docs/release-readiness-2026-12-02.md](docs/release-readiness-2026-12-02.md)).**
+**Read this before you rely on anything below. Most of the 59 tools and 150 cataloged
+boards have never touched physical hardware (see
+[docs/release-readiness-2026-12-09.md](docs/release-readiness-2026-12-09.md)).**
 
 | Level | What it covers |
 | --- | --- |
-| **Historical hardware runs (Oct/Nov 2026)** | Three boards, prior to the December 2026 remediation (not re-run on the current candidate). On Windows: an Arduino UNO R3 through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and `arduino_upload`. On macOS (1 Nov 2026): an Arduino UNO R3 through `arduino_upload` and `pio_upload`, and a Seeed XIAO ESP32-C3 through `arduino_upload`, `pio_upload`, `esp_flash`, `esp_erase_flash`, `esp_chip_info` and the `mpy_*` tools on MicroPython. Each was tested with serial read and write, and with an upload while a monitor was open; two boards were driven at once. Nothing else. |
-| **Compiled for real, nothing flashed** | A real toolchain built for named targets on Windows: AVR, megaAVR, Renesas, SAMD, ESP8266, ESP32 through ESP32-P4, STM32F1, STM32F4, RP2040, RP2350 and Teensy. This is the list in `src/core/boards/support.ts`, and it means those targets, not every board in the family. |
-| **Not verified on this candidate** | probe-rs and picotool on physical hardware. Any run of the current code on Linux. Firmware behaviour on a real MicroPython board or a real Raspberry Pi. GitHub runner tests (the earlier CI runs were skipped while the repository was private; a new public run is pending). |
+| **December 2026 Windows hardware runs (post-remediation)** | Two boards on Windows (`win32-x64`), each restored and verified after testing: **Arduino UNO R3** (`arduino_upload`, `arduino_chip_info`, serial read/write/disconnect, Firehose, PlatformIO), and **Seeed XIAO ESP32-C3** (`xiao-c3.hil.ts` `21/21` and `xiao-c3-adapters.hil.ts` `22/22` selected: `esp_flash`, `esp_erase_flash`, `esp_chip_info`, `pio_upload`, `mpy_*`, `probe_list`, `100/100` telemetry lines in 10 s with `0` dropped, and `100,292/100,292` Firehose lines in 10 s at `921,600` baud / `568.4 KiB/s` with `0` missing/dropped/corrupt/reversed; original 4 MiB flash restored and SHA-256 verified). `probe_info` and `probe_reset` were excluded on Windows C3 because inbox `WINUSB` on `MI_02` lacked `DeviceInterfaceGUIDs` in the host registry. |
+| **Historical hardware runs (Oct/Nov 2026)** | Pre-remediation baselines (not re-run on the current candidate): Seeed XIAO RP2040 on Windows (`pico_flash`, `arduino_upload`), and macOS (1 Nov 2026) UNO R3 + XIAO ESP32-C3 including two-board `telemetry.hil.ts`. |
+| **Compiled for real, nothing flashed** | A real toolchain built for named targets on Windows: AVR, megaAVR, Renesas, SAMD, **Arduino UNO Q** (`arduino:zephyr:unoq`), ESP8266, ESP32 through ESP32-P4, STM32F1, STM32F4, RP2040, RP2350 and Teensy. |
+| **Not verified on this candidate** | Full 59-tool physical coverage. Physical `probe_info`/`probe_reset`/`probe_flash`, `stm32_flash`, `picotool`, UNO Q physical HIL, C3 ESP-IDF (`idf.py`), multi-board `telemetry.hil.ts`, Raspberry Pi, and any physical run on Linux. |
 
 `stm32_flash` and `probe_flash` have not written to a real board.
 Their tests use scripted subprocesses and recorded or hand-written tool output.

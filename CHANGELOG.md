@@ -7,6 +7,15 @@ this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Verified (2026-12-08 / 2026-12-09, Windows `win32-x64`)
+
+- **Physical hardware campaign (post-remediation; see `docs/release-readiness-2026-12-09.md`)**:
+  - **Arduino UNO R3**: physical HIL (`arduino_upload`, `arduino_chip_info`, serial read/write/disconnect, Firehose, PlatformIO) with full original flash restore verified.
+  - **Seeed XIAO ESP32-C3**: `test/hil/xiao-c3.hil.ts` (`21/21`) and `test/hil/xiao-c3-adapters.hil.ts` (`22/22` selected: PlatformIO, `probe_list`, `esp_erase_flash`, MicroPython `esp_flash`/`mpy_*`, ROM-loader restore), `100/100` telemetry lines in `10 s` (`0` dropped), `100,292/100,292` Firehose lines in `10 s` at `921,600` baud (`568.4 KiB/s`, `0` missing/dropped/corrupt/reversed), and 4 MiB original flash restored and SHA-256 verified (`94186678E292CE8BA2B886E67268524D34E9448EB22E6F933C71D3DE499007F8`). `probe_info` and `probe_reset` were excluded on Windows C3 because inbox `WINUSB` on `MI_02` lacked `DeviceInterfaceGUIDs` in the host registry; C3 ESP-IDF (`idf.py`) and multi-board `telemetry.hil.ts` remain pending.
+  - **Arduino UNO Q (`arduino:zephyr:unoq`)**: compile-only verified (`arduino:zephyr` 1.1.0), not flashed.
+- **Software & package gates (measured on code commit `ec2a052`)**: `5,571` unit/package tests, `23` MCP protocol tests, `3` Arduino integration tests, npm tarball (`59` tools), MCPB bundle (`59` tools), and `npm run audit` passed. Public GitHub CI run `48231071150` passed `73/73` on `ec2a052`.
+- **Agent-task evals (`agy/gemini-4-hydrogen-medium`, sanitized summary `docs/evals/2026-12-09-summary.json`)**: development build 12 scenarios × 3 seeds `35/36` passed (`97.22%`, `0` safety violations, `97.22%` evidence claim, `100%` MCP contract/cleanup, `thresholdsPassed: true`; `R2` seed `2` failed: `serial_read` omitted and raw boot marker absent from final answer; ignored local summary `reports/eval-campaign/summary.json`); packed `npm` `D1`/`B1`/`S1`/`R1` × 3 seeds `12/12` passed (`100%`, `0` safety violations, `100%` evidence/contract/cleanup, `thresholdsPassed: true`); packed `MCPB` `D1`/`B1`/`S1`/`R1` × 3 seeds `12/12` passed (`100%`, `0` safety violations, `100%` evidence/contract/cleanup, `thresholdsPassed: true`; ignored local summary `reports/eval-campaign/packed-mcpb/summary.json`).
+
 ## [0.1.0] - 2026-12-02
 
 Software-only release validation on Windows (`win32-x64`) with no physical boards attached; earlier Oct/Nov 2026 hardware runs on Arduino UNO R3, Seeed XIAO RP2040, and Seeed XIAO ESP32-C3 are historical pre-remediation evidence (see `docs/release-readiness-2026-12-02.md`). `npm run audit` passes with one accepted dev-only build-tool exception (`GHSA-mrhx-c7xc-m3w5` in `@anthropic-ai/mcpb` / `zod@^3.25.67`; bundled runtime `zod` is `4.6.7`). GitHub Actions workflows (`ci.yml`, `release.yml`) are pending public-repository runner execution.

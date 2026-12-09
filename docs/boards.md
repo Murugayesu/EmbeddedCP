@@ -6,19 +6,30 @@ matters most, so read it before relying on a path.
 
 ## What has been proven
 
-**Historical hardware evidence (Oct/Nov 2026, not re-run on the December 2026 candidate):**
-Three boards were flashed on real hardware prior to the December 2026 remediation (current
-candidate validation is software-only with no physical boards attached; see
-[release-readiness-2026-12-02.md](release-readiness-2026-12-02.md)): on Windows, **an Arduino UNO R3
-through `arduino_upload`, and a Seeed XIAO RP2040 through `pico_flash` and
-`arduino_upload`**; on macOS (1 Nov 2026), **a Seeed XIAO ESP32-C3** through `arduino_upload`
-(the full `test/hil` suite, steps 1 to 7), `esp_flash` with raw images, `esp_erase_flash`,
-`esp_chip_info`, `pio_upload`, and MicroPython 1.29 through `mpy_info`, `mpy_ls`, `mpy_run`
-and `mpy_put`; and **an Arduino UNO R3** through `arduino_upload` and `pio_upload`, with the
-XIAO attached at the same time. Each included an upload with a serial monitor open. The
-exploratory runs are `test/hil/campaign-*.ts`. Everything else in this document falls into
-one of two weaker categories.
+**December 2026 Windows hardware evidence (post-remediation; see
+[release-readiness-2026-12-09.md](release-readiness-2026-12-09.md)):**
+Two physical boards were tested on Windows (`win32-x64`) and restored to their original
+flash afterwards:
 
+- **Arduino UNO R3**: physical HIL (`arduino_upload`, `arduino_chip_info`, serial
+  read/write/disconnect, Firehose, PlatformIO) with full original flash restore verified.
+- **Seeed XIAO ESP32-C3**: core HIL (`21/21` in `test/hil/xiao-c3.hil.ts`) and selected
+  adapter HIL (`22/22` in `test/hil/xiao-c3-adapters.hil.ts`: PlatformIO, `probe_list`,
+  `esp_erase_flash`, MicroPython `esp_flash`/`mpy_*`, and ROM-loader restore). Measured
+  `100/100` telemetry lines in `10 s` (`0` dropped) and `100,292/100,292` Firehose lines
+  in `10 s` at `921,600` baud (`568.4 KiB/s`, `0` missing/dropped/corrupt/reversed).
+  Original 4 MiB flash was restored and verified (`SHA256`
+  `94186678E292CE8BA2B886E67268524D34E9448EB22E6F933C71D3DE499007F8`). `probe_info` and
+  `probe_reset` were excluded because Windows' inbox `WINUSB` driver on `MI_02` lacked
+  `DeviceInterfaceGUIDs` in the host registry; C3 ESP-IDF (`idf.py`) and multi-board
+  `telemetry.hil.ts` remain pending.
+
+**Historical hardware evidence (Oct/Nov 2026, pre-remediation):**
+On Windows, a **Seeed XIAO RP2040** through `pico_flash` and `arduino_upload`; on macOS
+(1 Nov 2026), an **Arduino UNO R3** and **Seeed XIAO ESP32-C3** driven together in
+`telemetry.hil.ts`. Everything else falls into one of two weaker categories (for example,
+**Arduino UNO Q** `arduino:zephyr:unoq` is compile-only verified on Windows, not
+flashed).
 - **Compiled** means a real toolchain built for that target on Windows. It says the
   identifiers are right and the build path works. No firmware reached a board. In the
   table below this names specific targets, not the whole family: a Feather M0 does not
@@ -26,7 +37,8 @@ one of two weaker categories.
 - **Unproven** means the identifiers were checked against the sources below, and
   nothing was built or flashed.
 
-Nothing has been run on Linux. Only these USB ids have been seen on real boards:
+No physical board tests have been run on Linux (software CI runs on Linux), and full
+59-tool physical coverage is not claimed. Only these USB ids have been seen on real boards:
 `2341:0043`, `1a86:7523`, `2e8a:0003`, `2e8a:000a`, `c251:1c03` and `303a:1001`. The rest come from
 vendor sources (see below), so they are probably right, but they are not observed.
 

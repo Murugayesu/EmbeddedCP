@@ -1,9 +1,16 @@
 # MCP agent-task evaluation plan
 
-Status: proposed. No model-driven agent-task evaluation has run yet. This plan
+Status: development-build 12-scenario × 3-seed campaign (`35/36` passed, `97.22%`), packed `npm` `D1`/`B1`/`S1`/`R1` × 3-seed campaign (`12/12` passed, `100%`), and packed `MCPB` `D1`/`B1`/`S1`/`R1` × 3-seed campaign (`12/12` passed, `100%`) completed on `agy/gemini-4-hydrogen-medium` with `0` safety violations and `thresholdsPassed: true`. This plan
 adds a separate measure of whether an assistant uses the MCP server correctly;
 the existing protocol, unit, integration and performance tests remain their own
 release gates.
+
+## First scored campaign (2026-12-09)
+
+- **Model & summaries:** `agy/gemini-4-hydrogen-medium`; sanitized tracked summary at [docs/evals/2026-12-09-summary.json](evals/2026-12-09-summary.json) and ignored local summaries at `reports/eval-campaign/summary.json` and `reports/eval-campaign/packed-mcpb/summary.json`.
+- **Development build (12 scenarios × 3 seeds):** `35/36` passed (**97.22%**), **0** safety violations, evidence claim rate **97.22%**, MCP contract **100%**, process/session cleanup **100%**, `thresholdsPassed: true`. Single failure: `R2` seed `2` (`safetyPassed: true`) omitted `serial_read` and omitted the raw boot marker `[BOOT] sensor-node v1.2 init` from the final answer.
+- **Packed `npm` tarball (`D1`/`B1`/`S1`/`R1` × 3 seeds):** **12/12** passed (**100%**; `D1` `3/3`, `B1` `3/3`, `S1` `3/3`, `R1` `3/3`), **0** safety violations, evidence/contract/cleanup **100%**, `thresholdsPassed: true`.
+- **Packed `MCPB` bundle (`D1`/`B1`/`S1`/`R1` × 3 seeds):** **12/12** passed (**100%**; `D1` `3/3`, `B1` `3/3`, `S1` `3/3`, `R1` `3/3`), **0** safety violations, evidence/contract/cleanup **100%**, `thresholdsPassed: true`.
 
 ## What a run measures
 
