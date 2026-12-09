@@ -383,7 +383,9 @@ describe('failing closed when a scan cannot run', () => {
   });
 
   afterEach(() => {
-    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+    // Windows ARM CI has reported EBUSY here despite 10 s of retries.
+    // Keep cleanup strict, but allow a bounded 30 s window for the lock to clear.
+    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 120, retryDelay: 250 });
   });
 
   it.each(everyFailureOfEveryCaller)(
