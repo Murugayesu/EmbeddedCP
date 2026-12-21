@@ -30,8 +30,8 @@ has been published yet.
 
 ## Before the first push
 
-[FIRST-PUSH.md](FIRST-PUSH.md) has the ordered commands for push day. This section
-explains what they do.
+FIRST-PUSH.md carried the ordered commands for push day; it now lists only the
+steps still open. This section explains what they do.
 
 **Decide what to do about the git history.** A push publishes every commit, not
 just the latest files, and rewriting history after people have cloned it does

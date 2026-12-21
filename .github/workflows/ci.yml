@@ -19,7 +19,7 @@ env:
 # Every job is skipped while the repository is private: private runners are
 # billed, and the owner chose to run CI only once the repository is public, where
 # standard runners are free. A skipped job costs nothing. Remove the `if:` lines
-# to run CI privately; FIRST-PUSH.md has the cost of a run.
+# to run CI privately (runner pricing is on GitHub's docs).
 jobs:
   lint-typecheck:
     runs-on: ubuntu-latest
