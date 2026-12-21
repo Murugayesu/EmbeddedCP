@@ -20,7 +20,17 @@ export default defineConfig({
           testTimeout: 15_000,
         },
       },
-      { test: { name: 'package', include: ['test/package/**/*.pkg.ts'], testTimeout: 30_000 } },
+      {
+        test: {
+          name: 'package',
+          include: ['test/package/**/*.pkg.ts'],
+          testTimeout: 30_000,
+          // The set-owner fixture builds a git repository in a temp folder for
+          // every test. On a loaded Windows runner that exceeds vitest's 10 s
+          // hook default, which failed one cell of run #23 on 2026-12-21.
+          hookTimeout: 60_000,
+        },
+      },
       {
         test: {
           name: 'mcp',
